@@ -1,14 +1,13 @@
 import { Stack, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { fetchChoreography } from "@/api/choreography";
-import { errorMessage } from "@/api/client";
 import { Stage, type Dancer, type Point, type StageSpec } from "@/components/Stage";
 import { TextPrompt } from "@/components/TextPrompt";
 import { Timeline } from "@/components/Timeline";
 import { colors, radius } from "@/lib/theme";
-import { SAVE_LABEL, useAutosave } from "@/lib/useAutosave";
+import { getLocal } from "@/local/store";
+import { LOCAL_SAVE_LABEL, useLocalAutosave } from "@/local/useLocalAutosave";
 import { usePlayback } from "@/lib/usePlayback";
 import {
   DANCER_COLORS,
@@ -75,30 +74,23 @@ export default function EditorScreen() {
   const [snap, setSnap] = useState(true);
   const [prompt, setPrompt] = useState<Prompt>(null);
 
-  /** 서버에서 받은 대형으로 화면을 바꾸고, 저장 기준이 될 문서를 돌려준다 */
-  const applyLoaded = useCallback(
-    (data: Awaited<ReturnType<typeof fetchChoreography>>) => {
-      const loaded = pickDoc(data.choreography) as Doc;
-      history.reset(loaded);
-      setCanEdit(Boolean(data.canEdit));
-      setSelectedIndex((i) => Math.min(i, loaded.formations.length - 1));
-      setSelectedIds([]);
-      return loaded;
-    },
-    [history.reset],
-  );
-
-  const autosave = useAutosave({ id, doc, canEdit, onReload: applyLoaded });
+  const autosave = useLocalAutosave(id, doc);
 
   useEffect(() => {
     let alive = true;
-    fetchChoreography(id)
-      .then((data) => {
+    getLocal(id)
+      .then((raw) => {
         if (!alive) return;
-        const loaded = applyLoaded(data);
-        autosave.markLoaded(loaded, data.choreography.version, Boolean(data.canEdit));
+        if (!raw) {
+          setLoadError("이 폰에 없는 대형이에요.");
+          return;
+        }
+        const loaded = pickDoc(raw) as Doc;
+        history.reset(loaded);
+        setCanEdit(true);
+        autosave.markLoaded(loaded);
       })
-      .catch((e) => alive && setLoadError(errorMessage(e, "대형을 불러오지 못했어요.")));
+      .catch(() => alive && setLoadError("대형을 불러오지 못했어요."));
     return () => {
       alive = false;
     };
@@ -245,8 +237,8 @@ export default function EditorScreen() {
     playback.setRate(RATE_PRESETS[(i + 1) % RATE_PRESETS.length]);
   };
 
-  const saveLabel = SAVE_LABEL[autosave.state];
-  const saveColor = autosave.state === "saved" || autosave.state === "readonly" ? colors.textMuted : autosave.state === "dirty" || autosave.state === "saving" ? colors.textSub : colors.danger;
+  const saveLabel = LOCAL_SAVE_LABEL[autosave.state];
+  const saveColor = autosave.state === "saved" ? colors.textMuted : autosave.state === "dirty" ? colors.textSub : colors.danger;
 
   return (
     <SafeAreaView style={styles.screen} edges={["bottom"]}>
@@ -257,7 +249,7 @@ export default function EditorScreen() {
               <Text style={styles.headerTitle} numberOfLines={1}>
                 {doc.title}
               </Text>
-              <Text style={[styles.saveLabel, { color: saveColor }]} onPress={autosave.state === "conflict" ? autosave.resolveConflict : undefined}>
+              <Text style={[styles.saveLabel, { color: saveColor }]}>
                 {saveLabel}
               </Text>
             </Pressable>

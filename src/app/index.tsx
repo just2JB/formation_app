@@ -1,27 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Stack, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
-import {
-  createPersonal,
-  createTeamChoreography,
-  deleteChoreography,
-  fetchMyTeams,
-  fetchPersonal,
-  fetchTeamPeople,
-  type ChoreoSummary,
-  type TeamSummary,
-} from "@/api/choreography";
-import { errorMessage } from "@/api/client";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, ActionSheetIOS, Alert, FlatList, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { StagePreview } from "@/components/StagePreview";
-import { useAuth } from "@/lib/AuthContext";
+import { TextPrompt } from "@/components/TextPrompt";
+import { createLocal, deleteLocal, duplicateLocal, listLocal, onLocalChange, type LocalSummary } from "@/local/store";
 import { colors, radius } from "@/lib/theme";
 import { timeAgo } from "@/lib/timeAgo";
 import { TITLE_MAX, createInitialDoc } from "@/model/formationModel";
 
-type Section = { key: string; title: string; color: string | null; team: TeamSummary | null; canEdit: boolean; data: ChoreoSummary[] };
+const LIST_KEY = ["local", "list"];
 
-function uniqueTitle(base: string, list: ChoreoSummary[]) {
+function uniqueTitle(base: string, list: LocalSummary[]) {
   const taken = new Set(list.map((item) => item.title));
   if (!taken.has(base)) return base;
   for (let i = 2; ; i += 1) {
@@ -30,133 +20,111 @@ function uniqueTitle(base: string, list: ChoreoSummary[]) {
   }
 }
 
+/** 새 대형은 4명으로 시작 (웹의 개인 대형처럼 이름은 나중에 바꾼다) */
+const STARTER_PEOPLE = [1, 2, 3, 4].map((n) => ({ name: `인원 ${n}` }));
+
 export default function HomeScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { logout } = useAuth();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
 
-  const teamsQuery = useQuery({ queryKey: ["formation", "my-teams"], queryFn: fetchMyTeams });
-  const personalQuery = useQuery({ queryKey: ["choreography", "personal"], queryFn: fetchPersonal });
+  const query = useQuery({ queryKey: LIST_KEY, queryFn: listLocal });
+  const list = query.data ?? [];
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey: LIST_KEY }), [queryClient]);
 
-  const sections = useMemo<Section[]>(() => {
-    const teams = teamsQuery.data?.teams ?? [];
-    const all = teamsQuery.data?.choreographies ?? [];
-    const teamSections = teams.map((team) => ({
-      key: team._id,
-      title: team.name,
-      color: team.teamColor,
-      team,
-      canEdit: team.canEdit,
-      data: all.filter((c) => c.teamId === team._id),
-    }));
-    return [
-      ...teamSections,
-      { key: "personal", title: "내 대형", color: null, team: null, canEdit: true, data: personalQuery.data ?? [] },
-    ];
-  }, [teamsQuery.data, personalQuery.data]);
+  useEffect(() => onLocalChange(() => void refresh()), [refresh]);
 
-  const refreshing = teamsQuery.isRefetching || personalQuery.isRefetching;
-  const refresh = () => {
-    void teamsQuery.refetch();
-    void personalQuery.refetch();
-  };
+  // 편집하고 돌아오면 목록을 새로
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
 
-  const create = async (section: Section) => {
+  const create = async (title: string) => {
+    setCreating(false);
     if (busy) return;
-    setBusy(section.key);
+    setBusy(true);
     try {
-      const title = uniqueTitle("새 대형", section.data);
-      const created = section.team
-        ? await createTeamChoreography(section.team._id, createInitialDoc(title, await fetchTeamPeople(section.team._id)))
-        : await createPersonal(createInitialDoc(title, []));
-      void queryClient.invalidateQueries({ queryKey: section.team ? ["formation", "my-teams"] : ["choreography", "personal"] });
-      router.push({ pathname: "/choreo/[id]", params: { id: created._id } });
-    } catch (e) {
-      Alert.alert("대형을 만들지 못했어요", errorMessage(e));
+      const name = (title.trim() || uniqueTitle("새 대형", list)).slice(0, TITLE_MAX);
+      const id = await createLocal(createInitialDoc(name, STARTER_PEOPLE));
+      void refresh();
+      router.push({ pathname: "/choreo/[id]", params: { id } });
+    } catch {
+      Alert.alert("대형을 만들지 못했어요", "폰 저장 공간을 확인해 주세요.");
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   };
 
-  const confirmDelete = (item: ChoreoSummary, section: Section) => {
-    if (!section.canEdit) return;
-    Alert.alert(`'${item.title}' 삭제`, "휴지통으로 옮겨요. 웹 여기?의 휴지통에서 되살릴 수 있어요.", [
+  const remove = (item: LocalSummary) =>
+    Alert.alert(`'${item.title}' 삭제`, "이 폰에서 지워지고 되살릴 수 없어요.", [
       { text: "취소", style: "cancel" },
       {
         text: "삭제",
         style: "destructive",
         onPress: async () => {
-          try {
-            await deleteChoreography(item._id);
-            refresh();
-          } catch (e) {
-            Alert.alert("삭제하지 못했어요", errorMessage(e));
-          }
+          await deleteLocal(item._id);
+          void refresh();
         },
       },
     ]);
+
+  const duplicate = async (item: LocalSummary) => {
+    await duplicateLocal(item._id, uniqueTitle(`${item.title} 복사본`.slice(0, TITLE_MAX), list));
+    void refresh();
   };
 
-  const loading = (teamsQuery.isLoading || personalQuery.isLoading) && !teamsQuery.data && !personalQuery.data;
-  const loadError = teamsQuery.error || personalQuery.error;
+  const openMenu = (item: LocalSummary) => {
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { title: item.title, options: ["복사하기", "삭제", "취소"], destructiveButtonIndex: 1, cancelButtonIndex: 2 },
+        (i) => {
+          if (i === 0) void duplicate(item);
+          if (i === 1) remove(item);
+        },
+      );
+    } else {
+      Alert.alert(item.title, undefined, [
+        { text: "복사하기", onPress: () => void duplicate(item) },
+        { text: "삭제", style: "destructive", onPress: () => remove(item) },
+        { text: "취소", style: "cancel" },
+      ]);
+    }
+  };
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Pressable
-              hitSlop={10}
-              onPress={() =>
-                Alert.alert("로그아웃할까요?", undefined, [
-                  { text: "취소", style: "cancel" },
-                  { text: "로그아웃", style: "destructive", onPress: () => void logout() },
-                ])
-              }
-            >
-              <Text style={styles.headerAction}>로그아웃</Text>
-            </Pressable>
-          ),
-        }}
-      />
-      {loading ? (
+      {query.isLoading ? (
         <ActivityIndicator style={{ marginTop: 48 }} color={colors.text} />
       ) : (
-        <SectionList
-          sections={sections}
+        <FlatList
+          data={list}
           keyExtractor={(item) => item._id}
           contentContainerStyle={styles.list}
-          stickySectionHeadersEnabled={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
           ListHeaderComponent={
-            loadError ? <Text style={styles.error}>{errorMessage(loadError, "목록을 불러오지 못했어요.")}</Text> : undefined
-          }
-          renderSectionHeader={({ section }) => (
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleRow}>
-                {section.color ? <View style={[styles.teamDot, { backgroundColor: section.color }]} /> : null}
-                <Text style={styles.sectionTitle}>{section.title}</Text>
-              </View>
-              {section.canEdit ? (
-                <Pressable onPress={() => void create(section)} disabled={Boolean(busy)} hitSlop={8}>
-                  {busy === section.key ? (
-                    <ActivityIndicator color={colors.text} />
-                  ) : (
-                    <Text style={styles.sectionAction}>+ 새 대형</Text>
-                  )}
-                </Pressable>
-              ) : null}
+            <View style={styles.header}>
+              <Text style={styles.title}>내 대형</Text>
+              <Pressable onPress={() => setCreating(true)} disabled={busy} hitSlop={8}>
+                {busy ? <ActivityIndicator color={colors.text} /> : <Text style={styles.action}>+ 새 대형</Text>}
+              </Pressable>
             </View>
-          )}
-          renderSectionFooter={({ section }) =>
-            section.data.length === 0 ? <Text style={styles.empty}>아직 대형이 없어요</Text> : null
           }
-          renderItem={({ item, section }) => (
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Text style={styles.emptyText}>아직 대형이 없어요</Text>
+              <Pressable style={styles.emptyBtn} onPress={() => setCreating(true)}>
+                <Text style={styles.emptyBtnText}>첫 대형 만들기</Text>
+              </Pressable>
+            </View>
+          }
+          ListFooterComponent={list.length > 0 ? <Text style={styles.footer}>대형은 이 폰에만 저장돼요. 꾹 누르면 복사 · 삭제</Text> : undefined}
+          renderItem={({ item }) => (
             <Pressable
               style={({ pressed }) => [styles.card, pressed && { backgroundColor: colors.surface2 }]}
               onPress={() => router.push({ pathname: "/choreo/[id]", params: { id: item._id } })}
-              onLongPress={() => confirmDelete(item, section)}
+              onLongPress={() => openMenu(item)}
             >
               <View style={styles.thumb}>
                 <StagePreview preview={item.preview} />
@@ -166,14 +134,21 @@ export default function HomeScreen() {
                   {item.title}
                 </Text>
                 <Text style={styles.cardMeta}>
-                  인원 {item.dancerCount} · 대형 {item.formationCount}
-                  {item.updatedAt ? ` · ${timeAgo(item.updatedAt)}` : ""}
+                  인원 {item.dancerCount} · 대형 {item.formationCount} · {timeAgo(item.updatedAt)}
                 </Text>
               </View>
             </Pressable>
           )}
         />
       )}
+      <TextPrompt
+        visible={creating}
+        title="새 대형 이름"
+        initial={uniqueTitle("새 대형", list)}
+        maxLength={TITLE_MAX}
+        onCancel={() => setCreating(false)}
+        onSubmit={(v) => void create(v)}
+      />
     </View>
   );
 }
@@ -181,14 +156,14 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   list: { padding: 16, paddingBottom: 48 },
-  headerAction: { color: colors.textSub, fontSize: 15 },
-  error: { color: colors.danger, marginBottom: 12 },
-  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 20, marginBottom: 10 },
-  sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  teamDot: { width: 10, height: 10, borderRadius: 5 },
-  sectionTitle: { color: colors.text, fontSize: 18, fontWeight: "700" },
-  sectionAction: { color: colors.accent, fontSize: 15, fontWeight: "600" },
-  empty: { color: colors.textMuted, fontSize: 14, paddingVertical: 8 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
+  title: { color: colors.text, fontSize: 18, fontWeight: "700" },
+  action: { color: colors.accent, fontSize: 15, fontWeight: "600" },
+  empty: { alignItems: "center", paddingVertical: 48, gap: 16 },
+  emptyText: { color: colors.textSub, fontSize: 15 },
+  emptyBtn: { backgroundColor: colors.text, borderRadius: radius.md, paddingHorizontal: 20, paddingVertical: 12 },
+  emptyBtnText: { color: colors.bg, fontSize: 15, fontWeight: "700" },
+  footer: { color: colors.textMuted, fontSize: 12, textAlign: "center", marginTop: 12 },
   card: {
     flexDirection: "row",
     alignItems: "center",
