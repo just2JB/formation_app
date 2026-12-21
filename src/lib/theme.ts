@@ -1,18 +1,28 @@
-/** 웹 여기?처럼 어두운 판 위 흰 글씨 */
+/**
+ * 웹 여기?(`styles/06-theme.css`) 심플 흑백 테마 그대로 이식.
+ * 색을 빼고 흑백 대비로만: 강조는 흰색 바탕 + 검정 글씨, 바탕은 회색 단계.
+ * 의미 색만 예외: 메모 점(빨강), 구간 반복(하늘), 박자 켜짐(초록), 템포 마커(보라).
+ */
 export const colors = {
   bg: "#0b0b0c",
-  surface: "#161618",
-  surface2: "#222226",
-  border: "#2e2e33",
-  text: "#f5f5f5",
-  textSub: "#a1a1aa",
+  surface: "#18181a",
+  surface2: "#232326",
+  border: "#3a3a3f",
+  borderSub: "rgba(236, 236, 238, 0.12)",
+  text: "#f2f2f3",
+  textSub: "#9b9ba2",
   textMuted: "#71717a",
-  accent: "#ffd43b",
-  danger: "#ff655c",
-  ok: "#8ce99a",
-  stage: "#1c1c20",
-  stageLine: "#34343a",
-  floor: "#141417",
+  accent: "#f2f2f3",
+  danger: "#ef4444",
+  ok: "#16a34a",
+  loop: "#38bdf8",
+  tempo: "#a78bfa",
+  stage: "#151517",
+  stageOutline: "rgba(255, 255, 255, 0.45)",
+  stageGrid: "rgba(255, 255, 255, 0.07)",
+  stageCenter: "rgba(255, 255, 255, 0.18)",
+  stageLine: "rgba(255, 255, 255, 0.18)",
+  floor: "#111113",
 };
 
-export const radius = { sm: 8, md: 12, lg: 16 };
+export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };

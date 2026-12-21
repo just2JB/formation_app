@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
+import { MODAL_ORIENTATIONS } from "@/lib/dialogs";
 
 type Props = {
   visible: boolean;
@@ -21,7 +22,7 @@ export function TextPrompt({ visible, title, initial = "", placeholder, maxLengt
   }, [visible, initial]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} supportedOrientations={MODAL_ORIENTATIONS}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} />
         <View style={styles.card}>

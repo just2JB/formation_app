@@ -39,3 +39,21 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Performance & Zero-Lag Rules (React Native / Expo Go)
+
+Expo Go runs a development JS bundle with native bridge serialization. Every high-frequency interaction (dancer/curve drag, playback clock, timeline scrub, formation jump animation) must obey these rules so the UI never stutters:
+
+1. **Split static vs dynamic SVG layers**: Never re-render static stage geometry (floor, outline, grid lines, distance marks, stage marks) on drag or playback frames. Wrap static SVG subtrees in `React.memo` and memoize computed geometry with `useMemo`.
+2. **Memoize list & thumbnail cards**: Every `Timeline` card and `FormationThumb` SVG must be wrapped in `React.memo` with stable props so `timeMs` ticks or editing one formation never re-renders untouched thumbnails.
+3. **Freeze sibling previews during active drag**: While dragging dancers, curves, or marks (`history.preview`), do not cascade every pixel update to `Timeline` cards or unrelated panels; sync them on drag end (`onDragEnd`).
+4. **Throttle native scroll & playback bridge calls**: Never call `ScrollView.scrollTo` at 60Hz during playback. Gate programmatic `scrollTo` by both a pixel threshold (`>= 2px`) and minimum interval (`>= 32ms`), and skip while the user is scrolling.
+5. **Keep props referentially stable**: Any callback or derived object/array passed to `Stage`, `Timeline`, or memoized overlays must use `useCallback` / `useMemo` (no fresh inline lambdas/arrays on every frame).
+6. **Avoid allocating heavy React trees on every frame**: Do not mount/reconcile closed modals or compute full-document stats when a modal is closed (`if (!visible) return null` before heavy memos, or guard mounting).
+
+## Web Editor Parity Rules (`manchuiWeb`)
+
+- The canonical reference for editor behavior, settings, and PC/iPad (`width >= 820`) UI is `C:\Users\just_JB\projects\manchuiWeb\manchui\manchui_web\client\src\pages\ClubRoom\Team\Formation\` (both `.jsx` and `styles/*.css`).
+- Always read the exact reference `.jsx` and `.css` before implementing or modifying editor features — never approximate or invent behavior from memory.
+- Tablet/iPad (`width >= 820`) must match the PC web layout (`PC = Pad`), while phone (`width < 820`) follows the mobile CSS rules (`20-memo-mobile.css`, `23-mobile-selection.css`).
+- When a task ports a subset of web features, explicitly audit and report every remaining Web vs App gap instead of claiming full parity.

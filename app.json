@@ -25,12 +25,10 @@
     },
     "plugins": [
       "expo-router",
-      "expo-audio"
+      "expo-audio",
+      "expo-asset"
     ],
     "scheme": "yeogi",
-    "extra": {
-      "apiUrl": "https://manchui-backend.onrender.com"
-    },
     "experiments": {
       "typedRoutes": true
     }

@@ -1,134 +1,118 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
-import { createBackup, fetchChoreography, saveChoreography } from "@/api/choreography";
-import { isNetworkError } from "@/api/client";
+import { saveChoreography } from "@/lib/localChoreo";
 
-export type SaveState = "saved" | "dirty" | "saving" | "error" | "offline" | "conflict" | "readonly";
+export type SaveState = "saved" | "dirty" | "saving" | "error";
 
 export const SAVE_LABEL: Record<SaveState, string> = {
   saved: "저장됨",
   dirty: "저장 전",
   saving: "저장 중…",
   error: "저장 못 함",
-  offline: "연결 끊김",
-  conflict: "충돌",
-  readonly: "보기 전용",
 };
 
-const AUTOSAVE_DELAY_MS = 1000;
-const RETRY_MS = 5000;
+const AUTOSAVE_DELAY_MS = 400;
+
+type Extra = {
+  localAudioUri?: string | null;
+  localAudioName?: string | null;
+};
 
 type Options = {
   id: string;
   doc: unknown;
-  canEdit: boolean;
-  /** 서버에서 새로 받은 문서로 화면을 바꾸고, 그 문서를 돌려준다 (최신본 보기) */
-  onReload: (choreography: Awaited<ReturnType<typeof fetchChoreography>>) => unknown;
+  extra?: Extra;
+  /** 끄는 중엔 저장하지 않는다 (웹 FormationEditor: if (dragging) return). 끝나면 그때 예약 */
+  paused?: boolean;
 };
 
 /**
- * 웹 편집기와 같은 자동 저장: 바뀌고 1초 뒤 PUT, version 이 다르면 409.
- * 409 면 최신본을 볼지, 서버 것을 백업해 두고 내 것으로 덮을지 고르게 한다.
+ * 로컬 자동 저장: 바뀌고 400ms 뒤 기기 저장소(AsyncStorage)에 저장한다.
  */
-export function useAutosave({ id, doc, canEdit, onReload }: Options) {
-  const versionRef = useRef<number | null>(null);
+export function useAutosave({ id, doc, extra, paused = false }: Options) {
+  const loadedRef = useRef(false);
   const savedRef = useRef<unknown>(null);
-  const [state, setState] = useState<SaveState>(canEdit ? "saved" : "readonly");
+  const savedExtraKeyRef = useRef<string>("");
+  const [state, setState] = useState<SaveState>("saved");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef(false);
   const docRef = useRef(doc);
   docRef.current = doc;
+  const extraRef = useRef(extra);
+  extraRef.current = extra;
+  const extraKey = JSON.stringify(extra ?? {});
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
+  const mountedRef = useRef(true);
 
-  /** 불러온 직후 / 최신본으로 바꾼 직후 */
-  const markLoaded = useCallback((loadedDoc: unknown, version: number, editable: boolean) => {
-    versionRef.current = version;
+  const markLoaded = useCallback((loadedDoc: unknown, loadedExtra?: Extra) => {
+    loadedRef.current = true;
     savedRef.current = loadedDoc;
-    setState(editable ? "saved" : "readonly");
+    savedExtraKeyRef.current = JSON.stringify(loadedExtra ?? {});
+    setState("saved");
   }, []);
 
   const saveNow = useCallback(async () => {
-    if (!canEdit || inFlight.current || versionRef.current == null) return;
+    if (!loadedRef.current || inFlight.current || !docRef.current) return;
     const current = docRef.current;
-    if (current === savedRef.current) {
+    const curExtra = extraRef.current;
+    const curKey = JSON.stringify(curExtra ?? {});
+    if (current === savedRef.current && curKey === savedExtraKeyRef.current) {
       setState("saved");
       return;
     }
     inFlight.current = true;
     setState("saving");
+    let again = false;
     try {
-      const result = await saveChoreography(id, { ...(current as object), version: versionRef.current });
-      versionRef.current = result.version;
+      await saveChoreography(id, { ...(current as Record<string, unknown>), ...(curExtra ?? {}) });
       savedRef.current = current;
-      // 저장하는 사이에 또 고쳤으면 이어서
-      setState(docRef.current === current ? "saved" : "dirty");
-    } catch (error) {
-      const status = (error as { response?: { status?: number } })?.response?.status;
-      if (status === 409) {
-        setState("conflict");
-      } else {
-        setState(isNetworkError(error) ? "offline" : "error");
-      }
+      savedExtraKeyRef.current = curKey;
+      // 저장하는 사이에 또 바뀌었으면 (그 사이 예약은 inFlight 로 건너뛰었으니) 다시 예약한다
+      again = docRef.current !== current || JSON.stringify(extraRef.current ?? {}) !== curKey;
+      setState(again ? "dirty" : "saved");
+    } catch {
+      setState("error");
     } finally {
       inFlight.current = false;
     }
-  }, [canEdit, id]);
+    if (again && mountedRef.current && !pausedRef.current) {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => void saveNowRef.current(), AUTOSAVE_DELAY_MS);
+    }
+  }, [id]);
+  const saveNowRef = useRef(saveNow);
+  saveNowRef.current = saveNow;
 
-  // 바뀌면 1초 뒤 저장
   useEffect(() => {
-    if (!canEdit || versionRef.current == null || state === "conflict") return;
-    if (doc === savedRef.current) return;
-    setState((s) => (s === "saving" ? s : s === "offline" || s === "error" ? s : "dirty"));
+    if (!loadedRef.current || !doc) return;
+    // 저장된 문서로 돌아왔으면 (예: 저장 뒤 바로 되돌리기) "저장 전" 표시를 거둔다 (웹 그대로)
+    if (doc === savedRef.current && extraKey === savedExtraKeyRef.current) {
+      setState((s) => (s === "dirty" ? "saved" : s));
+      return;
+    }
+    setState((s) => (s === "saving" ? s : "dirty"));
     if (timer.current) clearTimeout(timer.current);
+    if (paused) return;
     timer.current = setTimeout(() => void saveNow(), AUTOSAVE_DELAY_MS);
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [doc, canEdit, saveNow, state]);
-
-  // 연결이 끊겼거나 실패했으면 몇 초마다 다시
-  useEffect(() => {
-    if (state !== "offline" && state !== "error") return;
-    const t = setTimeout(() => void saveNow(), RETRY_MS);
-    return () => clearTimeout(t);
-  }, [state, saveNow]);
-
-  const resolveConflict = useCallback(() => {
-    Alert.alert("다른 사람이 먼저 고쳤어요", "어느 쪽으로 할지 골라 주세요.", [
-      {
-        text: "최신본 보기",
-        onPress: async () => {
-          try {
-            const latest = await fetchChoreography(id);
-            const loaded = onReload(latest);
-            markLoaded(loaded, latest.choreography.version, Boolean(latest.canEdit));
-          } catch {
-            setState("error");
-          }
-        },
-      },
-      {
-        text: "내 것으로 저장",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            // 지금 서버에 있는 것을 먼저 백업으로 남겨 두고 덮는다
-            await createBackup(id, "앱에서 덮어쓰기 전");
-            const latest = await fetchChoreography(id);
-            versionRef.current = latest.choreography.version;
-            setState("dirty");
-            await saveNow();
-          } catch {
-            setState("error");
-          }
-        },
-      },
-      { text: "나중에", style: "cancel" },
-    ]);
-  }, [id, onReload, saveNow, markLoaded]);
+  }, [doc, extraKey, saveNow, paused]);
 
   useEffect(() => {
-    if (state === "conflict") resolveConflict();
-  }, [state, resolveConflict]);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (timer.current) clearTimeout(timer.current);
+      if (
+        loadedRef.current &&
+        docRef.current &&
+        (docRef.current !== savedRef.current || JSON.stringify(extraRef.current ?? {}) !== savedExtraKeyRef.current)
+      ) {
+        void saveChoreography(id, { ...(docRef.current as Record<string, unknown>), ...(extraRef.current ?? {}) });
+      }
+    };
+  }, [id]);
 
-  return { state, markLoaded, saveNow, resolveConflict };
+  return { state, markLoaded, saveNow };
 }

@@ -1,5 +1,5 @@
 import Svg, { Circle, Line, Rect } from "react-native-svg";
-import type { Preview } from "@/api/choreography";
+import type { Preview } from "@/lib/localChoreo";
 import { colors } from "@/lib/theme";
 
 /** 목록 카드: 첫 대형의 무대와 점만 */

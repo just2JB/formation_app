@@ -1,25 +1,28 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Stack, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import {
-  createPersonal,
-  createTeamChoreography,
-  deleteChoreography,
-  fetchMyTeams,
-  fetchPersonal,
-  fetchTeamPeople,
-  type ChoreoSummary,
-  type TeamSummary,
-} from "@/api/choreography";
-import { errorMessage } from "@/api/client";
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { StagePreview } from "@/components/StagePreview";
-import { useAuth } from "@/lib/AuthContext";
+import {
+  createChoreography,
+  deleteChoreography,
+  getChoreography,
+  listChoreographies,
+  type ChoreoSummary,
+} from "@/lib/localChoreo";
 import { colors, radius } from "@/lib/theme";
 import { timeAgo } from "@/lib/timeAgo";
 import { TITLE_MAX, createInitialDoc } from "@/model/formationModel";
-
-type Section = { key: string; title: string; color: string | null; team: TeamSummary | null; canEdit: boolean; data: ChoreoSummary[] };
 
 function uniqueTitle(base: string, list: ChoreoSummary[]) {
   const taken = new Set(list.map((item) => item.title));
@@ -30,147 +33,156 @@ function uniqueTitle(base: string, list: ChoreoSummary[]) {
   }
 }
 
+/** 웹 PersonalFormations.jsx + FormationApp.css(720px+ 2열 그리드) 그대로 이식 */
 export default function HomeScreen() {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { logout } = useAuth();
-  const [busy, setBusy] = useState<string | null>(null);
+  const { width } = useWindowDimensions();
+  const cols = width >= 720 ? 2 : 1;
 
-  const teamsQuery = useQuery({ queryKey: ["formation", "my-teams"], queryFn: fetchMyTeams });
-  const personalQuery = useQuery({ queryKey: ["choreography", "personal"], queryFn: fetchPersonal });
+  const [items, setItems] = useState<ChoreoSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const sections = useMemo<Section[]>(() => {
-    const teams = teamsQuery.data?.teams ?? [];
-    const all = teamsQuery.data?.choreographies ?? [];
-    const teamSections = teams.map((team) => ({
-      key: team._id,
-      title: team.name,
-      color: team.teamColor,
-      team,
-      canEdit: team.canEdit,
-      data: all.filter((c) => c.teamId === team._id),
-    }));
-    return [
-      ...teamSections,
-      { key: "personal", title: "내 대형", color: null, team: null, canEdit: true, data: personalQuery.data ?? [] },
-    ];
-  }, [teamsQuery.data, personalQuery.data]);
-
-  const refreshing = teamsQuery.isRefetching || personalQuery.isRefetching;
-  const refresh = () => {
-    void teamsQuery.refetch();
-    void personalQuery.refetch();
-  };
-
-  const create = async (section: Section) => {
-    if (busy) return;
-    setBusy(section.key);
+  const load = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
     try {
-      const title = uniqueTitle("새 대형", section.data);
-      const created = section.team
-        ? await createTeamChoreography(section.team._id, createInitialDoc(title, await fetchTeamPeople(section.team._id)))
-        : await createPersonal(createInitialDoc(title, []));
-      void queryClient.invalidateQueries({ queryKey: section.team ? ["formation", "my-teams"] : ["choreography", "personal"] });
-      router.push({ pathname: "/choreo/[id]", params: { id: created._id } });
-    } catch (e) {
-      Alert.alert("대형을 만들지 못했어요", errorMessage(e));
+      setLoadError(null);
+      setItems(await listChoreographies());
+    } catch {
+      setLoadError("목록을 불러오지 못했어요.");
     } finally {
-      setBusy(null);
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load(false);
+    }, [load]),
+  );
+
+  const create = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const title = uniqueTitle("새 대형", items);
+      const people = Array.from({ length: 4 }, () => ({}));
+      const created = await createChoreography(createInitialDoc(title, people));
+      router.push({ pathname: "/choreo/[id]", params: { id: created._id, mode: "edit" } });
+    } catch {
+      Alert.alert("대형을 만들지 못했어요", "잠시 뒤 다시 해 주세요.");
+    } finally {
+      setBusy(false);
     }
   };
 
-  const confirmDelete = (item: ChoreoSummary, section: Section) => {
-    if (!section.canEdit) return;
-    Alert.alert(`'${item.title}' 삭제`, "휴지통으로 옮겨요. 웹 여기?의 휴지통에서 되살릴 수 있어요.", [
-      { text: "취소", style: "cancel" },
+  const openMenu = (item: ChoreoSummary) => {
+    Alert.alert(item.title, undefined, [
+      {
+        text: "재생 모드로 열기",
+        onPress: () => router.push({ pathname: "/choreo/[id]", params: { id: item._id, mode: "play" } }),
+      },
+      {
+        text: "복사",
+        onPress: async () => {
+          const full = await getChoreography(item._id);
+          if (!full) return;
+          const copyTitle = uniqueTitle(`${item.title} 복사본`.slice(0, TITLE_MAX), items);
+          await createChoreography({ ...full, title: copyTitle });
+          void load(false);
+        },
+      },
       {
         text: "삭제",
         style: "destructive",
-        onPress: async () => {
-          try {
-            await deleteChoreography(item._id);
-            refresh();
-          } catch (e) {
-            Alert.alert("삭제하지 못했어요", errorMessage(e));
-          }
+        onPress: () => {
+          Alert.alert(`'${item.title}' 삭제`, "기기에서 바로 삭제돼요.", [
+            { text: "취소", style: "cancel" },
+            {
+              text: "삭제",
+              style: "destructive",
+              onPress: async () => {
+                await deleteChoreography(item._id);
+                void load(false);
+              },
+            },
+          ]);
         },
       },
+      { text: "닫기", style: "cancel" },
     ]);
   };
 
-  const loading = (teamsQuery.isLoading || personalQuery.isLoading) && !teamsQuery.data && !personalQuery.data;
-  const loadError = teamsQuery.error || personalQuery.error;
-
   return (
     <View style={styles.screen}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Pressable
-              hitSlop={10}
-              onPress={() =>
-                Alert.alert("로그아웃할까요?", undefined, [
-                  { text: "취소", style: "cancel" },
-                  { text: "로그아웃", style: "destructive", onPress: () => void logout() },
-                ])
-              }
-            >
-              <Text style={styles.headerAction}>로그아웃</Text>
-            </Pressable>
-          ),
-        }}
-      />
       {loading ? (
         <ActivityIndicator style={{ marginTop: 48 }} color={colors.text} />
       ) : (
-        <SectionList
-          sections={sections}
+        <FlatList
+          key={`cols-${cols}`}
+          data={items}
+          numColumns={cols}
           keyExtractor={(item) => item._id}
           contentContainerStyle={styles.list}
-          stickySectionHeadersEnabled={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.text} />}
+          columnWrapperStyle={cols > 1 ? styles.colWrap : undefined}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.text} />}
           ListHeaderComponent={
-            loadError ? <Text style={styles.error}>{errorMessage(loadError, "목록을 불러오지 못했어요.")}</Text> : undefined
-          }
-          renderSectionHeader={({ section }) => (
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleRow}>
-                {section.color ? <View style={[styles.teamDot, { backgroundColor: section.color }]} /> : null}
-                <Text style={styles.sectionTitle}>{section.title}</Text>
-              </View>
-              {section.canEdit ? (
-                <Pressable onPress={() => void create(section)} disabled={Boolean(busy)} hitSlop={8}>
-                  {busy === section.key ? (
-                    <ActivityIndicator color={colors.text} />
+            <>
+              {loadError ? <Text style={styles.error}>{loadError}</Text> : null}
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>내 대형</Text>
+                <Pressable style={styles.addBtn} onPress={() => void create()} disabled={busy} hitSlop={8}>
+                  {busy ? (
+                    <ActivityIndicator size="small" color={colors.bg} />
                   ) : (
-                    <Text style={styles.sectionAction}>+ 새 대형</Text>
+                    <>
+                      <Ionicons name="add" size={16} color={colors.bg} />
+                      <Text style={styles.addBtnText}>새 대형</Text>
+                    </>
                   )}
                 </Pressable>
-              ) : null}
-            </View>
-          )}
-          renderSectionFooter={({ section }) =>
-            section.data.length === 0 ? <Text style={styles.empty}>아직 대형이 없어요</Text> : null
+              </View>
+            </>
           }
-          renderItem={({ item, section }) => (
-            <Pressable
-              style={({ pressed }) => [styles.card, pressed && { backgroundColor: colors.surface2 }]}
-              onPress={() => router.push({ pathname: "/choreo/[id]", params: { id: item._id } })}
-              onLongPress={() => confirmDelete(item, section)}
-            >
-              <View style={styles.thumb}>
-                <StagePreview preview={item.preview} />
-              </View>
-              <View style={styles.cardBody}>
-                <Text style={styles.cardTitle} numberOfLines={1}>
-                  {item.title}
-                </Text>
-                <Text style={styles.cardMeta}>
-                  인원 {item.dancerCount} · 대형 {item.formationCount}
-                  {item.updatedAt ? ` · ${timeAgo(item.updatedAt)}` : ""}
-                </Text>
-              </View>
-            </Pressable>
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <Text style={styles.empty}>아직 대형이 없어요</Text>
+            </View>
+          }
+          renderItem={({ item }) => (
+            <View style={[styles.card, cols > 1 && styles.cardGrid]}>
+              <Pressable
+                style={({ pressed }) => [styles.cardOpen, pressed && { opacity: 0.7 }]}
+                onPress={() => router.push({ pathname: "/choreo/[id]", params: { id: item._id, mode: "edit" } })}
+                onLongPress={() => openMenu(item)}
+              >
+                <View style={styles.thumb}>
+                  <StagePreview preview={item.preview} />
+                </View>
+                <View style={styles.cardBody}>
+                  <Text style={styles.cardTitle} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.cardMeta}>
+                    인원 {item.dancerCount} · 대형 {item.formationCount}
+                    {item.updatedAt ? ` · ${timeAgo(item.updatedAt)}` : ""}
+                  </Text>
+                </View>
+              </Pressable>
+              <Pressable
+                style={styles.cardActionBtn}
+                onPress={() => router.push({ pathname: "/choreo/[id]", params: { id: item._id, mode: "play" } })}
+                hitSlop={6}
+              >
+                <Ionicons name="play" size={15} color={colors.text} />
+              </Pressable>
+              <Pressable style={styles.cardActionBtn} onPress={() => openMenu(item)} hitSlop={6}>
+                <Ionicons name="ellipsis-horizontal" size={16} color={colors.textSub} />
+              </Pressable>
+            </View>
           )}
         />
       )}
@@ -180,26 +192,65 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  list: { padding: 16, paddingBottom: 48 },
-  headerAction: { color: colors.textSub, fontSize: 15 },
+  list: {
+    width: "100%",
+    maxWidth: 960,
+    alignSelf: "center",
+    padding: 16,
+    paddingBottom: 48,
+  },
+  colWrap: { gap: 10 },
   error: { color: colors.danger, marginBottom: 12 },
-  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 20, marginBottom: 10 },
-  sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  teamDot: { width: 10, height: 10, borderRadius: 5 },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 8,
+    marginBottom: 14,
+  },
   sectionTitle: { color: colors.text, fontSize: 18, fontWeight: "700" },
-  sectionAction: { color: colors.accent, fontSize: 15, fontWeight: "600" },
-  empty: { color: colors.textMuted, fontSize: 14, paddingVertical: 8 },
+  addBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.text,
+    borderRadius: radius.pill,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+  },
+  addBtnText: { color: colors.bg, fontSize: 13, fontWeight: "700" },
+  emptyBox: {
+    backgroundColor: "rgba(236,236,238,0.04)",
+    borderRadius: radius.lg,
+    paddingVertical: 28,
+    paddingHorizontal: 16,
+    alignItems: "center",
+  },
+  empty: { color: colors.textSub, fontSize: 14 },
   card: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
+    gap: 6,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    padding: 12,
-    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: colors.surface2,
+    paddingVertical: 10,
+    paddingLeft: 12,
+    paddingRight: 6,
+    marginBottom: 10,
   },
+  cardGrid: { flex: 1 },
+  cardOpen: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
   thumb: { width: 64, alignItems: "center" },
   cardBody: { flex: 1, gap: 4 },
-  cardTitle: { color: colors.text, fontSize: 16, fontWeight: "600" },
-  cardMeta: { color: colors.textSub, fontSize: 13 },
+  cardTitle: { color: colors.text, fontSize: 15, fontWeight: "600" },
+  cardMeta: { color: colors.textSub, fontSize: 12 },
+  cardActionBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });
