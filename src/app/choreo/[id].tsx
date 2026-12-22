@@ -64,6 +64,7 @@ import { StageSettingsModal } from "@/components/StageSettingsModal";
 import { TextPrompt } from "@/components/TextPrompt";
 import { Timeline } from "@/components/Timeline";
 import { TrackDecoder } from "@/components/TrackDecoder";
+import { VideoLayer, videoSoundOn } from "@/components/VideoLayer";
 import { ZoomValue } from "@/components/ZoomValue";
 import { shareFile } from "@/lib/exportFile";
 import { pickLocalAudio } from "@/lib/localAudio";
@@ -76,6 +77,7 @@ import { SAVE_LABEL, useAutosave } from "@/lib/useAutosave";
 import { useEditorLayout } from "@/lib/useEditorLayout";
 import { useBarInsets } from "@/lib/useKeyboardInset";
 import { usePlayback } from "@/lib/usePlayback";
+import { useStageVideo } from "@/lib/useStageVideo";
 import { useTempoEditor, type TempoChange, type TempoPatch } from "@/lib/useTempoEditor";
 import { BEAT_DISPLAYS, SETTINGS, useSavedFlag, useSavedSetting } from "@/lib/useSavedSetting";
 import {
@@ -337,7 +339,21 @@ export default function EditorScreen() {
     return () => run.stop();
   }, [tlDown, tlAnim]);
   const toggleTl = useCallback(() => setTlDown((d) => !d), []);
-  const onTlLayout = useCallback((e: LayoutChangeEvent) => tlHeight.setValue(e.nativeEvent.layout.height), [tlHeight]);
+  const [landTlH, setLandTlH] = useState(0);
+  const onTlLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const h = e.nativeEvent.layout.height;
+      tlHeight.setValue(h);
+      setLandTlH(Math.round(h));
+    },
+    [tlHeight],
+  );
+  /** 가로 본문 안에서 무대 칸의 아래 끝 */
+  const [landStageEnd, setLandStageEnd] = useState(0);
+  const onLandStageLayout = useCallback(
+    (e: LayoutChangeEvent) => setLandStageEnd(Math.round(e.nativeEvent.layout.y + e.nativeEvent.layout.height)),
+    [],
+  );
   const [landViewH, setLandViewH] = useState(0);
   const [landContentH, setLandContentH] = useState(0);
   const [landDockH, setLandDockH] = useState(0);
@@ -500,6 +516,25 @@ export default function EditorScreen() {
     () => (doc?.bpm ? tempoGrid(doc.bpm, doc.beatOffsetMs, doc.tempoChanges) : null),
     [doc?.bpm, doc?.beatOffsetMs, doc?.tempoChanges],
   );
+  /** 무대에 같이 띄우는 영상 */
+  const { video, busy: videoBusy, pick: pickVideo, patch: patchVideo, remove: removeVideo } = useStageVideo(id);
+  const videoShown = Boolean(video && !video.hidden);
+  const [videoSyncing, setVideoSyncing] = useState(false);
+  useEffect(() => {
+    if (!videoShown) setVideoSyncing(false);
+  }, [videoShown]);
+  // 폰 가로에서는 타임라인이 무대 아래쪽을 덮으므로, 영상을 맞추는 동안 접어 두었다가 되돌린다
+  const makeRoom = landLayout && videoSyncing;
+  const tlDownRef = useRef(tlDown);
+  tlDownRef.current = tlDown;
+  useEffect(() => {
+    if (!makeRoom) return undefined;
+    const before = tlDownRef.current;
+    setTlDown(true);
+    return () => setTlDown(before);
+  }, [makeRoom]);
+  /** 영상 고를 곳 메뉴 */
+  const [videoSource, setVideoSource] = useState<{ x: number; y: number } | null>(null);
   const playback = usePlayback(localAudioUri, doc ? totalDurationMs(doc) : 0, {
     grid: beatEnabled ? grid : null,
     metronome,
@@ -509,6 +544,7 @@ export default function EditorScreen() {
     countInBeats,
     volume,
     rate,
+    tailMs: video ? Math.max(0, video.durationMs - video.offsetMs) : 0,
   });
   const { playing, counting, waiting, timeMs } = playback;
   // 재생 함수 중 늘 같은 것만 콜백 의존성으로 (playback 객체는 그릴 때마다 새로 생긴다)
@@ -1421,6 +1457,25 @@ export default function EditorScreen() {
     playback.seek(Math.min(timeMs, totalDurationMs(showSaved(item))));
   };
 
+  /* ───────── 같이 보는 영상 ───────── */
+  const addVideo = async (from: "photos" | "files") => {
+    if (playing) playback.pause();
+    const added = await pickVideo(from);
+    // 음원이 있으면 영상과 시작이 다를 수 있으니 바로 맞추게 한다
+    if (added && localAudioUri) setVideoSyncing(true);
+  };
+  const openVideoSource = (x: number, y: number) => {
+    // 웹 빌드는 파일 고르기 하나뿐이다
+    if (Platform.OS === "web") void addVideo("photos");
+    else setVideoSource({ x, y });
+  };
+  const onVideoButton = (e: GestureResponderEvent) => {
+    if (videoBusy) return;
+    if (video) patchVideo({ hidden: !video.hidden });
+    else openVideoSource(e.nativeEvent.pageX, e.nativeEvent.pageY);
+  };
+  const videoValue = videoBusy ? "넣는 중…" : !video ? "불러오기" : video.hidden ? "숨김" : "켜짐";
+
   /* ───────── 로컬 음원 ───────── */
   const handlePickAudio = async () => {
     try {
@@ -1637,191 +1692,210 @@ export default function EditorScreen() {
     : editMode
       ? [styles.stageWrap, styles.stageWrapLandEdit]
       : [styles.stageWrap, styles.stageWrapLandPlay, { height: Math.max(150, landViewH) }];
+  /** 펴 둔 타임라인(손잡이 포함)이 무대 아래쪽을 덮은 높이 */
+  const stageCovered = land && !tlDown && landTlH > 0 ? Math.max(0, landStageEnd - (landViewH - landTlH - TL_HANDLE_H)) : 0;
   const stageEl = (
     <View
       style={stageWrapStyle}
+      onLayout={land ? onLandStageLayout : undefined}
       onTouchStart={land ? onStageTouchStart : undefined}
       onTouchEnd={land ? onStageTouchEnd : undefined}
       onTouchCancel={land ? onStageTouchEnd : undefined}
     >
-      {view3d ? (
-        <Formation3DView
-          stage={doc.stage}
-          dancers={doc.dancers}
-          positions={positions}
-          ghost={ghost}
-          curves={jump ? null : activeFormation.curves ?? null}
-          nextGhost={nextGhost}
-          nextFrom={nextFrom}
-          nextCurves={nextCurves}
-          selectedIds={poseIds}
-          onSelect={pick3d}
-          onDragMove={stageEditable ? onDragMove : undefined}
-          onDragEnd={onDragEnd}
-          onSelectArea={editMode ? pickArea3d : undefined}
-          onCurveMove={editable ? onCurveMove : undefined}
-          onCurveEnd={onCurveEnd}
-          onCurveLongPress={onCurveLongPress}
-          facingRing={facingRing}
-          facingPanel={poseDocked ? null : posePanel}
-          beatFlash={beatFlash}
-        />
-      ) : (
-        <Stage
-          stage={doc.stage}
-          dancers={doc.dancers}
-          positions={positions}
-          ghost={ghost}
-          curves={jump ? null : activeFormation.curves ?? null}
-          nextGhost={nextGhost}
-          nextFrom={nextFrom}
-          nextStart={nextStart}
-          nextCurves={nextCurves}
-          selectedIds={poseIds}
-          view={stageView}
-          flipped={flipped}
-          mirrored={!editMode && mirrored}
-          editable={editable}
-          multiSelectMode={editMode && multiSelectMode}
-          markMode={markMode}
-          selectedMarkId={selectedMarkId}
-          beatFlash={beatFlash}
-          onSelectionChange={onSelectionChange}
-          onDragMove={onDragMove}
-          onDragEnd={onDragEnd}
-          onCurveMove={onCurveMove}
-          onCurveEnd={onCurveEnd}
-          onCurveLongPress={onCurveLongPress}
-          onDancerMenu={editMode && !markMode ? openDancerMenu : undefined}
-          onStageMenu={editMode && !markMode ? openStageMenu : undefined}
-          facingRing={facingRing}
-          facingPanel={poseDocked ? null : posePanel}
-          onSelectMark={setSelectedMarkId}
-          onAddMark={onAddMark}
-          onMoveMark={onMoveMark}
-          onMoveMarkEnd={onMoveMarkEnd}
-        />
-      )}
-
-      {/* 웹 .fmStageWrap 안: 전체 보기 · 마킹 중에도 보인다 */}
-      <BeatDock
-        eight={count && count.eight >= 1 ? count.eight : null}
-        beat={count?.beat ?? null}
-        display={BEAT_DISPLAYS[beatDisplay][0]}
-        enabled={beatEnabled}
-        bpm={doc.bpm}
-        marked={beatEnabled && (metronome || musicOff)}
-        onOpen={openBeat}
-      />
-
-      {focusMode ? (
-        <>
-          <FocusName
-            index={activeIndex}
-            count={doc.formations.length}
-            label={formationLabel(activeFormation, activeIndex)}
-            note={currentNote}
-            moving={Boolean(live?.moving)}
-            secondsToNext={secondsToNext}
-            narrow={width < 600}
+      <VideoLayer
+        video={video && !video.hidden ? video : null}
+        covered={stageCovered}
+        clock={playback.clock}
+        timeMs={timeMs}
+        rate={rate}
+        volume={volume}
+        hasMusic={Boolean(localAudioUri)}
+        musicOff={musicOff && canBeatCount}
+        syncing={videoSyncing}
+        onSyncing={setVideoSyncing}
+        onPatch={patchVideo}
+        onReplace={openVideoSource}
+        onRemove={removeVideo}
+      >
+        {view3d ? (
+          <Formation3DView
+            stage={doc.stage}
+            dancers={doc.dancers}
+            positions={positions}
+            ghost={ghost}
+            curves={jump ? null : activeFormation.curves ?? null}
+            nextGhost={nextGhost}
+            nextFrom={nextFrom}
+            nextCurves={nextCurves}
+            selectedIds={poseIds}
+            onSelect={pick3d}
+            onDragMove={stageEditable ? onDragMove : undefined}
+            onDragEnd={onDragEnd}
+            onSelectArea={editMode ? pickArea3d : undefined}
+            onCurveMove={editable ? onCurveMove : undefined}
+            onCurveEnd={onCurveEnd}
+            onCurveLongPress={onCurveLongPress}
+            facingRing={facingRing}
+            facingPanel={poseDocked ? null : posePanel}
+            beatFlash={beatFlash}
           />
-          <FocusPlay
-            index={activeIndex}
-            count={doc.formations.length}
-            moving={Boolean(live?.moving)}
-            playing={playing}
-            counting={counting}
-            waiting={waiting}
-            timeMs={timeMs}
-            endMs={playback.endMs}
-            tight={width <= 420}
-            onPrev={() => selectFormation(activeIndex - 1)}
-            onNext={() => selectFormation(live?.moving ? activeIndex : activeIndex + 1)}
-            onTogglePlay={togglePlayOrCount}
-            onScrub={scrubByUser}
+        ) : (
+          <Stage
+            stage={doc.stage}
+            dancers={doc.dancers}
+            positions={positions}
+            ghost={ghost}
+            curves={jump ? null : activeFormation.curves ?? null}
+            nextGhost={nextGhost}
+            nextFrom={nextFrom}
+            nextStart={nextStart}
+            nextCurves={nextCurves}
+            selectedIds={poseIds}
+            view={stageView}
+            flipped={flipped}
+            mirrored={!editMode && mirrored}
+            editable={editable}
+            multiSelectMode={editMode && multiSelectMode}
+            markMode={markMode}
+            selectedMarkId={selectedMarkId}
+            beatFlash={beatFlash}
+            onSelectionChange={onSelectionChange}
+            onDragMove={onDragMove}
+            onDragEnd={onDragEnd}
+            onCurveMove={onCurveMove}
+            onCurveEnd={onCurveEnd}
+            onCurveLongPress={onCurveLongPress}
+            onDancerMenu={editMode && !markMode ? openDancerMenu : undefined}
+            onStageMenu={editMode && !markMode ? openStageMenu : undefined}
+            facingRing={facingRing}
+            facingPanel={poseDocked ? null : posePanel}
+            onSelectMark={setSelectedMarkId}
+            onAddMark={onAddMark}
+            onMoveMark={onMoveMark}
+            onMoveMarkEnd={onMoveMarkEnd}
           />
-        </>
-      ) : null}
+        )}
 
-      {/* 웹 fmPlayer__name: 무대 왼쪽 아래 지금 대형 번호 · 이름 */}
-      {!focusMode && !markMode ? (
-        <View style={styles.stageNameBar} pointerEvents="box-none">
-          <View style={styles.stageNamePill}>
-            <Text style={styles.stageNameIdx}>
-              {activeIndex + 1}
-              <Text style={styles.stageNameTotal}> / {doc.formations.length}</Text>
-            </Text>
-            <Text style={styles.stageNameText} numberOfLines={1}>
-              {formationLabel(activeFormation, activeIndex)}
-            </Text>
-            {live?.moving ? <MovingTag /> : null}
+        {/* 웹 .fmStageWrap 안: 전체 보기 · 마킹 중에도 보인다 */}
+        <BeatDock
+          eight={count && count.eight >= 1 ? count.eight : null}
+          beat={count?.beat ?? null}
+          display={BEAT_DISPLAYS[beatDisplay][0]}
+          enabled={beatEnabled}
+          bpm={doc.bpm}
+          marked={beatEnabled && (metronome || musicOff)}
+          onOpen={openBeat}
+        />
+
+        {focusMode ? (
+          <>
+            <FocusName
+              index={activeIndex}
+              count={doc.formations.length}
+              label={formationLabel(activeFormation, activeIndex)}
+              note={currentNote}
+              moving={Boolean(live?.moving)}
+              secondsToNext={secondsToNext}
+              narrow={width < 600}
+            />
+            <FocusPlay
+              index={activeIndex}
+              count={doc.formations.length}
+              moving={Boolean(live?.moving)}
+              playing={playing}
+              counting={counting}
+              waiting={waiting}
+              timeMs={timeMs}
+              endMs={playback.endMs}
+              tight={width <= 420}
+              onPrev={() => selectFormation(activeIndex - 1)}
+              onNext={() => selectFormation(live?.moving ? activeIndex : activeIndex + 1)}
+              onTogglePlay={togglePlayOrCount}
+              onScrub={scrubByUser}
+            />
+          </>
+        ) : null}
+
+        {/* 웹 fmPlayer__name: 무대 왼쪽 아래 지금 대형 번호 · 이름 */}
+        {!focusMode && !markMode ? (
+          <View style={styles.stageNameBar} pointerEvents="box-none">
+            <View style={styles.stageNamePill}>
+              <Text style={styles.stageNameIdx}>
+                {activeIndex + 1}
+                <Text style={styles.stageNameTotal}> / {doc.formations.length}</Text>
+              </Text>
+              <Text style={styles.stageNameText} numberOfLines={1}>
+                {formationLabel(activeFormation, activeIndex)}
+              </Text>
+              {live?.moving ? <MovingTag /> : null}
+            </View>
+            {!editMode ? (
+              <Pressable style={styles.playerMemoBtn} onPress={() => setNoteOpen(true)}>
+                <Ionicons name="chatbubble-outline" size={15} color={colors.text} />
+                {currentNote ? <View style={styles.redDot} /> : null}
+              </Pressable>
+            ) : null}
           </View>
-          {!editMode ? (
-            <Pressable style={styles.playerMemoBtn} onPress={() => setNoteOpen(true)}>
-              <Ionicons name="chatbubble-outline" size={15} color={colors.text} />
-              {currentNote ? <View style={styles.redDot} /> : null}
+        ) : null}
+
+        {/* 무대 오른쪽 아래 줌 + 전체 보기 알약 (웹 FormationStage.jsx .fmZoom 그대로) */}
+        {stageZoomShown ? (
+          <View style={[styles.stageZoomFloat, focusMode && { bottom: FOCUS_LIFT }]}>
+            {/* 3D 는 두 손가락으로 확대하고 숫자가 없다 (웹 .fmZoom 은 평면 무대 안에만 있다) */}
+            {view3d ? null : (
+              <>
+                <Pressable style={styles.stageZoomBtn} onPress={zoomOut} accessibilityLabel="축소">
+                  <Ionicons name="remove" size={16} color={colors.text} />
+                </Pressable>
+                <Pressable style={styles.stageZoomValBtn} onPress={stageView.reset} accessibilityHint="무대 전체 보기">
+                  <ZoomValue store={stageView} style={styles.stageZoomVal} />
+                </Pressable>
+                <Pressable style={styles.stageZoomBtn} onPress={zoomIn} accessibilityLabel="확대">
+                  <Ionicons name="add" size={16} color={colors.text} />
+                </Pressable>
+              </>
+            )}
+            <Pressable
+              style={[styles.stageZoomBtn, focusMode && styles.zoomBtnOn]}
+              onPress={focusMode ? exitFocus : enterFocus}
+              accessibilityLabel={focusMode ? "원래 화면으로" : "무대 전체 보기"}
+            >
+              <Ionicons name={focusMode ? "contract-outline" : "scan-outline"} size={15} color={focusMode ? colors.bg : colors.text} />
             </Pressable>
-          ) : null}
-        </View>
-      ) : null}
+          </View>
+        ) : null}
 
-      {/* 무대 오른쪽 아래 줌 + 전체 보기 알약 (웹 FormationStage.jsx .fmZoom 그대로) */}
-      {stageZoomShown ? (
-        <View style={[styles.stageZoomFloat, focusMode && { bottom: FOCUS_LIFT }]}>
-          {/* 3D 는 두 손가락으로 확대하고 숫자가 없다 (웹 .fmZoom 은 평면 무대 안에만 있다) */}
-          {view3d ? null : (
-            <>
-              <Pressable style={styles.stageZoomBtn} onPress={zoomOut} accessibilityLabel="축소">
-                <Ionicons name="remove" size={16} color={colors.text} />
-              </Pressable>
-              <Pressable style={styles.stageZoomValBtn} onPress={stageView.reset} accessibilityHint="무대 전체 보기">
-                <ZoomValue store={stageView} style={styles.stageZoomVal} />
-              </Pressable>
-              <Pressable style={styles.stageZoomBtn} onPress={zoomIn} accessibilityLabel="확대">
-                <Ionicons name="add" size={16} color={colors.text} />
-              </Pressable>
-            </>
-          )}
-          <Pressable
-            style={[styles.stageZoomBtn, focusMode && styles.zoomBtnOn]}
-            onPress={focusMode ? exitFocus : enterFocus}
-            accessibilityLabel={focusMode ? "원래 화면으로" : "무대 전체 보기"}
-          >
-            <Ionicons name={focusMode ? "contract-outline" : "scan-outline"} size={15} color={focusMode ? colors.bg : colors.text} />
-          </Pressable>
-        </View>
-      ) : null}
+        {/* PC/패드: 무대 하단 중앙 떠 있는 SelectionBar (12-selection.css) */}
+        {selFloating ? (
+          <SelectionBar
+            floating
+            lift={focusMode ? FOCUS_LIFT : undefined}
+            doc={timelineDoc!}
+            index={index}
+            ids={poseIds}
+            canPaste={Boolean(copiedPositions)}
+            onCopy={copySelected}
+            onPaste={pasteCopied}
+            onSlide={onSlide}
+            onSlideEnd={onSlideEnd}
+            onAnimate={animateNext}
+            onCommit={commitFromBar}
+            onOpenDancer={openDancerFromBar}
+            onTemplate={openSelectionTemplate}
+            onClearSelection={clearSelection}
+          />
+        ) : null}
 
-      {/* PC/패드: 무대 하단 중앙 떠 있는 SelectionBar (12-selection.css) */}
-      {selFloating ? (
-        <SelectionBar
-          floating
-          lift={focusMode ? FOCUS_LIFT : undefined}
-          doc={timelineDoc!}
-          index={index}
-          ids={poseIds}
-          canPaste={Boolean(copiedPositions)}
-          onCopy={copySelected}
-          onPaste={pasteCopied}
-          onSlide={onSlide}
-          onSlideEnd={onSlideEnd}
-          onAnimate={animateNext}
-          onCommit={commitFromBar}
-          onOpenDancer={openDancerFromBar}
-          onTemplate={openSelectionTemplate}
-          onClearSelection={clearSelection}
-        />
-      ) : null}
+        {/* 지금 대형 메모 (웹 .fmStageNote): 재생 모드에선 늘, 편집 모드에선 재생 중에만.
+            좁은 화면에선 카운트와 겹치지 않게 그 아래로 */}
+        {currentNote && (playing || !editMode) && !focusMode ? (
+          <View style={[styles.stageNotePill, count != null && beatDisplay !== 3 && width < 600 && { top: 50 }]} pointerEvents="none">
+            <Text style={styles.stageNoteText}>{currentNote}</Text>
+          </View>
+        ) : null}
 
-      {/* 지금 대형 메모 (웹 .fmStageNote): 재생 모드에선 늘, 편집 모드에선 재생 중에만.
-          좁은 화면에선 카운트와 겹치지 않게 그 아래로 */}
-      {currentNote && (playing || !editMode) && !focusMode ? (
-        <View style={[styles.stageNotePill, count != null && beatDisplay !== 3 && width < 600 && { top: 50 }]} pointerEvents="none">
-          <Text style={styles.stageNoteText}>{currentNote}</Text>
-        </View>
-      ) : null}
-
-      {playback.countInDisplay != null ? <CountInNumber value={playback.countInDisplay} /> : null}
+        {playback.countInDisplay != null ? <CountInNumber value={playback.countInDisplay} /> : null}
+      </VideoLayer>
     </View>
   );
 
@@ -1851,6 +1925,23 @@ export default function EditorScreen() {
       {currentNote ? <View style={styles.redDot} /> : null}
     </Pressable>
   );
+  const videoPill = (
+    <Pressable
+      style={styles.actionPill}
+      onPress={onVideoButton}
+      accessibilityRole="button"
+      accessibilityLabel={videoBusy ? "영상 넣는 중" : !video ? "영상 불러오기" : video.hidden ? "영상 보기" : "영상 숨기기"}
+    >
+      <View style={[styles.actionIconCircle, videoShown && styles.actionIconCircleOn]}>
+        {videoBusy ? (
+          <ActivityIndicator size={12} color={colors.text} />
+        ) : (
+          <Ionicons name="videocam-outline" size={13} color={videoShown ? colors.bg : colors.text} />
+        )}
+      </View>
+      <Text style={styles.actionPillText}>{videoBusy ? "영상 넣는 중…" : "영상"}</Text>
+    </Pressable>
+  );
   const phoneZoomBox = view3d ? null : (
     <View style={styles.zoomBox}>
       <Pressable style={styles.zoomBtn} onPress={zoomOut} accessibilityRole="button" accessibilityLabel="축소">
@@ -1875,6 +1966,7 @@ export default function EditorScreen() {
           {dancersPill}
           {stageSettingsPill}
           {memoPill}
+          {videoPill}
         </View>
       ) : land ? (
         /* 폰 가로 (21-landscape.css): .fmActions__break 숨김 · 메모 order 0 → 인원 · 무대 설정 · 메모 · 줌 한 줄 */
@@ -1882,11 +1974,15 @@ export default function EditorScreen() {
           {dancersPill}
           {stageSettingsPill}
           {memoPill}
+          {videoPill}
           {phoneZoomBox}
         </View>
       ) : (
         <>
-          <View style={styles.actionsRow}>{memoPill}</View>
+          <View style={styles.actionsRow}>
+            {memoPill}
+            {videoPill}
+          </View>
           <View style={styles.actionsRow}>
             {dancersPill}
             {stageSettingsPill}
@@ -2048,7 +2144,11 @@ export default function EditorScreen() {
   const audioNoteEl =
     playback.audioState === "error" || !localAudioUri ? (
       <Text style={styles.audioNote}>
-        {localAudioUri ? "음원을 불러오지 못해 대형만 재생해요." : "연결된 음원이 없어 대형만 재생해요."}
+        {localAudioUri
+          ? "음원을 불러오지 못해 대형만 재생해요."
+          : video && videoShown && videoSoundOn(video, false) && !(musicOff && canBeatCount)
+            ? "연결된 음원이 없어 영상 소리로 재생해요."
+            : "연결된 음원이 없어 대형만 재생해요."}
       </Text>
     ) : null;
 
@@ -2090,6 +2190,7 @@ export default function EditorScreen() {
         on={showNext}
         onPress={() => setShowNext((v) => !v)}
       />
+      <PlayerTile icon="videocam-outline" label="영상" value={videoValue} on={videoShown} onPress={onVideoButton} />
     </View>
   );
 
@@ -2235,7 +2336,7 @@ export default function EditorScreen() {
                         onSeek={scrubByUser}
                         onSelect={selectFormation}
                         onAdd={setAddAnchor}
-      addDisabled={doc.formations.length >= MAX_FORMATIONS}
+                        addDisabled={doc.formations.length >= MAX_FORMATIONS}
                         onCardMenu={openCardMenu}
                         onReorder={handleReorder}
                         onHoldPreviewStart={handleHoldPreviewStart}
@@ -2362,7 +2463,7 @@ export default function EditorScreen() {
 
             {countInEl}
 
-            <Text style={styles.sideGroupTitle}>박자 · 음원</Text>
+            <Text style={styles.sideGroupTitle}>박자 · 음원 · 영상</Text>
             <View style={styles.sideTiles}>
               <PlayerTile
                 icon="pulse-outline"
@@ -2378,6 +2479,7 @@ export default function EditorScreen() {
                 on={Boolean(localAudioName)}
                 onPress={() => (localAudioName ? setPlaybackOpen("playback") : void handlePickAudio())}
               />
+              <PlayerTile icon="videocam-outline" label="영상" value={videoValue} on={videoShown} onPress={onVideoButton} />
             </View>
 
             <Text style={styles.sideGroupTitle}>더 보기</Text>
@@ -2562,6 +2664,20 @@ export default function EditorScreen() {
         />
       ) : null}
 
+      {videoSource ? (
+        <PopMenu
+          x={videoSource.x}
+          y={videoSource.y}
+          label="영상 불러오기"
+          title="무대와 같이 볼 영상"
+          onClose={() => setVideoSource(null)}
+          items={[
+            { key: "photos", icon: "images-outline", label: "사진 앱에서 고르기", onPress: () => void addVideo("photos") },
+            { key: "files", icon: "folder-open-outline", label: "파일에서 고르기", onPress: () => void addVideo("files") },
+          ]}
+        />
+      ) : null}
+
       {/* 웹 StageMenu.jsx: 빈 무대 오른쪽 버튼 */}
       {stageMenu ? (
         <PopMenu
@@ -2713,7 +2829,7 @@ function PlayerTile({
   label: string;
   value?: string;
   on: boolean;
-  onPress: () => void;
+  onPress: (e: GestureResponderEvent) => void;
 }) {
   return (
     <Pressable onPress={onPress} style={styles.pTile}>
@@ -2731,6 +2847,9 @@ function PlayerTile({
     </Pressable>
   );
 }
+
+/** 폰 가로: 타임라인을 접고 펴는 손잡이 줄 높이 */
+const TL_HANDLE_H = 20;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
@@ -2922,7 +3041,7 @@ const styles = StyleSheet.create({
   landScrollContent: { flexGrow: 1 },
   landTiles: { paddingBottom: 8 },
   tlDock: { position: "absolute", left: 0, right: 0, zIndex: 20, overflow: "hidden" },
-  tlHandleRow: { height: 20, alignItems: "center", justifyContent: "flex-end" },
+  tlHandleRow: { height: TL_HANDLE_H, alignItems: "center", justifyContent: "flex-end" },
   // .fmTlDock__handle: 52×20 · 위만 둥글게 · 옅은 테두리(아래 없음) · 배경 90%
   tlHandle: {
     width: 52,
@@ -3016,6 +3135,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  actionIconCircleOn: { backgroundColor: colors.text },
   actionPillText: { color: colors.text, fontSize: 12, fontWeight: "600" },
   redDot: {
     position: "absolute",

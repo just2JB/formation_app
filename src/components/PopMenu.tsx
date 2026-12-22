@@ -34,6 +34,10 @@ const WIDTH = 220;
 const EDGE = 8;
 const GAP = 14;
 const DISMISS_WAIT_MS = 400;
+/** 메뉴 높이 어림: 테두리 · 안쪽 여백, 제목 줄, 항목 한 줄 */
+const FRAME = 18;
+const TITLE_H = 26;
+const ITEM_H = 43;
 
 /** 웹 StageMenu.jsx 이식: 누른 자리에 뜨는 메뉴. 손가락에 가리지 않게 누른 곳 위로, 자리가 없으면 아래로 */
 export function PopMenu({ x, y, label, title, items, onClose, children }: Props) {
@@ -44,7 +48,12 @@ export function PopMenu({ x, y, label, title, items, onClose, children }: Props)
   // 메뉴 안 입력칸이 키보드에 가리지 않게 올린다
   const bottom = Math.max(height - y + GAP, keyboard > 0 ? keyboard + EDGE : 0);
   const left = Math.min(Math.max(EDGE + insets.left, x - WIDTH / 2), width - WIDTH - EDGE - insets.right);
-  const maxHeight = above ? height - bottom - insets.top - EDGE : height - y - GAP - insets.bottom - EDGE;
+  const room = above ? height - bottom - insets.top - EDGE : height - y - GAP - insets.bottom - EDGE;
+  // 항목이 많아 누른 곳 위 · 아래 어느 한쪽에 다 안 들어가면, 숨은 항목이 생기지 않게 누른 곳을 덮더라도 화면 안에서 옮긴다
+  const need = FRAME + (title ? TITLE_H : 0) + items.length * ITEM_H;
+  const floor = height - insets.bottom - EDGE;
+  const slid = !children && need > room ? Math.max(insets.top + EDGE, Math.min(y - need / 2, floor - need)) : null;
+  const maxHeight = slid == null ? room : floor - slid;
 
   const pop = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -90,7 +99,7 @@ export function PopMenu({ x, y, label, title, items, onClose, children }: Props)
         style={[
           styles.box,
           { left, maxHeight, opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] },
-          above ? { bottom } : { top: y + GAP },
+          slid != null ? { top: slid } : above ? { bottom } : { top: y + GAP },
         ]}
       >
         <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>

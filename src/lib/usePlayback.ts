@@ -1,5 +1,5 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "react-native";
 import type { TempoGrid } from "@/components/BeatWave";
 import { planCountIn } from "@/model/clickTrack";
@@ -7,6 +7,13 @@ import { COUNT_5678, countInLength, countInNumber, gridCount, gridIndexAt } from
 import { untilReady, useClickPlayer, type CountInPlan } from "./useClickPlayer";
 
 export type AudioState = "none" | "loading" | "ready" | "error";
+/** 재생 프레임마다 다시 그리지 않고 지금 곡 위치를 볼 때 (영상이 따라가기) */
+export type PlaybackClock = {
+  /** 지금 곡 시각 (ms) */
+  now: () => number;
+  /** 곡이 실제로 흐르는 중 (준비 · 시작 카운트 · 위치 옮기는 동안은 거짓) */
+  running: () => boolean;
+};
 export type LoopRange = { start: number | null; end: number | null; on: boolean };
 
 /** 켜져 있고 두 점이 다 있으며 곡 안에서 시작하는 반복 (웹 isLoopActive) */
@@ -30,6 +37,8 @@ type PlaybackOptions = {
   volume?: number;
   /** 배속 (피치 유지) */
   rate?: number;
+  /** 음원이 없을 때 여기까지는 재생한다 (같이 보는 영상의 끝) */
+  tailMs?: number;
 };
 
 /** 반복 구간의 가장 짧은 길이 (웹 MIN_LOOP_MS) */
@@ -131,7 +140,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
 
   const audioReady = audioState === "ready";
   const audioDurationMs = audioReady && loaded ? loaded.durationMs : 0;
-  const endMs = Math.max(formationsEndMs, audioDurationMs);
+  const endMs = Math.max(formationsEndMs, audioDurationMs, audioUri ? 0 : (options?.tailMs ?? 0));
   const endRef = useRef(endMs);
   endRef.current = endMs;
   /** 음원 끝 (음원이 없거나 길이를 모르면 Infinity) */
@@ -152,6 +161,13 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
     () => (audioReady ? player.currentTime * 1000 : clockStart.current.at + (Date.now() - clockStart.current.wall) * rateRef.current),
     [audioReady, player],
   );
+
+  const songNowRef = useRef(songNow);
+  songNowRef.current = songNow;
+  const clock = useMemo<PlaybackClock>(() => {
+    const running = () => frame.current != null && !holding.current && !moving.current;
+    return { running, now: () => (running() ? songNowRef.current() : timeRef.current) };
+  }, []);
 
   /** 앱 안 시계를 조금 옮긴다 */
   const nudgeClock = useCallback((ms: number) => {
@@ -534,6 +550,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
 
   return {
     timeMs,
+    clock,
     playing,
     counting: countInDisplay != null,
     waiting,

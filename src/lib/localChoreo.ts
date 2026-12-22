@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BEFORE_RESTORE_LABEL, autoBackupDue, canSaveVersion, cleanBackupLabel, unusedAudio } from "@/model/backups";
 import { makeId, pickDoc } from "@/model/formationModel";
 import { copyLocalAudio, deleteLocalAudioFile, localAudioFileUri } from "./localAudio";
+import { copyStageVideo, saveStageVideo } from "./localVideo";
 import { addBackup, listBackups, readBackup, removeAllBackups, removeBackup, type BackupEntry } from "./localBackups";
 
 const STORAGE_KEY = "yeogi.local.choreographies.v1";
@@ -123,13 +124,18 @@ export async function createChoreography(payload: Record<string, unknown>, audio
   return created;
 }
 
-/** 통째로 복사 (인원 · 대형 · 동선 · 음원까지) */
+/** 통째로 복사 (인원 · 대형 · 동선 · 음원 · 영상까지) */
 export async function copyChoreography(id: string, title: string): Promise<Choreography> {
   const item = await getChoreography(id);
   if (!item) throw new Error("대형을 찾지 못했어요.");
   // 음원 파일을 못 읽어도 대형은 복사한다
   const uri = item.localAudioUri ? await copyLocalAudio(item.localAudioUri).catch(() => null) : null;
-  return createChoreography({ ...item, title }, uri ? { localAudioUri: uri, localAudioName: item.localAudioName ?? null } : NO_AUDIO);
+  const copy = await createChoreography(
+    { ...item, title },
+    uri ? { localAudioUri: uri, localAudioName: item.localAudioName ?? null } : NO_AUDIO,
+  );
+  await copyStageVideo(id, copy._id).catch(() => {});
+  return copy;
 }
 
 export async function saveChoreography(
@@ -213,6 +219,7 @@ export async function deleteChoreography(id: string): Promise<void> {
   const items = await readAll();
   const target = items.find((item) => item._id === id);
   await writeAll(items.filter((item) => item._id !== id));
+  await saveStageVideo(id, null).catch(() => {});
   const backups = await removeAllBackups(id).catch(() => []);
   for (const uri of unusedAudio([target?.localAudioUri, ...backups.map((b) => b.audioUri)], [], null)) {
     deleteLocalAudioFile(uri);
