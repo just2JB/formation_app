@@ -76,7 +76,7 @@ function PresetThumb({ spots, active }: { spots: Point[]; active: boolean }) {
 /**
  * 웹 PresetModal.jsx + 16-preset.css 이식:
  * - PC/패드(width >= 820): 가운데 둥근 다이얼로그(max 980×720) · 좌(큰 무대 미리보기) / 우(모양·댄서 설정) 2단
- * - 폰(width < 820): 아래에서 올라오는 94% 시트 · 위 미리보기 / 아래 고르기
+ * - 폰(width < 820): 위 미리보기 / 아래 고르기 (폭 599 까지는 아래에서 올라오는 94% 시트, 그 위는 가운데 창)
  */
 export function PresetModal({
   visible,
@@ -93,8 +93,8 @@ export function PresetModal({
   const { bottom: bar } = useBarInsets();
   // 좌우 2단은 폭으로만 (16-preset.css @media min-width: 900px — 폰 가로도 넓으면 2단)
   const wide = width >= 820;
-  // 가운데 다이얼로그: PC/패드 · 폰 가로 (폰 가로는 폭이 600 넘으므로 아래 시트가 아니다: 10-sheets.css max-width 599px)
-  const centered = wide || land;
+  // 가운데 다이얼로그: 폭 600 이상 · 폰 가로 (아래 시트는 10-sheets.css @media max-width: 599px 에서만)
+  const centered = wide || land || width >= 600;
 
   const [joinedIds, setJoinedIds] = useState<string[]>(() => onlyIds ?? doc.dancers.map((d) => d.id));
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -183,7 +183,7 @@ export function PresetModal({
         height: Math.min(720, height - 24),
         borderRadius: 22,
       }
-    : wide
+    : centered
     ? {
         width: Math.min(980, width - 32),
         height: Math.min(720, height - 32),
