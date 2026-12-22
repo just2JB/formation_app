@@ -14,6 +14,7 @@ import {
   spotsSpacingEven,
   spreadSpots,
 } from "@/model/formationModel";
+import { Formation3DView } from "./Formation3DView";
 import { Stage, type Dancer, type Point, type StageSpec } from "./Stage";
 import { ZoomValue } from "./ZoomValue";
 import { MODAL_PROPS } from "@/lib/dialogs";
@@ -31,6 +32,8 @@ type Props = {
   basePositions: Record<string, Point>;
   baseLabel?: string;
   flipped: boolean;
+  /** 편집 화면이 3D 보기면 미리보기도 3D 로 시작 */
+  view3d?: boolean;
   /** 지정되면 "고른 사람 템플릿 배치" 모드 */
   onlyIds?: string[] | null;
   onConfirm: (positions: Record<string, Point>) => void;
@@ -81,6 +84,7 @@ export function PresetModal({
   basePositions,
   baseLabel = "이전 대형",
   flipped,
+  view3d = false,
   onlyIds = null,
   onConfirm,
   onClose,
@@ -96,6 +100,7 @@ export function PresetModal({
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [itemKey, setItemKey] = useState<string | null>(null);
   const [centerId, setCenterId] = useState<string | null>(null);
+  const [show3d, setShow3d] = useState(view3d);
   // 미리보기 무대도 핀치 · 끌기로 확대 · 이동 (웹 FormationStage 그대로)
   const [previewView] = useState(createStageView);
   const [compare, setCompare] = useState(true);
@@ -122,6 +127,8 @@ export function PresetModal({
     fallbackCategory?.items[0] ??
     null;
   const category = catalog.find((c) => item && c.items.includes(item)) ?? fallbackCategory;
+  // 웹 PresetModal.jsx 그대로: 누른 사람을 센터로, 빈 곳을 누르면 센터 풀기
+  const pickCenter = (id: string | null) => setCenterId(id && joinedSet.has(id) ? id : null);
   const activeCenterId = centerId && joinedSet.has(centerId) ? centerId : null;
   const selectedIds = useMemo(() => (activeCenterId ? [activeCenterId] : EMPTY_IDS), [activeCenterId]);
 
@@ -214,49 +221,69 @@ export function PresetModal({
               {/* 왼쪽(PC/패드) · 위(폰): 큰 무대 미리보기 + 간격 + 캡션 */}
               <View style={[styles.previewCol, wide && styles.previewColWide]}>
                 <View style={[styles.stageBox, wide ? styles.stageBoxWide : land ? styles.stageBoxLand : styles.stageBoxNarrow]}>
-                  <Stage
-                    stage={doc.stage}
-                    dancers={doc.dancers}
-                    positions={positions}
-                    ghost={compare ? basePositions : null}
-                    curves={null}
-                    selectedIds={selectedIds}
-                    view={previewView}
-                    flipped={flipped}
-                    editable={false}
-                    multiSelectMode={false}
-                    onSelectionChange={(ids) => {
-                      // 웹 PresetModal.jsx 그대로: 누른 사람을 센터로, 빈 곳을 누르면 센터 풀기
-                      const id = ids[0] ?? null;
-                      setCenterId(id && joinedSet.has(id) ? id : null);
-                    }}
-                    onDragMove={noop}
-                    onDragEnd={noop}
-                  />
+                  {show3d ? (
+                    <Formation3DView
+                      stage={doc.stage}
+                      dancers={doc.dancers}
+                      positions={positions}
+                      ghost={compare ? basePositions : null}
+                      selectedIds={selectedIds}
+                      onSelect={pickCenter}
+                    />
+                  ) : (
+                    <Stage
+                      stage={doc.stage}
+                      dancers={doc.dancers}
+                      positions={positions}
+                      ghost={compare ? basePositions : null}
+                      curves={null}
+                      selectedIds={selectedIds}
+                      view={previewView}
+                      flipped={flipped}
+                      editable={false}
+                      multiSelectMode={false}
+                      onSelectionChange={(ids) => pickCenter(ids[0] ?? null)}
+                      onDragMove={noop}
+                      onDragEnd={noop}
+                    />
+                  )}
+                  {/* .fmPs__view3d */}
+                  <Pressable
+                    style={[styles.view3d, show3d && styles.view3dOn]}
+                    onPress={() => setShow3d((v) => !v)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: show3d }}
+                    accessibilityLabel="3D 로 보기"
+                  >
+                    <Ionicons name="cube-outline" size={13} color={show3d ? colors.bg : colors.text} />
+                    <Text style={[styles.view3dText, show3d && styles.view3dTextOn]}>3D</Text>
+                  </Pressable>
 
                   {/* 미리보기 오른쪽 아래: 확대 · 축소 (웹 FormationStage .fmZoom 그대로, 전체 보기 버튼은 처음 화면) */}
-                  <View style={styles.zoomPill}>
-                    <Pressable
-                      style={styles.zoomBtn}
-                      onPress={() => previewView.zoomBy(1 / STAGE_ZOOM_STEP)}
-                      accessibilityLabel="축소"
-                    >
-                      <Ionicons name="remove" size={15} color={colors.text} />
-                    </Pressable>
-                    <Pressable onPress={previewView.reset} accessibilityHint="무대 전체 보기">
-                      <ZoomValue store={previewView} style={styles.zoomVal} />
-                    </Pressable>
-                    <Pressable
-                      style={styles.zoomBtn}
-                      onPress={() => previewView.zoomBy(STAGE_ZOOM_STEP)}
-                      accessibilityLabel="확대"
-                    >
-                      <Ionicons name="add" size={15} color={colors.text} />
-                    </Pressable>
-                    <Pressable style={styles.zoomBtn} onPress={previewView.reset} accessibilityLabel="무대 전체 보기">
-                      <Ionicons name="scan-outline" size={14} color={colors.text} />
-                    </Pressable>
-                  </View>
+                  {show3d ? null : (
+                    <View style={styles.zoomPill}>
+                      <Pressable
+                        style={styles.zoomBtn}
+                        onPress={() => previewView.zoomBy(1 / STAGE_ZOOM_STEP)}
+                        accessibilityLabel="축소"
+                      >
+                        <Ionicons name="remove" size={15} color={colors.text} />
+                      </Pressable>
+                      <Pressable onPress={previewView.reset} accessibilityHint="무대 전체 보기">
+                        <ZoomValue store={previewView} style={styles.zoomVal} />
+                      </Pressable>
+                      <Pressable
+                        style={styles.zoomBtn}
+                        onPress={() => previewView.zoomBy(STAGE_ZOOM_STEP)}
+                        accessibilityLabel="확대"
+                      >
+                        <Ionicons name="add" size={15} color={colors.text} />
+                      </Pressable>
+                      <Pressable style={styles.zoomBtn} onPress={previewView.reset} accessibilityLabel="무대 전체 보기">
+                        <Ionicons name="scan-outline" size={14} color={colors.text} />
+                      </Pressable>
+                    </View>
+                  )}
 
                   {/* 미리보기 왼쪽 아래: 간격 좁히기 · 넓히기 (.fmPs__spread) */}
                   <View style={styles.spreadPill}>
@@ -564,6 +591,25 @@ const styles = StyleSheet.create({
   stageBoxNarrow: { height: 220 },
   // 05-timeline.css .fmPreset__stage: height min(36vh, 320px) · min-height 180 (폰 가로 높이 500 이하면 늘 180)
   stageBoxLand: { height: 180 },
+  // 16-preset.css .fmPs__view3d: 오른쪽 위 6px · 30px 알약
+  view3d: {
+    position: "absolute",
+    right: 6,
+    top: 6,
+    zIndex: 2,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    height: 30,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.surface2,
+    backgroundColor: colors.surface,
+  },
+  view3dOn: { backgroundColor: colors.text },
+  view3dText: { color: colors.text, fontSize: 12, fontWeight: "700" },
+  view3dTextOn: { color: colors.bg },
   // 01-editor-layout.css .fmZoom: 오른쪽 아래 6px · 30px 알약
   zoomPill: {
     position: "absolute",

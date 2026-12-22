@@ -30,6 +30,7 @@ import { FormationNoteModal } from "@/components/FormationNoteModal";
 import { MarkBar } from "@/components/MarkBar";
 import { PlaybackBeatModal, type PlaybackTab } from "@/components/PlaybackBeatModal";
 import { PosePanel } from "@/components/PosePanel";
+import { Formation3DView } from "@/components/Formation3DView";
 import { PresetModal } from "@/components/PresetModal";
 import {
   LoopQuickButton,
@@ -375,6 +376,7 @@ export default function EditorScreen() {
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [flipped, setFlipped] = useState(false);
   const [mirrored, setMirrored] = useState(false);
+  const [view3d, setView3d] = useState(false);
   // 무대 화면 이동 · 확대 (핀치 · 빈 곳 끌기 · 줌 버튼). 무대와 줌 숫자만 다시 그리는 작은 저장소
   const [stageView] = useState(createStageView);
   const [focusMode, setFocusMode] = useState(false);
@@ -561,6 +563,7 @@ export default function EditorScreen() {
     copiedPositions,
     selectedMarkId,
     timeMs,
+    view3d,
   });
   ctxRef.current = {
     doc,
@@ -580,6 +583,7 @@ export default function EditorScreen() {
     copiedPositions,
     selectedMarkId,
     timeMs,
+    view3d,
   };
 
   const selectFormation = useCallback(
@@ -699,6 +703,23 @@ export default function EditorScreen() {
     [selectFormation],
   );
 
+  // 3D 무대에서 누르기 (웹 pick3d: 여러 명 고르기면 더하기 · 빼기, 빈 곳을 눌러도 고른 건 그대로)
+  const pick3d = useCallback(
+    (id: string | null, additive: boolean) => {
+      const C = ctxRef.current;
+      const multi = additive || (C.editMode && C.multiSelectMode);
+      const cur = C.selectedIds;
+      if (!id) return multi ? undefined : onSelectionChange(EMPTY_IDS);
+      if (!multi) return onSelectionChange([id]);
+      onSelectionChange(cur.includes(id) ? cur.filter((k) => k !== id) : [...cur, id]);
+    },
+    [onSelectionChange],
+  );
+  const pickArea3d = useCallback(
+    (ids: string[]) => onSelectionChange([...new Set([...ctxRef.current.selectedIds, ...ids])]),
+    [onSelectionChange],
+  );
+
   // 댄서 꾹 누르기 → 그 자리 메뉴
   const openDancerMenu = useCallback((ids: string[], x: number, y: number) => setDancerMenu({ ids, x, y }), []);
   const closeDancerMenu = useCallback(() => setDancerMenu(null), []);
@@ -726,7 +747,11 @@ export default function EditorScreen() {
     setSelectedIds(ids);
     setPoseKey(sortedKey(ids));
   }, []);
-  const closePose = useCallback(() => setPoseKey(null), []);
+  // 3D 보기에선 고르기만 하면 설정 창이 뜨므로, 닫으면 고르기도 푼다
+  const closePose = useCallback(() => {
+    setPoseKey(null);
+    if (ctxRef.current.view3d) setSelectedIds(EMPTY_IDS);
+  }, []);
   const poseBeforeRef = useRef<Doc | null>(null);
   const rotateFacing = useCallback(
     (deg: number | null, phase: "start" | "move" | "end") => {
@@ -935,7 +960,7 @@ export default function EditorScreen() {
     !jump &&
     !markMode &&
     poseIds.length > 0 &&
-    poseKey === sortedKey(poseIds);
+    (view3d || poseKey === sortedKey(poseIds));
   const poseFacing = poseShared.facing;
   const facingRing = useMemo<FacingRing | null>(
     () => (poseActive ? { ids: poseIds, facing: poseFacing, onRotate: rotateFacing } : null),
@@ -1358,6 +1383,13 @@ export default function EditorScreen() {
     }
   };
 
+  // 마킹은 평면 무대에서만
+  const toggle3d = () => {
+    setView3d((v) => !v);
+    setMarkMode(false);
+    setSelectedMarkId(null);
+  };
+
   const playLabel = playing ? "일시정지" : counting ? "카운트 취소" : "재생";
   const togglePlayOrCount = () => {
     // 박자로 셀 때는 이미 재생 중이다: 세는 도중이라도 멈춘다
@@ -1399,7 +1431,8 @@ export default function EditorScreen() {
   const selDocked = selShown && !wide && !focusMode;
   const selFloating = selShown && (wide || focusMode) && !dragging;
   // 좁은 화면(< 600)에선 떠 있는 막대가 있을 때 줌 알약을 숨긴다 (23-mobile-selection.css)
-  const stageZoomShown = (wide || !editMode || focusMode) && !(selFloating && width < 600);
+  // 3D 는 두 손가락으로 확대하고 숫자가 없다 (웹 .fmZoom 은 평면 무대 안에만 있다)
+  const stageZoomShown = !view3d && (wide || !editMode || focusMode) && !(selFloating && width < 600);
   // 폰 가로 배치 (21-landscape.css). 전체 보기는 자기 배치(FocusTopBar · FocusBottomBar) 그대로
   const land = landLayout;
 
@@ -1409,6 +1442,12 @@ export default function EditorScreen() {
   const toolsEl = editMode && !focusMode ? (
     <DismissZone onDismiss={dismissSelection}>
     <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={styles.toolsScroll} contentContainerStyle={[styles.toolsRow, land && styles.toolsRowLand]}>
+      <ToolToggle
+        icon="cube-outline"
+        label="3D"
+        on={view3d}
+        onPress={toggle3d}
+      />
       <ToolToggle
         icon="layers-outline"
         label="이전 대형"
@@ -1467,39 +1506,63 @@ export default function EditorScreen() {
       onTouchEnd={land ? onStageTouchEnd : undefined}
       onTouchCancel={land ? onStageTouchEnd : undefined}
     >
-      <Stage
-        stage={doc.stage}
-        dancers={doc.dancers}
-        positions={positions}
-        ghost={ghost}
-        curves={jump ? null : activeFormation.curves ?? null}
-        nextGhost={nextGhost}
-        nextFrom={nextFrom}
-        nextStart={nextStart}
-        nextCurves={nextCurves}
-        selectedIds={poseIds}
-        view={stageView}
-        flipped={flipped}
-        mirrored={!editMode && mirrored}
-        editable={editable}
-        multiSelectMode={editMode && multiSelectMode}
-        markMode={markMode}
-        selectedMarkId={selectedMarkId}
-        beatFlash={beatFlash}
-        onSelectionChange={onSelectionChange}
-        onDragMove={onDragMove}
-        onDragEnd={onDragEnd}
-        onCurveMove={onCurveMove}
-        onCurveEnd={onCurveEnd}
-        onCurveLongPress={onCurveLongPress}
-        onDancerMenu={editMode && !markMode ? openDancerMenu : undefined}
-        facingRing={facingRing}
-        facingPanel={poseDocked ? null : posePanel}
-        onSelectMark={setSelectedMarkId}
-        onAddMark={onAddMark}
-        onMoveMark={onMoveMark}
-        onMoveMarkEnd={onMoveMarkEnd}
-      />
+      {view3d ? (
+        <Formation3DView
+          stage={doc.stage}
+          dancers={doc.dancers}
+          positions={positions}
+          ghost={ghost}
+          curves={jump ? null : activeFormation.curves ?? null}
+          nextGhost={nextGhost}
+          nextFrom={nextFrom}
+          nextCurves={nextCurves}
+          selectedIds={poseIds}
+          onSelect={pick3d}
+          onDragMove={stageEditable ? onDragMove : undefined}
+          onDragEnd={onDragEnd}
+          onSelectArea={editMode ? pickArea3d : undefined}
+          onCurveMove={editable ? onCurveMove : undefined}
+          onCurveEnd={onCurveEnd}
+          onCurveLongPress={onCurveLongPress}
+          facingRing={facingRing}
+          facingPanel={poseDocked ? null : posePanel}
+          beatFlash={beatFlash}
+        />
+      ) : (
+        <Stage
+          stage={doc.stage}
+          dancers={doc.dancers}
+          positions={positions}
+          ghost={ghost}
+          curves={jump ? null : activeFormation.curves ?? null}
+          nextGhost={nextGhost}
+          nextFrom={nextFrom}
+          nextStart={nextStart}
+          nextCurves={nextCurves}
+          selectedIds={poseIds}
+          view={stageView}
+          flipped={flipped}
+          mirrored={!editMode && mirrored}
+          editable={editable}
+          multiSelectMode={editMode && multiSelectMode}
+          markMode={markMode}
+          selectedMarkId={selectedMarkId}
+          beatFlash={beatFlash}
+          onSelectionChange={onSelectionChange}
+          onDragMove={onDragMove}
+          onDragEnd={onDragEnd}
+          onCurveMove={onCurveMove}
+          onCurveEnd={onCurveEnd}
+          onCurveLongPress={onCurveLongPress}
+          onDancerMenu={editMode && !markMode ? openDancerMenu : undefined}
+          facingRing={facingRing}
+          facingPanel={poseDocked ? null : posePanel}
+          onSelectMark={setSelectedMarkId}
+          onAddMark={onAddMark}
+          onMoveMark={onMoveMark}
+          onMoveMarkEnd={onMoveMarkEnd}
+        />
+      )}
 
       {/* 무대 오른쪽 위: 박자 카운트 배지 (웹 BeatDock 은 .fmStageWrap 안: 전체 보기 · 마킹 중에도 보인다) */}
       {count ? (
@@ -1617,7 +1680,7 @@ export default function EditorScreen() {
       {currentNote ? <View style={styles.redDot} /> : null}
     </Pressable>
   );
-  const phoneZoomBox = (
+  const phoneZoomBox = view3d ? null : (
     <View style={styles.zoomBox}>
       <Pressable style={styles.zoomBtn} onPress={zoomOut} accessibilityRole="button" accessibilityLabel="축소">
         <Text style={styles.zoomBtnText}>−</Text>
@@ -1815,6 +1878,13 @@ export default function EditorScreen() {
         value={mirrored ? "켜짐" : "꺼짐"}
         on={mirrored}
         onPress={() => setMirrored((m) => !m)}
+      />
+      <PlayerTile
+        icon="cube-outline"
+        label="3D 보기"
+        value={view3d ? "켜짐" : "꺼짐"}
+        on={view3d}
+        onPress={toggle3d}
       />
       <PlayerTile
         icon="layers-outline"
@@ -2066,6 +2136,13 @@ export default function EditorScreen() {
                 onPress={() => setMirrored((m) => !m)}
               />
               <PlayerTile
+                icon="cube-outline"
+                label="3D 보기"
+                value={view3d ? "켜짐" : "꺼짐"}
+                on={view3d}
+                onPress={toggle3d}
+              />
+              <PlayerTile
                 icon="layers-outline"
                 label="이전 대형"
                 value={showGhost ? "켜짐" : "꺼짐"}
@@ -2186,6 +2263,7 @@ export default function EditorScreen() {
               : formationLabel(doc.formations[doc.formations.length - 1], doc.formations.length - 1)
           }
           flipped={flipped}
+          view3d={view3d}
           onlyIds={presetTarget === "selection" ? poseIds : null}
           onConfirm={(nextPositions) => {
             if (presetTarget === "selection") {
@@ -2234,6 +2312,7 @@ export default function EditorScreen() {
             setSelectedIds([]);
             setSelectedMarkId(null);
             setMarkMode(true);
+            setView3d(false);
           }}
           onClearMarks={() => commit(setMarks(doc, []) as Doc)}
           onDeleteDoc={() => void handleDeleteDoc()}
