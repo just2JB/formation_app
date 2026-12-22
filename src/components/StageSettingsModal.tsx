@@ -1,4 +1,4 @@
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Polygon, Rect } from "react-native-svg";
 import { colors, radius } from "@/lib/theme";
@@ -13,7 +13,7 @@ import {
   stageFloor,
 } from "@/model/formationModel";
 import type { StageSpec } from "./Stage";
-import { MODAL_PROPS } from "@/lib/dialogs";
+import { MODAL_PROPS, confirmAsk } from "@/lib/dialogs";
 import { landSheetSize, useEditorLayout } from "@/lib/useEditorLayout";
 
 type Props = {
@@ -301,10 +301,7 @@ export function StageSettingsModal({
               {marks.length > 0 ? (
                 <Pressable
                   onPress={() =>
-                    Alert.alert("마킹 · 사물 모두 지우기", `${marks.length}개를 모두 지울까요?`, [
-                      { text: "취소", style: "cancel" },
-                      { text: "지우기", style: "destructive", onPress: onClearMarks },
-                    ])
+                    confirmAsk("마킹 · 사물 모두 지우기", `${marks.length}개를 모두 지울까요?`, "지우기", onClearMarks)
                   }
                 >
                   <Text style={[styles.link, { color: colors.danger }]}>모두 지우기</Text>
@@ -354,17 +351,10 @@ export function StageSettingsModal({
           <Pressable
             style={styles.dangerBtn}
             onPress={() =>
-              Alert.alert("이 대형 전체 삭제", "기기에서 바로 삭제돼요.", [
-                { text: "취소", style: "cancel" },
-                {
-                  text: "삭제",
-                  style: "destructive",
-                  onPress: () => {
-                    onClose();
-                    onDeleteDoc();
-                  },
-                },
-              ])
+              confirmAsk("이 대형 전체 삭제", "기기에서 바로 삭제돼요. 저장한 버전도 함께 지워져요.", "삭제", () => {
+                onClose();
+                onDeleteDoc();
+              })
             }
           >
             <Text style={styles.dangerBtnText}>이 대형 전체 삭제</Text>

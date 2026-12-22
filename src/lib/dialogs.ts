@@ -25,6 +25,15 @@ export const MODAL_PROPS: Pick<ModalProps, "supportedOrientations" | "statusBarT
   navigationBarTranslucent: true,
 };
 
+/** 알림 창 (웹 modal(message)). 웹 빌드는 Alert 가 아무것도 하지 않아 window.alert 로 */
+export function tell(title: string, message?: string) {
+  if (Platform.OS === "web") {
+    (globalThis as { alert?: (text: string) => void }).alert?.(message ? `${title}\n${message}` : title);
+    return;
+  }
+  Alert.alert(title, message, [{ text: "확인" }]);
+}
+
 /**
  * 확인 창: 앱은 Alert, 웹(react-native-web)은 Alert 가 아무것도 하지 않아 window.confirm 으로.
  * (웹 편집기는 modal(..., "confirm") 으로 같은 물음을 띄운다)
@@ -32,10 +41,10 @@ export const MODAL_PROPS: Pick<ModalProps, "supportedOrientations" | "statusBarT
 export function confirmAsk(title: string, message: string, okText: string, onOk: () => void) {
   if (Platform.OS === "web") {
     const ask = (globalThis as { confirm?: (text: string) => boolean }).confirm;
-    if (!ask || ask(`${title}\n${message}`)) onOk();
+    if (!ask || ask(message ? `${title}\n${message}` : title)) onOk();
     return;
   }
-  Alert.alert(title, message, [
+  Alert.alert(title, message || undefined, [
     { text: "취소", style: "cancel" },
     { text: okText, style: "destructive", onPress: onOk },
   ]);

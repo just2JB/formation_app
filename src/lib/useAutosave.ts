@@ -34,7 +34,8 @@ export function useAutosave({ id, doc, extra, paused = false }: Options) {
   const savedExtraKeyRef = useRef<string>("");
   const [state, setState] = useState<SaveState>("saved");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inFlight = useRef(false);
+  /** 가는 중인 저장. 성공하면 true (웹 savePromiseRef) */
+  const running = useRef<Promise<boolean> | null>(null);
   const docRef = useRef(doc);
   docRef.current = doc;
   const extraRef = useRef(extra);
@@ -56,35 +57,52 @@ export function useAutosave({ id, doc, extra, paused = false }: Options) {
     docRef.current = next;
   }, []);
 
-  const saveNow = useCallback(async () => {
-    if (!loadedRef.current || inFlight.current || !docRef.current) return;
+  const saveOnce = useCallback(async (): Promise<boolean> => {
     const current = docRef.current;
     const curExtra = extraRef.current;
     const curKey = JSON.stringify(curExtra ?? {});
-    if (current === savedRef.current && curKey === savedExtraKeyRef.current) {
-      setState("saved");
-      return;
-    }
-    inFlight.current = true;
     setState("saving");
     let again = false;
+    let ok = true;
     try {
       await saveChoreography(id, { ...(current as Record<string, unknown>), ...(curExtra ?? {}) });
       savedRef.current = current;
       savedExtraKeyRef.current = curKey;
-      // 저장하는 사이에 또 바뀌었으면 (그 사이 예약은 inFlight 로 건너뛰었으니) 다시 예약한다
+      // 저장하는 사이에 또 바뀌었으면 (그 사이 예약은 건너뛰었으니) 다시 예약한다
       again = docRef.current !== current || JSON.stringify(extraRef.current ?? {}) !== curKey;
       setState(again ? "dirty" : "saved");
     } catch {
+      ok = false;
       setState("error");
     } finally {
-      inFlight.current = false;
+      running.current = null;
     }
     if (again && mountedRef.current && !pausedRef.current) {
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void saveNowRef.current(), AUTOSAVE_DELAY_MS);
     }
+    return ok;
   }, [id]);
+
+  const saveNow = useCallback((): Promise<boolean> => {
+    // 겹쳐 저장하지 않는다. 그사이 바뀐 것은 saveOnce 끝이나 flushSave 가 이어서 저장한다
+    if (running.current) return running.current;
+    if (!loadedRef.current || !docRef.current) return Promise.resolve(false);
+    if (docRef.current === savedRef.current && JSON.stringify(extraRef.current ?? {}) === savedExtraKeyRef.current) {
+      setState("saved");
+      return Promise.resolve(true);
+    }
+    running.current = saveOnce();
+    return running.current;
+  }, [saveOnce]);
+
+  /** 가는 중인 저장을 기다렸다가 남은 변경까지 저장한다. 모두 저장됐으면 true (웹 flushSaves) */
+  const flushSave = useCallback(async (): Promise<boolean> => {
+    while (running.current) {
+      if (!(await running.current)) return false;
+    }
+    return saveNow();
+  }, [saveNow]);
   const saveNowRef = useRef(saveNow);
   saveNowRef.current = saveNow;
 
@@ -119,5 +137,5 @@ export function useAutosave({ id, doc, extra, paused = false }: Options) {
     };
   }, [id]);
 
-  return { state, markLoaded, saveNow, keepLatest };
+  return { state, markLoaded, saveNow, flushSave, keepLatest };
 }

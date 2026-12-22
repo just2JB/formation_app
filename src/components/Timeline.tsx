@@ -688,6 +688,8 @@ export const Timeline = memo(function Timeline({
                   pressed && { backgroundColor: colors.surface2 },
                 ]}
                 onPress={onAdd}
+                accessibilityRole="button"
+                accessibilityLabel="대형 추가 (복제 · 프리셋)"
               >
                 <Ionicons name="add" size={22} color={colors.textSub} />
               </Pressable>

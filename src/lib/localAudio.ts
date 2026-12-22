@@ -38,6 +38,16 @@ export async function pickLocalAudio(): Promise<{ uri: string; name: string } | 
   return { uri: dest.uri, name };
 }
 
+/**
+ * 저장해 둔 음원 주소를 지금 앱 폴더 기준으로 고친다.
+ * iOS 는 앱을 업데이트하면 앱 폴더의 절대 주소가 바뀌어, 예전에 적어 둔 주소로는 파일을 찾지 못한다.
+ */
+export function localAudioFileUri(uri: string): string {
+  if (Platform.OS === "web") return uri;
+  const name = uri.split(`/${AUDIO_DIR}/`)[1];
+  return name ? new File(new Directory(Paths.document, AUDIO_DIR), decodeURIComponent(name)).uri : uri;
+}
+
 export function deleteLocalAudioFile(uri: string | null | undefined): void {
   if (!uri || Platform.OS === "web" || !uri.includes(AUDIO_DIR)) return;
   try {

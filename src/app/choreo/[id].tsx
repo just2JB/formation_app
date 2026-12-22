@@ -19,9 +19,11 @@ import {
   type ViewStyle,
 } from "react-native";
 import { AddFormationModal } from "@/components/AddFormationModal";
+import { BackupPanel } from "@/components/BackupPanel";
 import { CountInNumber } from "@/components/CountInNumber";
 import { DancerMenu } from "@/components/DancerMenu";
 import { DancerPanelModal } from "@/components/DancerPanelModal";
+import { EditorSheet } from "@/components/EditorSheet";
 import { FocusBottomBar, FocusTopBar } from "@/components/FocusOverlay";
 import { FormationNoteModal } from "@/components/FormationNoteModal";
 import { MarkBar } from "@/components/MarkBar";
@@ -53,8 +55,8 @@ import { Timeline } from "@/components/Timeline";
 import { TrackDecoder } from "@/components/TrackDecoder";
 import { ZoomValue } from "@/components/ZoomValue";
 import { pickLocalAudio } from "@/lib/localAudio";
-import { deleteChoreography, getChoreography } from "@/lib/localChoreo";
-import { confirmAsk } from "@/lib/dialogs";
+import { deleteChoreography, getChoreography, type Choreography } from "@/lib/localChoreo";
+import { confirmAsk, tell } from "@/lib/dialogs";
 import { STAGE_ZOOM_STEP, createStageView } from "@/lib/stageView";
 import { colors, radius } from "@/lib/theme";
 import { SAVE_LABEL, useAutosave } from "@/lib/useAutosave";
@@ -411,6 +413,7 @@ export default function EditorScreen() {
   const [dancerPanelOpen, setDancerPanelOpen] = useState(false);
   const [stageSettingsOpen, setStageSettingsOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
   // 재생 · 박자 창: 열려 있으면 처음 보일 탭
   const [playbackOpen, setPlaybackOpen] = useState<PlaybackTab | null>(null);
   // 재생 줄 말풍선 (배속 · 구간 반복 · 볼륨)
@@ -424,24 +427,27 @@ export default function EditorScreen() {
   // 끄는 중(사람 · 곡선 · 마킹 · 방향 원 · 대형 길이)엔 저장을 미룬다 (웹 if (dragging) return)
   const autosave = useAutosave({ id, doc, extra: audioExtra, paused: dragging || dragBefore != null });
 
+  /** 저장된 문서를 화면에 올린다 (처음 열 때 · 백업으로 되돌릴 때). 되돌리기 기록은 비운다 */
+  const showSaved = (item: Choreography): Doc => {
+    const loaded = pickDoc(item) as Doc;
+    const aUri = item.localAudioUri ?? null;
+    const aName = item.localAudioName ?? null;
+    history.reset(loaded);
+    setLocalAudioUri(aUri);
+    setLocalAudioName(aName);
+    setSelectedIndex((i) => Math.min(i, loaded.formations.length - 1));
+    setSelectedIds([]);
+    autosave.markLoaded(loaded, { localAudioUri: aUri, localAudioName: aName });
+    return loaded;
+  };
+
   useEffect(() => {
     let alive = true;
     getChoreography(id)
       .then((item) => {
         if (!alive) return;
-        if (!item) {
-          setLoadError("대형을 찾지 못했어요.");
-          return;
-        }
-        const loaded = pickDoc(item) as Doc;
-        const aUri = item.localAudioUri ?? null;
-        const aName = item.localAudioName ?? null;
-        history.reset(loaded);
-        setLocalAudioUri(aUri);
-        setLocalAudioName(aName);
-        setSelectedIndex((i) => Math.min(i, loaded.formations.length - 1));
-        setSelectedIds([]);
-        autosave.markLoaded(loaded, { localAudioUri: aUri, localAudioName: aName });
+        if (item) showSaved(item);
+        else setLoadError("대형을 찾지 못했어요.");
       })
       .catch(() => alive && setLoadError("대형을 불러오지 못했어요."));
     return () => {
@@ -861,7 +867,7 @@ export default function EditorScreen() {
       const d = ctxRef.current.doc;
       if (!d) return;
       const next = duplicateFormation(d, srcIndex) as Doc;
-      if (next === d) return Alert.alert("대형을 더 넣을 수 없어요");
+      if (next === d) return tell("대형을 더 넣을 수 없어요");
       const target = srcIndex + 1;
       hist.commit(next);
       setSelectedIndex(target);
@@ -876,17 +882,10 @@ export default function EditorScreen() {
       const d = ctxRef.current.doc;
       if (!d || d.formations.length <= 1) return;
       const f = d.formations[targetIndex];
-      Alert.alert(`${formationLabel(f, targetIndex)} 삭제`, undefined, [
-        { text: "취소", style: "cancel" },
-        {
-          text: "삭제",
-          style: "destructive",
-          onPress: () => {
-            hist.commit(removeFormation(d, targetIndex) as Doc);
-            setSelectedIndex(Math.max(0, targetIndex - 1));
-          },
-        },
-      ]);
+      confirmAsk(`${formationLabel(f, targetIndex)} 삭제`, "", "삭제", () => {
+        hist.commit(removeFormation(d, targetIndex) as Doc);
+        setSelectedIndex(Math.max(0, targetIndex - 1));
+      });
     },
     [hist],
   );
@@ -1000,7 +999,7 @@ export default function EditorScreen() {
     },
     [hist],
   );
-  const { keepLatest } = autosave;
+  const { keepLatest, saveNow } = autosave;
   const menuRename = useCallback(
     (dancerId: string, name: string) => {
       const d = ctxRef.current.doc;
@@ -1032,6 +1031,7 @@ export default function EditorScreen() {
   /* 웹 fmBar: 제목 · 재생/편집 전환 · 되돌리기/다시 하기. 메모: 재생 · 끄는 프레임마다 헤더를 다시 설정하지 않게 */
   const docTitle = doc?.title ?? "";
   const saveLabel = SAVE_LABEL[autosave.state];
+  const saveFailed = autosave.state === "error";
   const { undo, redo, canUndo, canRedo } = history;
   const screenOptions = useMemo(
     () => ({
@@ -1052,8 +1052,13 @@ export default function EditorScreen() {
               </Pressable>
               {wide ? (
                 <View style={styles.statusPill}>
-                  <Text style={styles.statusPillText}>{saveLabel}</Text>
+                  <Text style={[styles.statusPillText, saveFailed && { color: colors.danger }]}>{saveLabel}</Text>
                 </View>
+              ) : null}
+              {wide && saveFailed ? (
+                <Pressable style={styles.modeBtn} onPress={() => void saveNow()}>
+                  <Text style={styles.modeBtnText}>다시 저장</Text>
+                </Pressable>
               ) : null}
             </>
           ) : (
@@ -1066,22 +1071,38 @@ export default function EditorScreen() {
       ),
       headerRight: () =>
         editMode && !focusMode ? (
-          <View style={styles.barGroup} onStartShouldSetResponderCapture={closeMenuOnPress}>
+          <View style={styles.barRight} onStartShouldSetResponderCapture={closeMenuOnPress}>
+            <View style={styles.barGroup}>
+              <Pressable
+                onPress={undo}
+                accessibilityRole="button"
+                accessibilityLabel="되돌리기"
+                disabled={!canUndo || playing}
+                hitSlop={8}
+                style={[styles.iconBtn, (!canUndo || playing) && { opacity: 0.3 }]}
+              >
+                <Ionicons name="arrow-undo" size={18} color={colors.text} />
+              </Pressable>
+              <Pressable
+                onPress={redo}
+                accessibilityRole="button"
+                accessibilityLabel="다시 하기"
+                disabled={!canRedo || playing}
+                hitSlop={8}
+                style={[styles.iconBtn, (!canRedo || playing) && { opacity: 0.3 }]}
+              >
+                <Ionicons name="arrow-redo" size={18} color={colors.text} />
+              </Pressable>
+            </View>
             <Pressable
-              onPress={undo}
-              disabled={!canUndo || playing}
-              hitSlop={8}
-              style={[styles.iconBtn, (!canUndo || playing) && { opacity: 0.3 }]}
+              onPress={() => setBackupOpen(true)}
+              hitSlop={6}
+              style={styles.iconBtn}
+              accessibilityRole="button"
+              accessibilityLabel={saveFailed ? `백업 · 되돌리기 (${saveLabel})` : "백업 · 되돌리기"}
             >
-              <Ionicons name="arrow-undo" size={18} color={colors.text} />
-            </Pressable>
-            <Pressable
-              onPress={redo}
-              disabled={!canRedo || playing}
-              hitSlop={8}
-              style={[styles.iconBtn, (!canRedo || playing) && { opacity: 0.3 }]}
-            >
-              <Ionicons name="arrow-redo" size={18} color={colors.text} />
+              <Ionicons name="time-outline" size={19} color={colors.text} />
+              {saveFailed && !wide ? <View style={styles.saveDot} /> : null}
             </Pressable>
           </View>
         ) : !editMode && !focusMode ? (
@@ -1091,7 +1112,7 @@ export default function EditorScreen() {
           </Pressable>
         ) : null,
     }),
-    [editMode, focusMode, docTitle, wide, saveLabel, undo, redo, canUndo, canRedo, playing, switchMode, closeMenuOnPress],
+    [editMode, focusMode, docTitle, wide, saveLabel, saveFailed, saveNow, undo, redo, canUndo, canRedo, playing, switchMode, closeMenuOnPress],
   );
 
   /* 고른 사람 막대(SelectionBar memo) 콜백: 늘 같은 함수 — 끄는 프레임마다 막대가 다시 그려지지 않게 */
@@ -1278,6 +1299,13 @@ export default function EditorScreen() {
     }, 0);
   };
 
+  /* ───────── 백업 ───────── */
+  const applyRestored = (item: Choreography) => {
+    playback.pause();
+    setJump(null);
+    playback.seek(Math.min(timeMs, totalDurationMs(showSaved(item))));
+  };
+
   /* ───────── 로컬 음원 ───────── */
   const handlePickAudio = async () => {
     try {
@@ -1287,7 +1315,7 @@ export default function EditorScreen() {
       setLocalAudioUri(picked.uri);
       setLocalAudioName(picked.name);
     } catch {
-      Alert.alert("음원을 불러오지 못했어요");
+      tell("음원을 불러오지 못했어요");
     }
   };
   const handleRemoveAudio = () => {
@@ -1296,6 +1324,8 @@ export default function EditorScreen() {
     setLocalAudioName(null);
   };
   const handleDeleteDoc = async () => {
+    // 저장 전인 변경이 남아 있으면 화면을 떠날 때 저장되면서 지운 대형이 되살아난다
+    await autosave.flushSave();
     await deleteChoreography(id);
     router.back();
   };
@@ -2161,7 +2191,7 @@ export default function EditorScreen() {
             } else {
               const lastIdx = doc.formations.length - 1;
               const next = insertFormation(doc, lastIdx, nextPositions, doc.formations[lastIdx].holdMs) as Doc;
-              if (next === doc) return Alert.alert("대형을 더 넣을 수 없어요");
+              if (next === doc) return tell("대형을 더 넣을 수 없어요");
               const target = lastIdx + 1;
               commit(next);
               setSelectedIndex(target);
@@ -2218,6 +2248,20 @@ export default function EditorScreen() {
           onSave={(text) => commit(setNote(doc, activeIndex, text) as Doc)}
           onClose={() => setNoteOpen(false)}
         />
+      ) : null}
+
+      {backupOpen ? (
+        <EditorSheet title="백업 · 되돌리기" side="right" onClose={() => setBackupOpen(false)}>
+          {saveFailed ? (
+            <View style={styles.saveAlert} accessibilityRole="alert">
+              <Text style={styles.saveAlertText}>저장하지 못했어요.</Text>
+              <Pressable style={styles.saveAlertBtn} onPress={() => void saveNow()} accessibilityRole="button">
+                <Text style={styles.saveAlertBtnText}>다시 저장</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          <BackupPanel choreoId={id} flushSave={autosave.flushSave} onRestored={applyRestored} />
+        </EditorSheet>
       ) : null}
 
       {playbackOpen ? (
@@ -2515,6 +2559,28 @@ const styles = StyleSheet.create({
     backgroundColor: colors.text,
   },
   playBadgeText: { color: colors.bg, fontSize: 11, fontWeight: "700" },
+  barRight: { flexDirection: "row", alignItems: "center", gap: 4 },
+  // .fmCmtBtn__dot: 저장하지 못했을 때 (좁은 화면은 저장 글자가 없어 점으로)
+  saveDot: { position: "absolute", top: 3, right: 3, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.danger },
+  // 20-memo-mobile.css .fmSaveAlert
+  saveAlert: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: "rgba(239,68,68,0.12)",
+  },
+  saveAlertText: { flex: 1, color: colors.text, fontSize: 13, fontWeight: "600" },
+  saveAlertBtn: {
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    backgroundColor: "rgba(236,236,238,0.08)",
+  },
+  saveAlertBtnText: { color: colors.text, fontSize: 12.5, fontWeight: "600" },
   barGroup: {
     flexDirection: "row",
     alignItems: "center",

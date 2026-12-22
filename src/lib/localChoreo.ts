@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { BEFORE_RESTORE_LABEL, autoBackupDue, canSaveVersion, cleanBackupLabel, unusedAudio } from "@/model/backups";
 import { makeId, pickDoc } from "@/model/formationModel";
-import { deleteLocalAudioFile } from "./localAudio";
+import { deleteLocalAudioFile, localAudioFileUri } from "./localAudio";
+import { addBackup, listBackups, readBackup, removeAllBackups, removeBackup, type BackupEntry } from "./localBackups";
 
 const STORAGE_KEY = "yeogi.local.choreographies.v1";
 
@@ -72,7 +74,10 @@ async function readAll(): Promise<Choreography[]> {
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as Choreography[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as Choreography[]).map((item) =>
+      item.localAudioUri ? { ...item, localAudioUri: localAudioFileUri(item.localAudioUri) } : item,
+    );
   } catch {
     return [];
   }
@@ -128,9 +133,6 @@ export async function saveChoreography(
 
   const nextAudioUri = payload.localAudioUri !== undefined ? payload.localAudioUri : prev?.localAudioUri ?? null;
   const nextAudioName = payload.localAudioName !== undefined ? payload.localAudioName : prev?.localAudioName ?? null;
-  if (prev?.localAudioUri && prev.localAudioUri !== nextAudioUri) {
-    deleteLocalAudioFile(prev.localAudioUri);
-  }
 
   const nextItem: Choreography = {
     ...doc,
@@ -142,12 +144,66 @@ export async function saveChoreography(
 
   const nextItems = idx === -1 ? [nextItem, ...items] : items.map((item, i) => (i === idx ? nextItem : item));
   await writeAll(nextItems);
+  // 백업이 실패해도 저장은 된 것이므로 결과는 그대로 (웹 서버와 같은 순서)
+  if (prev) await backUpBefore(prev, nextAudioUri).catch(() => {});
   return { updatedAt };
+}
+
+/** 저장한 뒤: 10분에 한 번 바뀌기 전 모습을 남기고, 이제 아무도 안 쓰는 음원을 지운다 */
+async function backUpBefore(prev: Choreography, nextAudioUri: string | null) {
+  const removed = autoBackupDue(await listBackups(prev._id), Date.now())
+    ? await addBackup(prev._id, "auto", "", prev)
+    : [];
+  await dropUnusedAudio(prev._id, [prev.localAudioUri, ...removed.map((b) => b.audioUri)], nextAudioUri);
+}
+
+async function dropUnusedAudio(id: string, candidates: (string | null | undefined)[], currentUri: string | null) {
+  const maybe = candidates.filter((uri) => uri && uri !== currentUri);
+  if (maybe.length === 0) return;
+  for (const uri of unusedAudio(maybe, await listBackups(id), currentUri)) deleteLocalAudioFile(uri);
+}
+
+/** 지금 저장된 모습을 이름 붙여 남긴다 */
+export async function saveVersion(id: string, label: string): Promise<void> {
+  const item = await getChoreography(id);
+  if (!item) throw new Error("대형을 찾지 못했어요.");
+  if (!canSaveVersion(await listBackups(id))) {
+    throw new Error("저장한 버전은 50개까지예요. 안 쓰는 버전을 지워 주세요.");
+  }
+  await addBackup(id, "manual", cleanBackupLabel(label), item);
+}
+
+export async function deleteVersion(id: string, entry: BackupEntry): Promise<void> {
+  await removeBackup(id, entry);
+  await dropUnusedAudio(id, [entry.audioUri], (await getChoreography(id))?.localAudioUri ?? null);
+}
+
+/** 백업한 때로 되돌린다. 지금 모습은 먼저 자동 백업으로 남긴다 */
+export async function restoreVersion(id: string, entry: BackupEntry): Promise<Choreography> {
+  const items = await readAll();
+  const current = items.find((item) => item._id === id);
+  const saved = await readBackup(entry);
+  if (!current || !saved) throw new Error("백업을 찾을 수 없어요.");
+  const restored: Choreography = {
+    ...(pickDoc(saved) as Omit<Choreography, "_id" | "updatedAt">),
+    localAudioUri: entry.audioUri,
+    localAudioName: entry.audioName,
+    _id: id,
+    updatedAt: new Date().toISOString(),
+  };
+  const removed = await addBackup(id, "auto", BEFORE_RESTORE_LABEL, current);
+  await writeAll(items.map((item) => (item._id === id ? restored : item)));
+  // 되돌린 문서가 쓰는 음원은 남기고 지워야 하니 저장한 뒤에
+  await dropUnusedAudio(id, removed.map((b) => b.audioUri), restored.localAudioUri ?? null).catch(() => {});
+  return restored;
 }
 
 export async function deleteChoreography(id: string): Promise<void> {
   const items = await readAll();
   const target = items.find((item) => item._id === id);
-  if (target?.localAudioUri) deleteLocalAudioFile(target.localAudioUri);
   await writeAll(items.filter((item) => item._id !== id));
+  const backups = await removeAllBackups(id).catch(() => []);
+  for (const uri of unusedAudio([target?.localAudioUri, ...backups.map((b) => b.audioUri)], [], null)) {
+    deleteLocalAudioFile(uri);
+  }
 }
