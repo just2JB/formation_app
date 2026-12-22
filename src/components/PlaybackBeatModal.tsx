@@ -1,32 +1,30 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, radius } from "@/lib/theme";
 import type { LoopRange } from "@/lib/usePlayback";
+import type { TempoActions, TempoChange } from "@/lib/useTempoEditor";
 import {
   COUNTDOWN_OPTIONS,
   COUNT_5678,
   RATE_PRESETS,
-  TEMPO_GAP_MS,
   clampRate,
-  cleanBpm,
   countInLabel,
-  earliestBarOffset,
   formatRate,
   formatTime,
   gridSectionAt,
-  sectionBarOffset,
-  tapTempo,
-  tempoGrid,
 } from "@/model/formationModel";
+import { BeatPanel } from "./BeatPanel";
+import type { TempoGrid } from "./BeatWave";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { landSheetSize, useEditorLayout } from "@/lib/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/useKeyboardInset";
 
-export type TempoChange = { atMs: number; bpm: number; offsetMs: number };
+export type PlaybackTab = "playback" | "beat";
 
 type Props = {
   visible: boolean;
+  initialTab: PlaybackTab;
   onClose: () => void;
   // 재생 옵션
   rate: number;
@@ -48,27 +46,28 @@ type Props = {
   onBeatEnabled: (on: boolean) => void;
   flashOne: boolean;
   onFlashOne: (on: boolean) => void;
+  tempo: { actions: TempoActions; analyzing: boolean; message: string };
   bpm: number | null;
   beatOffsetMs: number;
   tempoChanges: TempoChange[];
+  grid: TempoGrid | null;
+  audioUri: string | null;
+  durationMs: number;
   timeMs: number;
   playing: boolean;
-  onTogglePlay: () => void;
-  onUpdateTempo: (next: { bpm: number | null; beatOffsetMs: number; tempoChanges: TempoChange[] }) => void;
+  onSeek: (ms: number) => void;
+  onListen: () => void;
+  onPause: () => void;
 };
-
-function formatClock(ms: number) {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
 
 /**
  * 웹 PlaybackSettings.jsx + BeatModal.jsx + AudioBar(로컬) 통합 이식:
  * - 탭 1: 재생 옵션 (배속 · 구간 반복 · 재생 전 카운트 · 로컬 음원)
- * - 탭 2: 박자 카운트 (BPM · 수동 탭 템포 · 템포 구간 추가/삭제 · 1박 맞추기 · 표시 옵션)
+ * - 탭 2: 박자 카운트 (BeatPanel: BPM 자동 · 수동 찾기, 템포 구간, 파형에서 1박 맞추기 · 표시 옵션)
  */
 export function PlaybackBeatModal({
   visible,
+  initialTab,
   onClose,
   rate,
   onRate,
@@ -87,13 +86,18 @@ export function PlaybackBeatModal({
   onBeatEnabled,
   flashOne,
   onFlashOne,
+  tempo,
   bpm,
   beatOffsetMs,
   tempoChanges,
+  grid,
+  audioUri,
+  durationMs,
   timeMs,
   playing,
-  onTogglePlay,
-  onUpdateTempo,
+  onSeek,
+  onListen,
+  onPause,
 }: Props) {
   // 폰 가로(21-landscape.css .fmOptSheet)는 폭이 넓어도 아래 창 · 가운데 좁게 · 손잡이 없음
   const { width, height, wide, land } = useEditorLayout();
@@ -122,92 +126,11 @@ export function PlaybackBeatModal({
     }, 50);
     return () => clearTimeout(t);
   }, [keyboard]);
-  const [tab, setTab] = useState<"playback" | "beat">("playback");
-  const [pickedSec, setPickedSec] = useState(0);
-  const [tapOpen, setTapOpen] = useState(false);
-  const [taps, setTaps] = useState<number[]>([]);
-  const lastTapWall = useRef(0);
+  const [tab, setTab] = useState(initialTab);
+  // 파형 · 구간 막대를 옆으로 끄는 동안엔 본문이 따라 움직이지 않게
+  const [scrollLocked, setScrollLocked] = useState(false);
 
-  const grid = bpm ? tempoGrid(bpm, beatOffsetMs, tempoChanges) : null;
-  const sections = bpm
-    ? [{ startMs: 0, bpm, offsetMs: beatOffsetMs }, ...tempoChanges.map((c) => ({ startMs: c.atMs, bpm: c.bpm, offsetMs: c.offsetMs }))]
-    : [];
-  const sec = Math.min(pickedSec, Math.max(0, sections.length - 1));
-  const secBpm = sections[sec]?.bpm ?? bpm;
-  const secOne = sections[sec]?.offsetMs ?? beatOffsetMs;
-  const [bpmText, setBpmText] = useState(secBpm ? String(secBpm) : "");
-
-  useEffect(() => {
-    if (grid) setPickedSec(gridSectionAt(timeMs, grid));
-  }, [grid, timeMs]);
-
-  useEffect(() => {
-    setBpmText(secBpm ? String(secBpm) : "");
-  }, [sec, secBpm, visible]);
-
-  const tapResult = tapTempo(taps, null) as { bpm: number; offsetMs: number } | null;
-
-  const handleTap = () => {
-    const now = Date.now();
-    const fresh = lastTapWall.current && now - lastTapWall.current > 2000;
-    lastTapWall.current = now;
-    setTaps((prev) => (fresh ? [now] : [...prev.slice(-15), now]));
-  };
-
-  const applyBpm = (raw: number | string, sectionIdx: number) => {
-    const cleaned = cleanBpm(raw);
-    if (sectionIdx === 0) {
-      if (!cleaned) {
-        onUpdateTempo({ bpm: null, beatOffsetMs: 0, tempoChanges: [] });
-      } else {
-        onUpdateTempo({
-          bpm: cleaned,
-          beatOffsetMs: earliestBarOffset(beatOffsetMs, cleaned),
-          tempoChanges,
-        });
-      }
-      return;
-    }
-    if (!cleaned || !bpm) return;
-    const nextChanges = tempoChanges.map((c, i) =>
-      i === sectionIdx - 1 ? { ...c, bpm: cleaned, offsetMs: sectionBarOffset(c.offsetMs, c.atMs, cleaned) } : c,
-    );
-    onUpdateTempo({ bpm, beatOffsetMs, tempoChanges: nextChanges });
-  };
-
-  const applyOffset = (nextOffset: number, sectionIdx: number) => {
-    if (!bpm) return;
-    if (sectionIdx === 0) {
-      onUpdateTempo({ bpm, beatOffsetMs: earliestBarOffset(nextOffset, bpm), tempoChanges });
-      return;
-    }
-    const target = tempoChanges[sectionIdx - 1];
-    if (!target) return;
-    const nextChanges = tempoChanges.map((c, i) =>
-      i === sectionIdx - 1 ? { ...c, offsetMs: sectionBarOffset(nextOffset, c.atMs, c.bpm) } : c,
-    );
-    onUpdateTempo({ bpm, beatOffsetMs, tempoChanges: nextChanges });
-  };
-
-  const addTempoSection = () => {
-    if (!bpm) return;
-    const at = Math.round(Math.max(TEMPO_GAP_MS, timeMs));
-    if (tempoChanges.some((c) => Math.abs(c.atMs - at) < TEMPO_GAP_MS)) return;
-    const baseBpm = secBpm ?? bpm;
-    const nextChange: TempoChange = { atMs: at, bpm: baseBpm, offsetMs: at };
-    const nextChanges = [...tempoChanges, nextChange].sort((a, b) => a.atMs - b.atMs);
-    onUpdateTempo({ bpm, beatOffsetMs, tempoChanges: nextChanges });
-    const newIdx = nextChanges.findIndex((c) => c.atMs === at) + 1;
-    setPickedSec(newIdx);
-  };
-
-  const removeTempoSection = (sectionIdx: number) => {
-    if (sectionIdx <= 0 || !bpm) return;
-    const nextChanges = tempoChanges.filter((_, i) => i !== sectionIdx - 1);
-    onUpdateTempo({ bpm, beatOffsetMs, tempoChanges: nextChanges });
-    setPickedSec(Math.max(0, sectionIdx - 1));
-  };
-
+  const bpmNow = grid ? grid[gridSectionAt(timeMs, grid)].bpm : bpm;
   const canBeatCount = Boolean(beatEnabled && bpm);
   const unit = canBeatCount && countInBeats ? "박" : "초";
   const countOptions = unit === "박" ? COUNTDOWN_OPTIONS : COUNTDOWN_OPTIONS.filter((v: number) => v !== COUNT_5678);
@@ -239,13 +162,13 @@ export function PlaybackBeatModal({
           </Pressable>
           <Pressable style={[styles.tab, tab === "beat" && styles.tabOn]} onPress={() => setTab("beat")}>
             <Text style={[styles.tabText, tab === "beat" && { color: colors.bg }]}>
-              박자 카운트{bpm ? ` (${secBpm ?? bpm})` : ""}
+              박자 카운트{bpmNow ? ` (${bpmNow})` : ""}
             </Text>
           </Pressable>
         </View>
 
         <View ref={viewRef} collapsable={false} style={styles.scrollBox}>
-        <ScrollView ref={scrollRef}>
+        <ScrollView ref={scrollRef} scrollEnabled={!scrollLocked} keyboardShouldPersistTaps="handled">
           <View ref={bodyRef} collapsable={false} style={styles.body}>
           {tab === "playback" ? (
             <>
@@ -357,153 +280,42 @@ export function PlaybackBeatModal({
             </>
           ) : (
             <>
-              {/* 박자 켜기/끄기 & 표시 */}
-              <View style={styles.card}>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.cardTitle}>박자 카운트 표시</Text>
-                  <Pressable
-                    style={[styles.togglePill, beatEnabled && styles.togglePillOn]}
-                    onPress={() => onBeatEnabled(!beatEnabled)}
-                  >
-                    <Text style={[styles.toggleText, beatEnabled && { color: colors.bg }]}>
-                      {beatEnabled ? "켜짐" : "꺼짐"}
-                    </Text>
-                  </Pressable>
-                </View>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.meta}>1박마다 무대 테두리 깜빡이기</Text>
-                  <Pressable
-                    style={[styles.togglePill, flashOne && styles.togglePillOn]}
-                    onPress={() => onFlashOne(!flashOne)}
-                  >
-                    <Text style={[styles.toggleText, flashOne && { color: colors.bg }]}>
-                      {flashOne ? "켬" : "끔"}
-                    </Text>
-                  </Pressable>
-                </View>
+              <View style={styles.rowBetween}>
+                <Text style={styles.cardTitle}>박자 카운트 표시</Text>
+                <Pressable
+                  style={[styles.togglePill, beatEnabled && styles.togglePillOn]}
+                  onPress={() => onBeatEnabled(!beatEnabled)}
+                >
+                  <Text style={[styles.toggleText, beatEnabled && { color: colors.bg }]}>{beatEnabled ? "켜짐" : "꺼짐"}</Text>
+                </Pressable>
               </View>
-
-              {/* 템포 · 구간 */}
-              <View style={styles.card}>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.cardTitle}>
-                    {sections.length > 1 ? `템포 구간 ${sec + 1} / ${sections.length}` : "템포 · 1박 위치"}
-                  </Text>
-                  <View style={{ flexDirection: "row", gap: 8 }}>
-                    {bpm ? (
-                      <Pressable onPress={addTempoSection}>
-                        <Text style={styles.link}>여기서 템포 전환</Text>
-                      </Pressable>
-                    ) : null}
-                    {sec > 0 ? (
-                      <Pressable onPress={() => removeTempoSection(sec)}>
-                        <Text style={[styles.link, { color: colors.danger }]}>구간 지우기</Text>
-                      </Pressable>
-                    ) : null}
+              {/* 웹 .fmBeatModal__body--off: 꺼져 있으면 흐리게 · 누를 수 없게 */}
+              <View style={[styles.beatBody, !beatEnabled && styles.beatBodyOff]}>
+                <BeatPanel
+                  tempo={tempo}
+                  bpm={bpm}
+                  beatOffsetMs={beatOffsetMs}
+                  tempoChanges={tempoChanges}
+                  grid={grid}
+                  audioUri={audioUri}
+                  durationMs={durationMs}
+                  timeMs={timeMs}
+                  playing={playing}
+                  onSeek={onSeek}
+                  onListen={onListen}
+                  onPause={onPause}
+                  onLock={setScrollLocked}
+                  bpmRef={bpmRef}
+                />
+                <View style={[styles.rowBetween, styles.flashRow]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.flashText}>1박마다 무대 테두리 깜빡이기</Text>
+                    <Text style={styles.hint}>음악 없이 화면만 봐도 1박을 알 수 있어요</Text>
                   </View>
-                </View>
-
-                {sections.length > 1 ? (
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                    {sections.map((s, i) => (
-                      <Pressable
-                        key={s.startMs}
-                        style={[styles.chip, sec === i && styles.chipOn, { flex: 0, paddingHorizontal: 10 }]}
-                        onPress={() => setPickedSec(i)}
-                      >
-                        <Text style={[styles.chipText, sec === i && { color: colors.bg }]}>
-                          구간 {i + 1} ({formatClock(s.startMs)} · {s.bpm})
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                ) : null}
-
-                <View style={styles.rowGap}>
-                  <TextInput
-                    ref={bpmRef}
-                    style={styles.bpmInput}
-                    value={bpmText}
-                    onChangeText={setBpmText}
-                    onEndEditing={() => applyBpm(bpmText, sec)}
-                    placeholder="BPM"
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType="decimal-pad"
-                    maxLength={6}
-                  />
-                  <Pressable style={styles.btn} disabled={!secBpm} onPress={() => secBpm && applyBpm(secBpm / 2, sec)}>
-                    <Text style={styles.btnText}>÷2</Text>
-                  </Pressable>
-                  <Pressable style={styles.btn} disabled={!secBpm} onPress={() => secBpm && applyBpm(secBpm * 2, sec)}>
-                    <Text style={styles.btnText}>×2</Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.btn, tapOpen && { backgroundColor: colors.text }]}
-                    onPress={() => {
-                      setTapOpen((v) => !v);
-                      setTaps([]);
-                    }}
-                  >
-                    <Text style={[styles.btnText, tapOpen && { color: colors.bg }]}>수동 탭</Text>
+                  <Pressable style={[styles.togglePill, flashOne && styles.togglePillOn]} onPress={() => onFlashOne(!flashOne)}>
+                    <Text style={[styles.toggleText, flashOne && { color: colors.bg }]}>{flashOne ? "켬" : "끔"}</Text>
                   </Pressable>
                 </View>
-
-                {tapOpen ? (
-                  <View style={styles.tapBox}>
-                    <Text style={styles.hint}>박마다 4번 이상 누르면 BPM이 계산돼요.</Text>
-                    <View style={styles.rowGap}>
-                      <Pressable style={styles.btn} onPress={onTogglePlay}>
-                        <Text style={styles.btnText}>{playing ? "❚❚ 멈춤" : "▶ 재생"}</Text>
-                      </Pressable>
-                      <Pressable style={styles.tapPad} onPress={handleTap}>
-                        <Text style={styles.tapPadText}>
-                          {tapResult ? `${tapResult.bpm} BPM` : taps.length ? `${taps.length}번 탭됨` : "박마다 탭"}
-                        </Text>
-                      </Pressable>
-                    </View>
-                    <View style={styles.rowGap}>
-                      <Pressable style={styles.btn} onPress={() => setTaps([])} disabled={!taps.length}>
-                        <Text style={styles.btnText}>다시</Text>
-                      </Pressable>
-                      <Pressable
-                        style={[styles.primaryBtn, { flex: 1 }, !tapResult && { opacity: 0.4 }]}
-                        disabled={!tapResult}
-                        onPress={() => {
-                          if (!tapResult) return;
-                          applyBpm(tapResult.bpm, sec);
-                          setTaps([]);
-                          setTapOpen(false);
-                        }}
-                      >
-                        <Text style={styles.primaryBtnText}>
-                          {tapResult ? `${tapResult.bpm} BPM 적용` : "4번 이상 탭하세요"}
-                        </Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                ) : null}
-
-                {bpm ? (
-                  <View style={styles.oneBeatBox}>
-                    <View style={styles.rowBetween}>
-                      <Text style={styles.meta}>1박 위치 ({(secOne / 1000).toFixed(2)}s)</Text>
-                      <Pressable onPress={() => applyBpm("", 0)}>
-                        <Text style={[styles.link, { color: colors.danger }]}>BPM 끄기</Text>
-                      </Pressable>
-                    </View>
-                    <View style={styles.rowGap}>
-                      <Pressable style={styles.btn} onPress={() => applyOffset(secOne - 10, sec)}>
-                        <Text style={styles.btnText}>−10ms</Text>
-                      </Pressable>
-                      <Pressable style={styles.btn} onPress={() => applyOffset(secOne + 10, sec)}>
-                        <Text style={styles.btnText}>+10ms</Text>
-                      </Pressable>
-                      <Pressable style={[styles.primaryBtn, { flex: 1 }]} onPress={() => applyOffset(timeMs, sec)}>
-                        <Text style={styles.primaryBtnText}>여기를 1박으로</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                ) : null}
               </View>
             </>
           )}
@@ -590,22 +402,8 @@ const styles = StyleSheet.create({
   loopVal: { color: colors.text, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
   primaryBtn: { backgroundColor: colors.text, borderRadius: radius.sm, paddingVertical: 11, paddingHorizontal: 12, alignItems: "center" },
   primaryBtnText: { color: colors.bg, fontSize: 13, fontWeight: "700" },
-  bpmInput: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: "700",
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    textAlign: "center",
-    fontVariant: ["tabular-nums"],
-  },
-  tapBox: { backgroundColor: colors.bg, borderRadius: radius.sm, padding: 12, gap: 10, borderWidth: 1, borderColor: colors.border },
-  tapPad: { flex: 1, backgroundColor: colors.accent, borderRadius: radius.sm, paddingVertical: 16, alignItems: "center" },
-  tapPadText: { color: colors.bg, fontSize: 16, fontWeight: "800" },
-  oneBeatBox: { gap: 8, paddingTop: 10, borderTopWidth: 1, borderColor: colors.border },
+  beatBody: { gap: 18 },
+  beatBodyOff: { opacity: 0.4, pointerEvents: "none" },
+  flashRow: { gap: 12, paddingTop: 14, borderTopWidth: 1, borderColor: colors.border },
+  flashText: { color: colors.text, fontSize: 14, marginBottom: 2 },
 });

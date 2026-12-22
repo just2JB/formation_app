@@ -19,7 +19,9 @@ function safeExt(name: string | undefined, uri: string): string {
 export async function pickLocalAudio(): Promise<{ uri: string; name: string } | null> {
   const result = await DocumentPicker.getDocumentAsync({
     type: ["audio/*"],
-    copyToCacheDirectory: true,
+    // 안드로이드는 고른 파일(content://)에서 바로 앱 저장소로 복사한다.
+    // 임시 폴더를 거치면 Expo Go 에선 그 폴더를 읽을 권한이 없어 실패하고, 임시 파일도 남는다
+    copyToCacheDirectory: Platform.OS !== "android",
     multiple: false,
   });
   if (result.canceled || !result.assets?.[0]) return null;

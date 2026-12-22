@@ -603,6 +603,10 @@ export const Timeline = memo(function Timeline({
         onScrollEndDrag={() => {
           draggingScrollRef.current = false;
         }}
+        // 손을 뗀 뒤 미끄러지는 동안에도 재생 위치가 따라간다 (웹 handleScroll)
+        onMomentumScrollBegin={() => {
+          draggingScrollRef.current = true;
+        }}
         onMomentumScrollEnd={() => {
           draggingScrollRef.current = false;
         }}
