@@ -8,6 +8,8 @@ import { useBarInsets, useKeyboardInset } from "@/lib/useKeyboardInset";
 export type PopMenuItem = {
   key: string;
   icon?: keyof typeof Ionicons.glyphMap;
+  /** 그림 이름 대신 직접 그린 그림 */
+  glyph?: ReactNode;
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -104,11 +106,12 @@ export function PopMenu({ x, y, label, title, items, onClose, children }: Props)
               <Pressable
                 key={item.key}
                 role="menuitem"
+                aria-checked={item.checked}
                 disabled={item.disabled}
                 onPress={() => (Platform.OS === "ios" ? setChosen(item) : finish(item))}
                 style={({ pressed }) => [styles.item, pressed && styles.itemPressed, item.disabled && styles.off]}
               >
-                {item.icon ? <Ionicons name={item.icon} size={16} color={color} /> : null}
+                {item.glyph ?? (item.icon ? <Ionicons name={item.icon} size={16} color={color} /> : null)}
                 <Text style={[styles.text, { color }]} numberOfLines={1}>
                   {item.label}
                 </Text>

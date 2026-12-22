@@ -1,6 +1,8 @@
 import * as Haptics from "expo-haptics";
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
+  Animated,
+  Easing,
   PanResponder,
   Platform,
   StyleSheet,
@@ -11,6 +13,7 @@ import {
 } from "react-native";
 import Svg, { Circle, G, Line, Path, Polygon, Rect, Text as SvgText, type TextProps } from "react-native-svg";
 import { placePanel } from "@/lib/placePanel";
+import { useStageMouse } from "@/lib/pointerInput";
 import { clampStageZoom, useStageView, type StageViewState, type StageViewStore } from "@/lib/stageView";
 import { colors } from "@/lib/theme";
 import {
@@ -103,6 +106,8 @@ type Props = {
   onCurveLongPress?: (which: CurveWhich, dancerId: string, isTwoPoint: boolean) => void;
   /** 댄서 꾹 누르기: 그 자리 메뉴 (pageX · pageY = 누른 자리) */
   onDancerMenu?: (ids: string[], pageX: number, pageY: number) => void;
+  /** 빈 무대 오른쪽 버튼 (웹 빌드에서만. 터치로 꾹 누르면 영역 고르기) */
+  onStageMenu?: (point: { x: number; y: number }, pageX: number, pageY: number) => void;
   /** 3D 설정: 고른 사람들 둘레 방향 원 */
   facingRing?: FacingRing | null;
   /** PC/패드: 방향 원 둘레에 띄우는 몸 높이 창 (폰은 null, 아래 메뉴에) */
@@ -815,6 +820,7 @@ export const Stage = memo(function Stage({
   onCurveEnd,
   onCurveLongPress,
   onDancerMenu,
+  onStageMenu,
   facingRing = null,
   facingPanel = null,
   onSelectMark,
@@ -832,6 +838,7 @@ export const Stage = memo(function Stage({
   const [panelSize, setPanelSize] = useState<{ w: number; h: number } | null>(null);
 
   const viewState = useStageView(view);
+  const orient = useOrientAnim(flipped, mirrored);
 
   const shape = useMemo(() => stageShape(stage) as StageShapeResult, [stage]);
   const b = shape.bounds;
@@ -1465,6 +1472,36 @@ export const Stage = memo(function Stage({
     }
   };
 
+  // 웹 빌드의 마우스: 휠로 옮기기 · 확대, 오른쪽 버튼으로 메뉴 (웹 onWheel · onContextMenu)
+  const touchRef = useRef<ComponentRef<typeof View>>(null);
+  useStageMouse(touchRef, {
+    panBy: (dx, dy) => {
+      const v = view.get();
+      view.set({ ...v, x: v.x + dx, y: v.y + dy });
+    },
+    zoomAt: (factor, x, y) => {
+      const L = layoutRef.current;
+      const v = view.get();
+      const zoom = clampStageZoom(v.zoom * factor);
+      const from = L.baseScale * v.zoom;
+      const to = L.baseScale * zoom;
+      if (from <= 0 || zoom === v.zoom) return;
+      const ux = (x - v.x - (L.sizeW - L.viewW * from) / 2) / from;
+      const uy = (y - v.y - (L.sizeH - L.viewH * from) / 2) / from;
+      view.set({ zoom, x: x - ux * to - (L.sizeW - L.viewW * to) / 2, y: y - uy * to - (L.sizeH - L.viewH * to) / 2 });
+    },
+    context: (x, y, pageX, pageY) => {
+      if (markMode) return;
+      const p = toStage(x, y);
+      const hit = selectable ? hitTestDancer(p) : null;
+      if (!hit) return onStageMenu?.(p, pageX, pageY);
+      if (!onDancerMenu) return;
+      const ids = selectedIds.includes(hit.id) ? selectedIds : [hit.id];
+      if (ids !== selectedIds) onSelectionChange(ids);
+      onDancerMenu(ids, pageX, pageY);
+    },
+  });
+
   // 한 번만 만든다 (useRef(PanResponder.create(...)) 는 그릴 때마다 새로 만들어 버림)
   const [responder] = useState(() =>
     PanResponder.create({
@@ -1711,151 +1748,153 @@ export const Stage = memo(function Stage({
 
   return (
     <View style={styles.wrap} onLayout={onLayout}>
-      <View style={[StyleSheet.absoluteFill, WEB_NO_SELECT]} {...responder.panHandlers}>
-        {scale > 0 ? (
-          <Svg width={size.w} height={size.h} pointerEvents="none">
-            <G transform={`translate(${offX} ${offY}) scale(${scale}) translate(${PAD - vbX0} ${PAD - vbY0})`}>
-              {/* 정적 무대 배경 레이어 (메모이제이션) */}
-              <StageBackground
-                stage={stage}
-                shape={shape}
-                flipped={flipped}
-                mirrored={mirrored}
-                beatFlash={beatFlash}
-                markMode={markMode}
-                selectedMarkId={selectedMarkId}
-                distPin={distPin}
-              />
-
-              {/* 이전 · 다음 대형 동선 (메모: 화면 이동 · 확대 · 영역 상자 프레임에는 다시 그리지 않는다) */}
-              <StagePaths
-                dancers={dancers}
-                positions={positions}
-                ghost={ghost}
-                curves={curves}
-                nextGhost={nextGhost}
-                nextFrom={nextFrom}
-                nextStart={nextStart}
-                nextCurves={nextCurves}
-                selected={selected}
-                fx={fx}
-                fy={fy}
-                markMode={markMode}
-                showCurveHandles={showCurveHandles}
-              />
-
-              {/* 꾹 눌러 영역 고르기 준비 표시 · 영역 상자 (웹 .fmStage__armed · .fmStage__marquee) */}
-              {armedAt ? (
-                <Circle
-                  cx={fx(armedAt.x)}
-                  cy={fy(armedAt.y)}
-                  r={0.4}
-                  fill={ACCENT_FILL_15}
-                  stroke={colors.accent}
-                  strokeWidth={0.04}
+      <View ref={touchRef} style={[StyleSheet.absoluteFill, WEB_NO_SELECT]} {...responder.panHandlers}>
+        <Animated.View style={[StyleSheet.absoluteFill, orient]} pointerEvents="none">
+          {scale > 0 ? (
+            <Svg width={size.w} height={size.h} pointerEvents="none">
+              <G transform={`translate(${offX} ${offY}) scale(${scale}) translate(${PAD - vbX0} ${PAD - vbY0})`}>
+                {/* 정적 무대 배경 레이어 (메모이제이션) */}
+                <StageBackground
+                  stage={stage}
+                  shape={shape}
+                  flipped={flipped}
+                  mirrored={mirrored}
+                  beatFlash={beatFlash}
+                  markMode={markMode}
+                  selectedMarkId={selectedMarkId}
+                  distPin={distPin}
                 />
-              ) : null}
-              {marquee
-                ? (() => {
-                    const a = toView(marquee.a);
-                    const c = toView(marquee.b);
-                    return (
-                      <Rect
-                        x={Math.min(a.x, c.x)}
-                        y={Math.min(a.y, c.y)}
-                        width={Math.abs(a.x - c.x)}
-                        height={Math.abs(a.y - c.y)}
-                        fill={ACCENT_FILL_12}
-                        stroke={colors.accent}
-                        strokeWidth={1 / scale}
-                        strokeDasharray={`${4 / scale} ${3 / scale}`}
-                      />
-                    );
-                  })()
-                : null}
 
-              {/* 댄서 (메모) */}
-              <StageDancers
-                dancers={dancers}
-                positions={positions}
-                selected={selected}
-                fx={fx}
-                fy={fy}
-                flipX={flipX}
-                flipped={flipped}
-                markMode={markMode}
-              />
+                {/* 이전 · 다음 대형 동선 (메모: 화면 이동 · 확대 · 영역 상자 프레임에는 다시 그리지 않는다) */}
+                <StagePaths
+                  dancers={dancers}
+                  positions={positions}
+                  ghost={ghost}
+                  curves={curves}
+                  nextGhost={nextGhost}
+                  nextFrom={nextFrom}
+                  nextStart={nextStart}
+                  nextCurves={nextCurves}
+                  selected={selected}
+                  fx={fx}
+                  fy={fy}
+                  markMode={markMode}
+                  showCurveHandles={showCurveHandles}
+                />
 
-              {/* 3D 설정 방향 원: 돌려서 45° 단위 방향 (웹 .fmFacingRing 그대로, 사람 위에) */}
-              {ring && facingRing
-                ? (() => {
-                    const cv = toView(ring.c);
-                    const dir = viewDir(facingRing.facing ?? 0);
-                    const hx = cv.x + dir.x * ring.radius;
-                    const hy = cv.y + dir.y * ring.radius;
-                    const active = Boolean(ringTouch);
-                    const finger = ringTouch ? toView(ringTouch) : null;
-                    return (
-                      <G>
-                        <Circle
-                          cx={cv.x}
-                          cy={cv.y}
-                          r={ring.radius}
-                          fill="none"
-                          stroke="#fff"
-                          strokeWidth={active ? 0.07 : 0.04}
-                          strokeOpacity={active ? 1 : 0.85}
+                {/* 꾹 눌러 영역 고르기 준비 표시 · 영역 상자 (웹 .fmStage__armed · .fmStage__marquee) */}
+                {armedAt ? (
+                  <Circle
+                    cx={fx(armedAt.x)}
+                    cy={fy(armedAt.y)}
+                    r={0.4}
+                    fill={ACCENT_FILL_15}
+                    stroke={colors.accent}
+                    strokeWidth={0.04}
+                  />
+                ) : null}
+                {marquee
+                  ? (() => {
+                      const a = toView(marquee.a);
+                      const c = toView(marquee.b);
+                      return (
+                        <Rect
+                          x={Math.min(a.x, c.x)}
+                          y={Math.min(a.y, c.y)}
+                          width={Math.abs(a.x - c.x)}
+                          height={Math.abs(a.y - c.y)}
+                          fill={ACCENT_FILL_12}
+                          stroke={colors.accent}
+                          strokeWidth={1 / scale}
+                          strokeDasharray={`${4 / scale} ${3 / scale}`}
                         />
-                        {finger ? (
-                          <>
-                            <Line
-                              x1={cv.x}
-                              y1={cv.y}
-                              x2={finger.x}
-                              y2={finger.y}
-                              stroke="#fff"
-                              strokeWidth={0.04}
-                              strokeDasharray="0.12 0.08"
-                            />
-                            <Circle
-                              cx={finger.x}
-                              cy={finger.y}
-                              r={0.13}
-                              fill="#fff"
-                              fillOpacity={0.35}
-                              stroke="#fff"
-                              strokeWidth={0.03}
-                            />
-                          </>
-                        ) : null}
-                        {Array.from({ length: 8 }, (_, k) => {
-                          const t = viewDir(k * 45);
-                          return (
-                            <Circle
-                              key={k}
-                              cx={cv.x + t.x * ring.radius}
-                              cy={cv.y + t.y * ring.radius}
-                              r={0.06}
-                              fill="#fff"
-                              fillOpacity={0.6}
-                            />
-                          );
-                        })}
-                        <Line x1={cv.x} y1={cv.y} x2={hx} y2={hy} stroke="#fff" strokeWidth={0.03} strokeOpacity={0.6} />
-                        <Circle
-                          cx={hx}
-                          cy={hy}
-                          r={active ? 0.24 : 0.17}
-                          fill="#fff"
-                          fillOpacity={facingRing.facing == null ? 0.5 : 1}
-                        />
-                      </G>
-                    );
-                  })()
-                : null}
-            </G>
-          </Svg>
-        ) : null}
+                      );
+                    })()
+                  : null}
+
+                {/* 댄서 (메모) */}
+                <StageDancers
+                  dancers={dancers}
+                  positions={positions}
+                  selected={selected}
+                  fx={fx}
+                  fy={fy}
+                  flipX={flipX}
+                  flipped={flipped}
+                  markMode={markMode}
+                />
+
+                {/* 3D 설정 방향 원: 돌려서 45° 단위 방향 (웹 .fmFacingRing 그대로, 사람 위에) */}
+                {ring && facingRing
+                  ? (() => {
+                      const cv = toView(ring.c);
+                      const dir = viewDir(facingRing.facing ?? 0);
+                      const hx = cv.x + dir.x * ring.radius;
+                      const hy = cv.y + dir.y * ring.radius;
+                      const active = Boolean(ringTouch);
+                      const finger = ringTouch ? toView(ringTouch) : null;
+                      return (
+                        <G>
+                          <Circle
+                            cx={cv.x}
+                            cy={cv.y}
+                            r={ring.radius}
+                            fill="none"
+                            stroke="#fff"
+                            strokeWidth={active ? 0.07 : 0.04}
+                            strokeOpacity={active ? 1 : 0.85}
+                          />
+                          {finger ? (
+                            <>
+                              <Line
+                                x1={cv.x}
+                                y1={cv.y}
+                                x2={finger.x}
+                                y2={finger.y}
+                                stroke="#fff"
+                                strokeWidth={0.04}
+                                strokeDasharray="0.12 0.08"
+                              />
+                              <Circle
+                                cx={finger.x}
+                                cy={finger.y}
+                                r={0.13}
+                                fill="#fff"
+                                fillOpacity={0.35}
+                                stroke="#fff"
+                                strokeWidth={0.03}
+                              />
+                            </>
+                          ) : null}
+                          {Array.from({ length: 8 }, (_, k) => {
+                            const t = viewDir(k * 45);
+                            return (
+                              <Circle
+                                key={k}
+                                cx={cv.x + t.x * ring.radius}
+                                cy={cv.y + t.y * ring.radius}
+                                r={0.06}
+                                fill="#fff"
+                                fillOpacity={0.6}
+                              />
+                            );
+                          })}
+                          <Line x1={cv.x} y1={cv.y} x2={hx} y2={hy} stroke="#fff" strokeWidth={0.03} strokeOpacity={0.6} />
+                          <Circle
+                            cx={hx}
+                            cy={hy}
+                            r={active ? 0.24 : 0.17}
+                            fill="#fff"
+                            fillOpacity={facingRing.facing == null ? 0.5 : 1}
+                          />
+                        </G>
+                      );
+                    })()
+                  : null}
+              </G>
+            </Svg>
+          ) : null}
+        </Animated.View>
       </View>
 
       {/* PC/패드: 몸 높이 창은 방향 원 둘레 (원 · 사람을 가리지 않게, 웹 .fmFacingPanel) */}
@@ -1868,6 +1907,35 @@ export const Stage = memo(function Stage({
     </View>
   );
 });
+
+/** 앞뒤 회전 · 좌우 반전 전환 (웹 12-selection.css .fmStage--animRot · --animMir): 뒤집히기 전 모습에서 제자리로 */
+function useOrientAnim(flipped: boolean, mirrored: boolean) {
+  const [a] = useState(() => new Animated.Value(1));
+  const last = useRef({ flipped, mirrored });
+  const [kind, setKind] = useState<"rot" | "mir" | null>(null);
+  // 새 방향을 처음 그리는 순간부터 돌아간 모습이어야 깜빡이지 않는다 → 화면에 올리기 전에 되감는다
+  useLayoutEffect(() => {
+    const was = last.current;
+    if (was.flipped === flipped && was.mirrored === mirrored) return undefined;
+    const next = was.flipped !== flipped ? "rot" : "mir";
+    last.current = { flipped, mirrored };
+    setKind(next);
+    a.setValue(0);
+    const run = Animated.timing(a, {
+      toValue: 1,
+      duration: next === "rot" ? 500 : 450,
+      easing: Easing.bezier(0.3, 0.7, 0.2, 1),
+      useNativeDriver: Platform.OS !== "web",
+    });
+    run.start(({ finished }) => finished && setKind(null));
+    return () => run.stop();
+  }, [a, flipped, mirrored]);
+  return useMemo(() => {
+    if (kind === "rot") return { transform: [{ rotate: a.interpolate({ inputRange: [0, 1], outputRange: ["-180deg", "0deg"] }) }] };
+    if (kind === "mir") return { transform: [{ scaleX: a.interpolate({ inputRange: [0, 1], outputRange: [-1, 1] }) }] };
+    return null;
+  }, [a, kind]);
+}
 
 /** 웹(react-native-web)에서 끄는 동안 글자 선택 · 브라우저 스크롤/확대를 막는다 (웹 .fmStage touch-action: none) */
 const WEB_NO_SELECT =

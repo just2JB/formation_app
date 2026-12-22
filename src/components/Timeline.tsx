@@ -12,6 +12,7 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import Svg, { Circle, Polygon, Rect } from "react-native-svg";
+import { useTimelineWheel } from "@/lib/pointerInput";
 import { colors, radius } from "@/lib/theme";
 import type { LoopRange } from "@/lib/usePlayback";
 import {
@@ -75,7 +76,10 @@ type Props = {
   beatGrid?: BeatSection[] | null;
   onSeek: (ms: number) => void;
   onSelect: (index: number) => void;
-  onAdd?: () => void;
+  /** 대형 추가 버튼 (누른 버튼 자리: 화면 기준) */
+  onAdd?: (anchor: { left: number; top: number; width: number }) => void;
+  /** 대형을 더 넣을 수 없다 */
+  addDisabled?: boolean;
   /** 카드를 꾹 눌렀다 떼면. x · y: 뗀 자리 (화면 기준) */
   onCardMenu?: (index: number, x: number, y: number) => void;
   /** 카드 꾹 눌러 드래그로 순서 변경 */
@@ -394,6 +398,7 @@ export const Timeline = memo(function Timeline({
   onSeek,
   onSelect,
   onAdd,
+  addDisabled = false,
   onCardMenu,
   onReorder,
   onHoldPreviewStart,
@@ -414,6 +419,12 @@ export const Timeline = memo(function Timeline({
   const lastScrollAtRef = useRef(0);
   const pinchRef = useRef<{ dist: number; startZoom: number } | null>(null);
   const reorderRef = useRef<{ from: number; dragged: boolean; to: number } | null>(null);
+
+  const addRef = useRef<ComponentRef<typeof View>>(null);
+  useTimelineWheel(scrollRef, {
+    zoomBy: (factor) => setPxPerMs((z) => clampZoom(z * factor)),
+    scrollTo: (x) => onSeek(Math.min(endMs, Math.max(0, x / pxPerMs))),
+  });
 
   const contentWidth = Math.max(endMs, 1000) * pxPerMs;
   const lastEndMs = times[times.length - 1]?.end ?? 0;
@@ -683,12 +694,15 @@ export const Timeline = memo(function Timeline({
 
             {canEdit && onAdd ? (
               <Pressable
+                ref={addRef}
                 style={({ pressed }) => [
                   styles.addCard,
                   { left: lastEndMs * pxPerMs + 8 },
                   pressed && { backgroundColor: colors.surface2 },
+                  addDisabled && { opacity: 0.4 },
                 ]}
-                onPress={onAdd}
+                disabled={addDisabled}
+                onPress={() => addRef.current?.measure((_x, _y, width, _h, left, top) => onAdd({ left, top, width }))}
                 accessibilityRole="button"
                 accessibilityLabel="대형 추가 (복제 · 프리셋)"
               >

@@ -30,7 +30,9 @@ import {
   setSpacing,
   swapSelection,
 } from "@/model/formationModel";
+import { PopMenu } from "./PopMenu";
 import { Reveal } from "./Reveal";
+import { Slider } from "./Slider";
 import type { Dancer, Point, StageSpec } from "./Stage";
 
 type DocLike = {
@@ -50,6 +52,11 @@ type Props = {
   lift?: number;
   onCopy: () => void;
   onPaste: () => void;
+  /** 간격 · 회전 슬라이더를 끄는 동안 (되돌리기에는 뗄 때 한 번만 남는다) */
+  onSlide: (next: unknown) => void;
+  onSlideEnd: () => void;
+  /** 다음 바뀜은 자리 이동을 부드럽게 보여 준다 */
+  onAnimate: () => void;
   onCommit: (next: unknown) => void;
   /** 댄서 설정: 누른 버튼 위 가운데(화면 좌표)에 댄서 메뉴를 연다 (웹 onOpenDancer(rect) 그대로) */
   onOpenDancer: (x: number, y: number) => void;
@@ -71,6 +78,8 @@ type ToolState = {
   base: DocLike;
   /** 마지막으로 적용한 문서. 다른 곳에서 문서가 바뀌면(되돌리기 등) 닫힌다 */
   last: DocLike;
+  /** 슬라이더를 끄는 중이면 끌기 전 문서 */
+  slidFrom?: DocLike | null;
   key: string;
   /** 간격 기준 사람 (제자리 고정) */
   anchor: string | null;
@@ -90,6 +99,8 @@ const spaceTo = setSpacing as (
 
 /** 웹 TOOLS: 간격 슬라이더 0.3 ~ 3m, 0.05 단위 */
 const SPACING = { min: 0.3, max: 3, step: 0.05 };
+/** 회전은 칸 단위: 1칸 = 시계 방향 다음 댄서 자리. 끄는 중엔 사이 값, 놓으면 가까운 칸으로 */
+const ROTATE_STEP = 0.05;
 
 const ALIGN_MODES = [
   { mode: "row", label: "가로 한 줄" },
@@ -115,6 +126,9 @@ export const SelectionBar = memo(function SelectionBar({
   lift = 12,
   onCopy,
   onPaste,
+  onSlide,
+  onSlideEnd,
+  onAnimate,
   onCommit,
   onOpenDancer,
   onTemplate,
@@ -137,7 +151,8 @@ export const SelectionBar = memo(function SelectionBar({
   const selKey = `${index}:${ids.join(",")}`;
 
   // 대형 · 선택이 바뀌었거나 다른 곳에서 문서가 바뀌면 세부 조절을 닫는다 (웹 그대로)
-  const active = tool && tool.key === selKey && tool.last === doc && multi ? tool : null;
+  // 끄는 동안은 doc 이 끌기 전 문서 그대로다 (타임라인을 다시 그리지 않으려고 편집 화면이 멈춰 둔다)
+  const active = tool && tool.key === selKey && (tool.slidFrom ?? tool.last) === doc && multi ? tool : null;
   if (tool && !active) setTool(null);
   // 가로줄로 섰을 때만: 같은 간격이면 발안발 · 발발 등, 다르면 "간격 고르게"
   const lineup = active?.kind === "spacing" ? selectionLineup(doc, index, ids) : null;
@@ -172,23 +187,35 @@ export const SelectionBar = memo(function SelectionBar({
     return w;
   };
 
-  /** 간격 슬라이더 대신 한 칸(0.05m)씩: 연 문서 기준으로 적용 */
-  const spacingBy = (delta: number) => {
+  // 슬라이더: 연 문서 기준으로 값을 바로 적용한다. 한 번 끌기 = 되돌리기 한 칸 (웹 handleSlide · finishSlide)
+  const apply = (value: number) =>
+    active?.kind === "spacing"
+      ? spaceTo(active.base, index, ids, value, active.anchor)
+      : (rotateSelection(active!.base, index, ids, value) as DocLike);
+  const slide = (value: number) => {
     if (!active) return;
-    // 지금 간격이 범위 밖이면 그 값까지를 범위로 (좁히기가 오히려 벌리지 않게)
-    const min = Math.min(SPACING.min, active.value);
-    const max = Math.max(SPACING.max, active.value);
-    const value = Math.min(max, Math.max(min, Math.round((active.value + delta) * 20) / 20));
-    if (value === active.value) return;
-    const next = spaceTo(active.base, index, ids, value, active.anchor);
-    onCommit(next);
-    setTool({ ...active, value, last: next });
+    const next = apply(value);
+    onSlide(next);
+    setTool({ ...active, value, last: next, slidFrom: active.slidFrom ?? doc });
+  };
+  const slideEnd = () => {
+    if (!active?.slidFrom) return;
+    if (active.kind === "rotate") {
+      // 놓으면 가장 가까운 칸(댄서 자리)에 딱 맞춘다
+      const value = Math.round(active.value);
+      const next = apply(value);
+      onAnimate();
+      onSlide(next);
+      setTool({ ...active, value, last: next, slidFrom: null });
+    } else setTool({ ...active, slidFrom: null });
+    onSlideEnd();
   };
   /** 회전 한 칸: 시계(+1) / 반시계(-1) */
   const rotateStep = (delta: number) => {
     if (!active) return;
     const value = wrapSteps(Math.round(active.value) + delta);
     const next = rotateSelection(active.base, index, ids, value) as DocLike;
+    onAnimate();
     onCommit(next);
     setTool({ ...active, value, last: next });
   };
@@ -196,6 +223,7 @@ export const SelectionBar = memo(function SelectionBar({
   const spacingTo = (value: number) => {
     if (!active) return;
     const next = spaceTo(active.base, index, ids, value, active.anchor);
+    onAnimate();
     onCommit(next);
     setTool({ ...active, value, last: next });
   };
@@ -204,6 +232,7 @@ export const SelectionBar = memo(function SelectionBar({
     if (!active) return;
     const next = evenSpacing(doc, index, ids, active.anchor) as DocLike;
     if (next === doc) return;
+    onAnimate();
     onCommit(next);
     const value = Math.round((selectionSpacing(next, index, ids) ?? active.value) * 20) / 20;
     setTool({ ...active, value, base: next, last: next });
@@ -212,17 +241,32 @@ export const SelectionBar = memo(function SelectionBar({
     if (!active) return;
     const next = alignSelection(doc, index, ids, mode) as DocLike;
     if (next === doc) return;
+    onAnimate();
     onCommit(next);
     setTool({ ...active, base: next, last: next });
   };
-  /** 기준 사람 (웹 <select>): 누를 때마다 고른 사람 차례로 */
-  const cycleAnchor = () => {
-    if (!active) return;
-    const picked = doc.dancers.filter((d) => ids.includes(d.id));
-    if (picked.length === 0) return;
-    const i = picked.findIndex((d) => d.id === active.anchor);
-    setTool({ ...active, anchor: picked[(i + 1) % picked.length].id });
-  };
+  /** 기준 사람 고르기 (웹 <select>) */
+  const anchorRef = useRef<ComponentRef<typeof View>>(null);
+  const [anchorMenu, setAnchorMenu] = useState<{ x: number; y: number } | null>(null);
+  const openAnchor = () => anchorRef.current?.measure((_x, _y, w, _h, left, top) => setAnchorMenu({ x: left + w / 2, y: top }));
+  const anchorMenuEl =
+    anchorMenu && active ? (
+      <PopMenu
+        x={anchorMenu.x}
+        y={anchorMenu.y}
+        label="간격 기준 사람"
+        title="제자리에 둘 기준 사람"
+        items={doc.dancers
+          .filter((d) => ids.includes(d.id))
+          .map((d) => ({
+            key: d.id,
+            label: d.name,
+            checked: d.id === active.anchor,
+            onPress: () => setTool({ ...active, anchor: d.id }),
+          }))}
+        onClose={() => setAnchorMenu(null)}
+      />
+    ) : null;
 
   const copy = () => {
     onCopy();
@@ -259,7 +303,10 @@ export const SelectionBar = memo(function SelectionBar({
         variant={v}
         icon="refresh-outline"
         label="자리 바꾸기"
-        onPress={() => onCommit(swapSelection(doc, index, ids))}
+        onPress={() => {
+          onAnimate();
+          onCommit(swapSelection(doc, index, ids));
+        }}
       />
     ) : (
       <BarButton
@@ -285,14 +332,20 @@ export const SelectionBar = memo(function SelectionBar({
       variant={v}
       icon="swap-horizontal-outline"
       label="좌우 뒤집기"
-      onPress={() => onCommit(flipSelection(doc, index, ids, true))}
+      onPress={() => {
+        onAnimate();
+        onCommit(flipSelection(doc, index, ids, true));
+      }}
     />,
     <BarButton
       key="flipY"
       variant={v}
       icon="swap-vertical-outline"
       label="앞뒤 뒤집기"
-      onPress={() => onCommit(flipSelection(doc, index, ids, false))}
+      onPress={() => {
+        onAnimate();
+        onCommit(flipSelection(doc, index, ids, false));
+      }}
     />,
   ];
   // fixedW: mini 에서 칸을 나눠 채우지 않고 정해진 너비로 ('위치' 묶음 34 · 한 명일 때 40)
@@ -341,20 +394,29 @@ export const SelectionBar = memo(function SelectionBar({
 
     const spacing = active.kind === "spacing";
     const body = spacing ? (
-      // 간격: 위 줄 값 조절, 아래 줄 기준 사람 · 바로 정하기
+      // 간격: 위 줄 슬라이더, 아래 줄 기준 사람 · 바로 정하기
       <>
         <View style={styles.line}>
           <Text style={styles.sliderName}>간격</Text>
-          <StepBtn narrow={narrow} icon="remove-outline" label="간격 좁히기" onPress={() => spacingBy(-SPACING.step)} />
-          <Text style={styles.valueFill}>{valueLabel}</Text>
-          <StepBtn narrow={narrow} icon="add-outline" label="간격 넓히기" onPress={() => spacingBy(SPACING.step)} />
+          <Slider
+            style={styles.range}
+            value={active.value}
+            min={Math.min(SPACING.min, active.value)}
+            max={Math.max(SPACING.max, active.value)}
+            step={SPACING.step}
+            onChange={slide}
+            onEnd={slideEnd}
+            label="옆 사람과의 간격"
+          />
+          <Text style={[styles.value, styles.valueSpacing]}>{valueLabel}</Text>
         </View>
         <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.lineOpts}>
           <View style={styles.anchor}>
             <Text style={styles.anchorLabel}>기준</Text>
             <Pressable
+              ref={anchorRef}
               style={styles.anchorSelect}
-              onPress={cycleAnchor}
+              onPress={openAnchor}
               accessibilityRole="button"
               accessibilityLabel="간격 기준 사람"
             >
@@ -383,10 +445,20 @@ export const SelectionBar = memo(function SelectionBar({
         </ScrollView>
       </>
     ) : (
-      // 회전: 반시계 한 칸 · 값 · 시계 한 칸
+      // 회전: 반시계 한 칸 · 슬라이더 · 값 · 시계 한 칸
       <>
         <StepBtn narrow={narrow} icon="refresh-outline" mirror label="반시계 방향으로 한 칸" onPress={() => rotateStep(-1)} />
-        <Text style={styles.valueFill}>{valueLabel}</Text>
+        <Slider
+          style={styles.range}
+          value={active.value}
+          min={-count}
+          max={count}
+          step={ROTATE_STEP}
+          onChange={slide}
+          onEnd={slideEnd}
+          label="회전 칸 수"
+        />
+        <Text style={styles.value}>{valueLabel}</Text>
         <StepBtn narrow={narrow} icon="refresh-outline" label="시계 방향으로 한 칸" onPress={() => rotateStep(1)} />
       </>
     );
@@ -403,6 +475,7 @@ export const SelectionBar = memo(function SelectionBar({
     return (
       <Reveal from={-4} ms={140} style={box}>
         {body}
+        {anchorMenuEl}
       </Reveal>
     );
   };
@@ -916,10 +989,13 @@ const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
   // .fmSelBar__sliderName: 0.75rem · 700 · 흐린 글자
   sliderName: { color: colors.textSub, fontSize: 12, fontWeight: "700" },
-  // .fmSelBar__value: 0.8125rem · 700 · 고정폭 숫자 (슬라이더 자리를 채운다)
-  valueFill: {
-    flex: 1,
-    textAlign: "center",
+  // .fmSelBar__range
+  range: { flex: 1, minWidth: 100, height: 28 },
+  // .fmSelBar__value: 0.8125rem · 700 · 고정폭 숫자
+  valueSpacing: { minWidth: 52 },
+  value: {
+    minWidth: 72,
+    textAlign: "right",
     color: colors.text,
     fontSize: 13,
     fontWeight: "700",

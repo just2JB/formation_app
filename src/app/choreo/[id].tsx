@@ -17,6 +17,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import Svg from "react-native-svg";
 import { AddFormationModal } from "@/components/AddFormationModal";
 import { BackupPanel } from "@/components/BackupPanel";
 import { BeatDock } from "@/components/BeatDock";
@@ -30,10 +31,12 @@ import { ExportSheet } from "@/components/ExportSheet";
 import { FormationCardMenu, type CardAction } from "@/components/FormationCardMenu";
 import { FormationNoteModal } from "@/components/FormationNoteModal";
 import { MarkBar } from "@/components/MarkBar";
+import { MarkGlyph } from "@/components/MarkGlyph";
 import { MovingTag } from "@/components/MovingTag";
 import { OptionSheet } from "@/components/OptionSheet";
 import { PlaybackBeatModal, type PlaybackTab } from "@/components/PlaybackBeatModal";
 import { PlayIcon } from "@/components/PlayIcon";
+import { PopMenu } from "@/components/PopMenu";
 import { PosePanel } from "@/components/PosePanel";
 import { Formation3DView } from "@/components/Formation3DView";
 import { PresetModal } from "@/components/PresetModal";
@@ -64,6 +67,7 @@ import { TrackDecoder } from "@/components/TrackDecoder";
 import { ZoomValue } from "@/components/ZoomValue";
 import { shareFile } from "@/lib/exportFile";
 import { pickLocalAudio } from "@/lib/localAudio";
+import { useEditorShortcuts, type ShortcutContext } from "@/lib/pointerInput";
 import { deleteChoreography, getChoreography, type Choreography } from "@/lib/localChoreo";
 import { confirmAsk, tell } from "@/lib/dialogs";
 import { STAGE_ZOOM_STEP, createStageView } from "@/lib/stageView";
@@ -85,6 +89,7 @@ import {
   TITLE_MAX,
   addDancers,
   addMark,
+  clampToStage,
   countInLabel,
   duplicateFormation,
   easeInOut,
@@ -97,6 +102,7 @@ import {
   gridTime,
   insertFormation,
   interpolatePositions,
+  markObject,
   moveFormation,
   pickDoc,
   removeDancers,
@@ -104,6 +110,7 @@ import {
   removeMark,
   renameFormation,
   resizeStage,
+  scaleSpacing,
   setCurve,
   setFormationCenter,
   setFormationTiming,
@@ -153,6 +160,7 @@ type Prompt =
 
 const HOLD_STEP_MS = 500;
 const JUMP_ANIM_MS = 350;
+const TWEEN_MS = 380;
 const EMPTY_IDS: string[] = [];
 const sortedKey = (ids: string[]) => [...ids].sort().join(",");
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -397,6 +405,8 @@ export default function EditorScreen() {
   // 대형 ↔ 대형 클릭 전환 시 경로 따라 이동하는 350ms 점프 애니메이션 (웹 FormationEditor.jsx 그대로)
   const [jump, setJump] = useState<JumpState | null>(null);
   const [jumpProgress, setJumpProgress] = useState(1);
+  const [tween, setTween] = useState<{ from: Record<string, Point>; t0: number } | null>(null);
+  const [tweenProgress, setTweenProgress] = useState(1);
 
   // 마킹 · 사물 편집
   const [markMode, setMarkMode] = useState(false);
@@ -420,7 +430,11 @@ export default function EditorScreen() {
 
   // 모달들
   const [prompt, setPrompt] = useState<Prompt>(null);
-  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  /** 대형 추가 메뉴 (누른 + 버튼 자리) */
+  const [addAnchor, setAddAnchor] = useState<QuickAnchor | null>(null);
+  /** 빈 무대 오른쪽 버튼 메뉴 (웹 빌드) */
+  const [stageMenu, setStageMenu] = useState<{ point: { x: number; y: number }; x: number; y: number } | null>(null);
+  const openStageMenu = useCallback((point: { x: number; y: number }, x: number, y: number) => setStageMenu({ point, x, y }), []);
   const [presetTarget, setPresetTarget] = useState<"new" | "selection" | null>(null);
   const [dancerPanelOpen, setDancerPanelOpen] = useState(false);
   const [stageSettingsOpen, setStageSettingsOpen] = useState(false);
@@ -518,6 +532,19 @@ export default function EditorScreen() {
     return () => cancelAnimationFrame(raf);
   }, [jump]);
 
+  useEffect(() => {
+    if (!tween) return undefined;
+    let raf = 0;
+    const tick = () => {
+      const p = Math.min(1, (Date.now() - tween.t0) / TWEEN_MS);
+      setTweenProgress(p);
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else setTween(null);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [tween]);
+
   // 곡이 시작하기 전 박은 세지 않고, 첫 8카운트 앞의 박은 몇 번째인지 비운다 (웹 beatNow)
   const beatIndex = beatEnabled && grid ? gridIndexAt(timeMs, grid) : null;
   const count =
@@ -545,10 +572,12 @@ export default function EditorScreen() {
   }, [doc, activeIndex, live?.moving, live?.fromIndex, live?.progress]);
 
   // 대형 카드 클릭 시 현재 보이는 자리 → 새 대형으로 경로를 따라 350ms 이동
+  // 뒤집기 · 회전 · 붙여넣기는 0.38초 동안 자리 바뀜을 보여 준다 (웹 .fmStage--tween)
   const positions = useMemo<Record<string, Point>>(() => {
-    if (!jump) return timelinePositions;
-    return interpolatePositions(jump.from, timelinePositions, jumpProgress, jump.curves) as Record<string, Point>;
-  }, [jump, jumpProgress, timelinePositions]);
+    if (jump) return interpolatePositions(jump.from, timelinePositions, jumpProgress, jump.curves) as Record<string, Point>;
+    if (tween) return interpolatePositions(tween.from, timelinePositions, tweenProgress, null) as Record<string, Point>;
+    return timelinePositions;
+  }, [jump, jumpProgress, timelinePositions, tween, tweenProgress]);
 
   // 되돌리기로 사라진 사람은 고른 사람에서도 뺀다 (웹 visibleSelection)
   const dancersList = doc?.dancers;
@@ -601,12 +630,20 @@ export default function EditorScreen() {
     view3d,
   };
 
+  /** 다음에 바뀌는 자리는 지금 보이는 곳에서 부드럽게 옮겨 간다 (웹 animateNext) */
+  const animateNext = useCallback(() => {
+    if (ctxRef.current.playing) return;
+    setTween({ from: ctxRef.current.positions, t0: Date.now() });
+    setTweenProgress(0);
+  }, []);
+
   const selectFormation = useCallback(
     (targetRaw: number) => {
       const C = ctxRef.current;
       if (!C.doc) return;
       const target = Math.min(Math.max(0, targetRaw), C.doc.formations.length - 1);
       if (target === C.activeIndex && !C.live?.moving && !C.jump) return;
+      setTween(null);
       if (!C.playing) {
         // 바로 옆 대형으로 넘어갈 때는 저장된 휜 동선을 그대로 따라간다 (웹 FormationEditor.jsx 그대로)
         const settled = !C.live?.moving && !C.jump;
@@ -874,7 +911,6 @@ export default function EditorScreen() {
     setDragging(false);
   }, [hist]);
 
-  const openAddMenu = useCallback(() => setAddMenuOpen(true), []);
 
   const holdBeforeRef = useRef<Doc | null>(null);
   const handleHoldPreviewStart = useCallback(() => {
@@ -1177,10 +1213,29 @@ export default function EditorScreen() {
     const moves = Object.fromEntries(Object.entries(C.copiedPositions).filter(([dId]) => alive.has(dId)));
     const movedIds = Object.keys(moves);
     if (movedIds.length === 0) return;
+    animateNext();
     hist.commit(setPositions(C.doc, C.index, moves) as Doc);
     setSelectedIds(movedIds);
-  }, [hist]);
+  }, [animateNext, hist]);
   const commitFromBar = useCallback((next: unknown) => hist.commit(next as Doc), [hist]);
+  // 간격 · 회전 슬라이더: 끄는 동안 타임라인은 끌기 전 문서 그대로 (AGENTS 3번)
+  const slideBeforeRef = useRef<Doc | null>(null);
+  const onSlide = useCallback(
+    (next: unknown) => {
+      if (!slideBeforeRef.current) {
+        slideBeforeRef.current = ctxRef.current.doc;
+        setDragBefore(ctxRef.current.doc);
+      }
+      hist.preview(next as Doc);
+    },
+    [hist],
+  );
+  const onSlideEnd = useCallback(() => {
+    const before = slideBeforeRef.current;
+    slideBeforeRef.current = null;
+    if (before) hist.finishPreview(before);
+    setDragBefore(null);
+  }, [hist]);
   const openSelectionTemplate = useCallback(() => setPresetTarget("selection"), []);
   const clearSelection = useCallback(() => setSelectedIds(EMPTY_IDS), []);
 
@@ -1197,6 +1252,9 @@ export default function EditorScreen() {
           canPaste={Boolean(copiedPositions)}
           onCopy={copySelected}
           onPaste={pasteCopied}
+          onSlide={onSlide}
+          onSlideEnd={onSlideEnd}
+          onAnimate={animateNext}
           onCommit={commitFromBar}
           onOpenDancer={openDancerFromBar}
           onTemplate={openSelectionTemplate}
@@ -1213,6 +1271,9 @@ export default function EditorScreen() {
       copiedPositions,
       copySelected,
       pasteCopied,
+      onSlide,
+      onSlideEnd,
+      animateNext,
       commitFromBar,
       openDancerFromBar,
       openSelectionTemplate,
@@ -1273,6 +1334,11 @@ export default function EditorScreen() {
     setSelectedMarkId(null);
   }, []);
 
+  // 단축키 (웹 빌드에서만). 최신 값은 아래에서 그릴 때마다 채운다
+  const shortcutsRef = useRef<ShortcutContext | null>(null);
+  useEditorShortcuts(shortcutsRef);
+  shortcutsRef.current = null;
+
   if (loadError) {
     return (
       <View style={styles.center}>
@@ -1319,6 +1385,12 @@ export default function EditorScreen() {
 
   const commit = (next: Doc) => history.commit(next);
 
+  const startMarking = () => {
+    setSelectedIds([]);
+    setSelectedMarkId(null);
+    setMarkMode(true);
+    setView3d(false);
+  };
 
   /* ───────── 마킹 · 사물 편집 선택 상태 ───────── */
 
@@ -1436,6 +1508,49 @@ export default function EditorScreen() {
   const exitFocus = () => {
     stageView.reset();
     setFocusMode(false);
+  };
+
+  const nudgeMark = (dx: number, dy: number) =>
+    patchSelectedMark((m) => ({ x: m.x + dx, y: m.y + dy }));
+  shortcutsRef.current = {
+    doc,
+    editMode,
+    stageEditable,
+    selected: poseIds,
+    hasClipboard: Boolean(copiedPositions),
+    flipped,
+    markMode,
+    selectedMarkId,
+    focusMode,
+    currentIndex: activeIndex,
+    moving: Boolean(live?.moving),
+    select: setSelectedIds,
+    selectMark: setSelectedMarkId,
+    stopMarking: onMarkDone,
+    exitFocus,
+    togglePlay: togglePlayOrCount,
+    rewind,
+    undo,
+    redo,
+    copy: copySelected,
+    paste: pasteCopied,
+    removeSelected: removeDancersAsk,
+    changeSpacing: (factor) => {
+      if (!stageEditable || poseIds.length < 2) return;
+      const next = scaleSpacing(doc, index, poseIds, factor) as Doc;
+      if (next !== doc) commit(next);
+    },
+    nudge: (dx, dy) => {
+      const moves: Record<string, Point> = {};
+      for (const dId of poseIds) {
+        const p = formation.positions[dId];
+        if (p) moves[dId] = clampToStage({ x: p.x + dx, y: p.y + dy }, doc.stage);
+      }
+      commit(setPositions(doc, index, moves) as Doc);
+    },
+    nudgeMark,
+    removeMark: onMarkRemove,
+    selectFormation,
   };
 
   // 다음 대형으로 움직이기 시작할 때까지 남은 초. 이동 중이거나 마지막 대형이면 없음
@@ -1578,6 +1693,7 @@ export default function EditorScreen() {
           onCurveEnd={onCurveEnd}
           onCurveLongPress={onCurveLongPress}
           onDancerMenu={editMode && !markMode ? openDancerMenu : undefined}
+          onStageMenu={editMode && !markMode ? openStageMenu : undefined}
           facingRing={facingRing}
           facingPanel={poseDocked ? null : posePanel}
           onSelectMark={setSelectedMarkId}
@@ -1687,6 +1803,9 @@ export default function EditorScreen() {
           canPaste={Boolean(copiedPositions)}
           onCopy={copySelected}
           onPaste={pasteCopied}
+          onSlide={onSlide}
+          onSlideEnd={onSlideEnd}
+          onAnimate={animateNext}
           onCommit={commitFromBar}
           onOpenDancer={openDancerFromBar}
           onTemplate={openSelectionTemplate}
@@ -1794,7 +1913,8 @@ export default function EditorScreen() {
       beatGrid={beatEnabled ? grid : null}
       onSeek={scrubByUser}
       onSelect={selectFormation}
-      onAdd={openAddMenu}
+      onAdd={setAddAnchor}
+      addDisabled={doc.formations.length >= MAX_FORMATIONS}
       onCardMenu={openCardMenu}
       onReorder={handleReorder}
       onHoldPreviewStart={handleHoldPreviewStart}
@@ -2114,7 +2234,8 @@ export default function EditorScreen() {
                         beatGrid={beatEnabled ? grid : null}
                         onSeek={scrubByUser}
                         onSelect={selectFormation}
-                        onAdd={openAddMenu}
+                        onAdd={setAddAnchor}
+      addDisabled={doc.formations.length >= MAX_FORMATIONS}
                         onCardMenu={openCardMenu}
                         onReorder={handleReorder}
                         onHoldPreviewStart={handleHoldPreviewStart}
@@ -2272,14 +2393,14 @@ export default function EditorScreen() {
       </View>
 
       {/* 모달들 (닫혀 있을 때는 마운트하지 않아 재생/드래그 중 불필요한 리컨실리에이션 제거) */}
-      {addMenuOpen ? (
+      {addAnchor ? (
         <AddFormationModal
-          visible
+          anchor={addAnchor}
           currentLabel={formationLabel(formation, index)}
           onDuplicateCurrent={() => duplicateAt(index)}
           onDuplicateLast={() => duplicateAt(doc.formations.length - 1)}
           onPreset={() => setPresetTarget("new")}
-          onClose={() => setAddMenuOpen(false)}
+          onClose={() => setAddAnchor(null)}
         />
       ) : null}
 
@@ -2302,6 +2423,7 @@ export default function EditorScreen() {
           onlyIds={presetTarget === "selection" ? poseIds : null}
           onConfirm={(nextPositions) => {
             if (presetTarget === "selection") {
+              animateNext();
               commit(setPositions(doc, index, nextPositions) as Doc);
             } else {
               const lastIdx = doc.formations.length - 1;
@@ -2343,12 +2465,7 @@ export default function EditorScreen() {
           flipped={flipped}
           onToggleFlipped={() => setFlipped((f) => !f)}
           onResize={(nextStage) => commit(resizeStage(doc, nextStage) as Doc)}
-          onStartMarking={() => {
-            setSelectedIds([]);
-            setSelectedMarkId(null);
-            setMarkMode(true);
-            setView3d(false);
-          }}
+          onStartMarking={startMarking}
           onClearMarks={() => commit(setMarks(doc, []) as Doc)}
           onDeleteDoc={() => void handleDeleteDoc()}
           onClose={() => setStageSettingsOpen(false)}
@@ -2442,6 +2559,44 @@ export default function EditorScreen() {
           onSeek={scrubByUser}
           onListen={listenBeat}
           onPause={pbPause}
+        />
+      ) : null}
+
+      {/* 웹 StageMenu.jsx: 빈 무대 오른쪽 버튼 */}
+      {stageMenu ? (
+        <PopMenu
+          x={stageMenu.x}
+          y={stageMenu.y}
+          label="무대 메뉴"
+          onClose={() => setStageMenu(null)}
+          items={[
+            {
+              key: "mark",
+              glyph: (
+                <Svg width={16} height={16} viewBox="-0.3 -0.3 0.6 0.6">
+                  <MarkGlyph shape={markTool.shape} color={markTool.color} strokeWidth={0.07} fit={0.44} />
+                </Svg>
+              ),
+              label: markObject(markTool) ? `여기에 ${markObject(markTool)!.label} 놓기` : "여기에 마킹",
+              disabled: (doc.stage.marks?.length ?? 0) >= MARK_MAX,
+              onPress: () => {
+                const p = snap ? snapPoint(stageMenu.point, doc.stage) : stageMenu.point;
+                commit(addMark(doc, p, markTool.shape, markTool.color).doc as Doc);
+              },
+            },
+            { key: "marks", icon: "brush-outline", label: "마킹 · 사물 편집", onPress: startMarking },
+            ...(copiedPositions
+              ? [{ key: "paste", icon: "clipboard-outline" as const, label: "위치 붙여넣기", onPress: pasteCopied }]
+              : []),
+            {
+              key: "all",
+              icon: "checkmark-done-outline",
+              label: "모두 선택",
+              disabled: doc.dancers.length === 0,
+              onPress: () => setSelectedIds(doc.dancers.map((d) => d.id)),
+            },
+            { key: "stage", icon: "resize-outline", label: "무대 설정", onPress: () => setStageSettingsOpen(true) },
+          ]}
         />
       ) : null}
 

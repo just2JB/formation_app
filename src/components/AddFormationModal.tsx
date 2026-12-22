@@ -1,11 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { colors, radius } from "@/lib/theme";
+import { useState } from "react";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { colors } from "@/lib/theme";
 import { MODAL_PROPS } from "@/lib/dialogs";
-import { useBarInsets } from "@/lib/useKeyboardInset";
 
 type Props = {
-  visible: boolean;
+  /** 누른 + 버튼 자리 (화면 기준) */
+  anchor: { left: number; top: number; width: number };
   currentLabel: string;
   onDuplicateCurrent: () => void;
   onDuplicateLast: () => void;
@@ -13,22 +14,30 @@ type Props = {
   onClose: () => void;
 };
 
+const MENU_WIDTH = 300;
+
 /**
  * 웹 AddFormationMenu.jsx + 11-edit-polish.css 이식:
- * 44px 동그란 아이콘 타일 3칸 (지금 대형 복제 · 마지막 대형 복제 · 프리셋)
+ * 44px 동그란 아이콘 타일 3칸 (지금 대형 복제 · 마지막 대형 복제 · 프리셋).
+ * 버튼 위쪽에 띄우되 화면 밖으로 나가지 않게
  */
 export function AddFormationModal({
-  visible,
+  anchor,
   currentLabel,
   onDuplicateCurrent,
   onDuplicateLast,
   onPreset,
   onClose,
 }: Props) {
-  const { width } = useWindowDimensions();
-  // 편집 화면이 시스템 막대만큼 위로 밀려 있어 (useBarInsets) 창도 같은 만큼 올린다
-  const { bottom: bar } = useBarInsets();
-  const wide = width >= 820;
+  const [host, setHost] = useState<{ w: number; h: number } | null>(null);
+  const width = host ? Math.min(MENU_WIDTH, host.w - 16) : MENU_WIDTH;
+  const place = host
+    ? {
+        width,
+        left: Math.min(Math.max(8, anchor.left + anchor.width / 2 - width / 2), host.w - width - 8),
+        bottom: Math.max(8, host.h - anchor.top + 8),
+      }
+    : { opacity: 0 };
   const options: {
     key: string;
     icon: keyof typeof Ionicons.glyphMap;
@@ -37,19 +46,24 @@ export function AddFormationModal({
     onPress: () => void;
   }[] = [
     { key: "current", icon: "copy-outline", label: "지금 대형 복제", sub: `${currentLabel} 뒤에`, onPress: onDuplicateCurrent },
-    { key: "last", icon: "duplicate-outline", label: "마지막 대형 복제", sub: "맨 뒤에", onPress: onDuplicateLast },
+    // 낱말 가운데서 줄이 바뀌지 않게 (웹 word-break: keep-all)
+    { key: "last", icon: "duplicate-outline", label: "마지막 대형\n복제", sub: "맨 뒤에", onPress: onDuplicateLast },
     { key: "preset", icon: "shapes-outline", label: "프리셋", sub: "모양 골라 보기", onPress: onPreset },
   ];
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} {...MODAL_PROPS}>
-      <View style={[styles.backdrop, { paddingBottom: (wide ? 118 : 28) + bar }, wide && styles.backdropWide]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.box, wide && styles.boxWide]}>
+    <Modal visible transparent animationType="fade" onRequestClose={onClose} {...MODAL_PROPS}>
+      <View
+        style={StyleSheet.absoluteFill}
+        onLayout={(e) => setHost({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+      >
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="닫기" />
+        <View style={[styles.box, place]} role="menu" accessibilityLabel="대형 추가">
           <View style={styles.row}>
             {options.map((opt) => (
               <Pressable
                 key={opt.key}
+                role="menuitem"
                 style={({ pressed }) => [styles.option, pressed && { backgroundColor: "rgba(236,236,238,0.08)" }]}
                 onPress={() => {
                   onClose();
@@ -71,33 +85,20 @@ export function AddFormationModal({
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.42)",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    padding: 14,
-  },
-  backdropWide: {
-    backgroundColor: "rgba(0,0,0,0.22)",
-  },
   box: {
-    width: "100%",
-    maxWidth: 340,
+    position: "absolute",
     backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 8,
     borderWidth: 1,
     borderColor: "rgba(236,236,238,0.08)",
-  },
-  boxWide: {
-    width: 328,
+    boxShadow: "0px 18px 40px -14px rgba(0,0,0,0.6)",
   },
   row: { flexDirection: "row", gap: 6 },
   option: {
     flex: 1,
     borderRadius: 14,
-    paddingVertical: 14,
+    paddingVertical: 12,
     paddingHorizontal: 4,
     alignItems: "center",
     gap: 7,

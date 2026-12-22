@@ -5,6 +5,8 @@ import { colors } from "@/lib/theme";
 type Props = {
   value: number;
   onChange: (next: number) => void;
+  /** 손을 뗐을 때 (끈 값을 확정할 때 쓴다) */
+  onEnd?: () => void;
   min?: number;
   max?: number;
   step?: number;
@@ -15,7 +17,7 @@ type Props = {
 const THUMB = 16;
 
 /** 웹 <input type="range"> 자리: 누른 곳으로 바로 옮기고, 그대로 끌 수 있다 */
-export function Slider({ value, onChange, min = 0, max = 1, step = 0.05, label, style }: Props) {
+export function Slider({ value, onChange, onEnd, min = 0, max = 1, step = 0.05, label, style }: Props) {
   const [width, setWidth] = useState(0);
   const snap = (raw: number) => {
     const stepped = min + Math.round((raw - min) / step) * step;
@@ -29,6 +31,8 @@ export function Slider({ value, onChange, min = 0, max = 1, step = 0.05, label, 
   };
   const moveRef = useRef(move);
   moveRef.current = move;
+  const endRef = useRef(onEnd);
+  endRef.current = onEnd;
   const startX = useRef(0);
   const [pan] = useState(() =>
     PanResponder.create({
@@ -40,6 +44,8 @@ export function Slider({ value, onChange, min = 0, max = 1, step = 0.05, label, 
         moveRef.current(startX.current);
       },
       onPanResponderMove: (_e, g) => moveRef.current(startX.current + g.dx),
+      onPanResponderRelease: () => endRef.current?.(),
+      onPanResponderTerminate: () => endRef.current?.(),
     }),
   );
   const at = ((value - min) / (max - min)) * Math.max(0, width - THUMB);
@@ -53,7 +59,11 @@ export function Slider({ value, onChange, min = 0, max = 1, step = 0.05, label, 
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(((value - min) / (max - min)) * 100) }}
       accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-      onAccessibilityAction={(e) => onChange(snap(value + (e.nativeEvent.actionName === "increment" ? step : -step)))}
+      onAccessibilityAction={(e) => {
+        onChange(snap(value + (e.nativeEvent.actionName === "increment" ? step : -step)));
+        // 바뀐 값이 반영된 뒤에
+        setTimeout(() => endRef.current?.(), 0);
+      }}
       {...pan.panHandlers}
     >
       {/* 누른 자리(locationX)를 이 칸 기준으로 받으려고 안쪽은 누름을 받지 않는다 */}
