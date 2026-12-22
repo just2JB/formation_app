@@ -26,7 +26,15 @@
     "plugins": [
       "expo-router",
       "expo-audio",
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": false,
+          "savePhotosPermission": "대형 정리표 이미지를 사진 앱에 저장하려면 필요해요.",
+          "granularPermissions": []
+        }
+      ]
     ],
     "scheme": "yeogi",
     "experiments": {

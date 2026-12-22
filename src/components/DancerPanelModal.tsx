@@ -1,14 +1,15 @@
 import { useMemo, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, radius } from "@/lib/theme";
 import { DANCER_COLORS, MAX_DANCERS, centerStats, formationLabel } from "@/model/formationModel";
+import { PopMenu } from "./PopMenu";
 import type { Dancer } from "./Stage";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { landSheetSize, useEditorLayout } from "@/lib/useEditorLayout";
 import { useKeyboardInset } from "@/lib/useKeyboardInset";
 
-type FormationLike = { id: string; name: string; holdMs: number; center?: string | null };
+type FormationLike = { id: string; name: string; holdMs: number; centerId?: string | null };
 
 type Props = {
   visible: boolean;
@@ -65,6 +66,8 @@ export function DancerPanelModal({
   const [query, setQuery] = useState("");
   const [colorOpenId, setColorOpenId] = useState<string | null>(null);
   const [centerOpen, setCenterOpen] = useState(false);
+  // 센터를 고르는 메뉴 (웹은 select)
+  const [centerMenu, setCenterMenu] = useState<{ index: number; autoName: string; x: number; y: number } | null>(null);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const searching = query.trim() !== "";
@@ -100,18 +103,6 @@ export function DancerPanelModal({
 
   const toggleSelect = (id: string) => {
     onSelectIds(selectedSet.has(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id]);
-  };
-
-  const pickCenterForFormation = (formationIdx: number, autoName: string) => {
-    const f = doc.formations[formationIdx];
-    Alert.alert(`${formationLabel(f, formationIdx)} 센터`, "센터로 지정할 사람을 고르세요.", [
-      { text: `자동 · ${autoName}`, onPress: () => onSetCenter(formationIdx, null) },
-      ...doc.dancers.slice(0, 12).map((d) => ({
-        text: d.name,
-        onPress: () => onSetCenter(formationIdx, d.id),
-      })),
-      { text: "취소", style: "cancel" },
-    ]);
   };
 
   return (
@@ -265,7 +256,7 @@ export function DancerPanelModal({
                       <Pressable
                         key={f.id ?? i}
                         style={styles.formCenterRow}
-                        onPress={() => pickCenterForFormation(i, autoName)}
+                        onPress={(e) => setCenterMenu({ index: i, autoName, x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
                       >
                         <Text style={styles.formIdx}>{i + 1}</Text>
                         <Text style={styles.formName} numberOfLines={1}>
@@ -286,6 +277,24 @@ export function DancerPanelModal({
           </SafeAreaView>
         </View>
       </View>
+      {centerMenu && doc.formations[centerMenu.index] ? (
+        <PopMenu
+          x={centerMenu.x}
+          y={centerMenu.y}
+          label="센터 고르기"
+          title={`${formationLabel(doc.formations[centerMenu.index], centerMenu.index)} 센터`}
+          onClose={() => setCenterMenu(null)}
+          items={[
+            { id: null, name: `자동 · ${centerMenu.autoName}` },
+            ...doc.dancers.map((d) => ({ id: d.id as string | null, name: d.name })),
+          ].map((d) => ({
+            key: d.id ?? "auto",
+            label: d.name,
+            checked: (doc.formations[centerMenu.index].centerId ?? null) === d.id,
+            onPress: () => onSetCenter(centerMenu.index, d.id),
+          }))}
+        />
+      ) : null}
     </Modal>
   );
 }

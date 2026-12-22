@@ -76,7 +76,8 @@ type Props = {
   onSeek: (ms: number) => void;
   onSelect: (index: number) => void;
   onAdd?: () => void;
-  onCardMenu?: (index: number) => void;
+  /** 카드를 꾹 눌렀다 떼면. x · y: 뗀 자리 (화면 기준) */
+  onCardMenu?: (index: number, x: number, y: number) => void;
   /** 카드 꾹 눌러 드래그로 순서 변경 */
   onReorder?: (from: number, to: number) => void;
   /** 카드 오른쪽 끝 손잡이 드래그로 머무는 시간(holdMs) 조절 */
@@ -522,7 +523,7 @@ export const Timeline = memo(function Timeline({
         r.to = to;
         setReorder({ from: r.from, to, dx: g.dx });
       },
-      onPanResponderRelease: () => {
+      onPanResponderRelease: (e) => {
         const r = reorderRef.current;
         reorderRef.current = null;
         setReorder(null);
@@ -530,7 +531,7 @@ export const Timeline = memo(function Timeline({
         if (r.dragged) {
           if (r.to !== r.from) stateRef.current.onReorder?.(r.from, r.to);
         } else {
-          stateRef.current.onCardMenu?.(r.from);
+          stateRef.current.onCardMenu?.(r.from, e.nativeEvent.pageX, e.nativeEvent.pageY);
         }
       },
       onPanResponderTerminate: () => {
@@ -541,12 +542,12 @@ export const Timeline = memo(function Timeline({
   );
 
   // 길게 눌렀다가 움직이지 않고 바로 뗐을 때(onMove가 안 불린 경우) 메뉴 열기
-  const handleTrackTouchEnd = () => {
+  const handleTrackTouchEnd = (e: GestureResponderEvent) => {
     const r = reorderRef.current;
     if (r && !r.dragged) {
       reorderRef.current = null;
       setReorder(null);
-      stateRef.current.onCardMenu?.(r.from);
+      stateRef.current.onCardMenu?.(r.from, e.nativeEvent.pageX, e.nativeEvent.pageY);
     }
   };
 
@@ -585,7 +586,7 @@ export const Timeline = memo(function Timeline({
       onTouchMove={handleTouchMove}
       onTouchEnd={(e) => {
         handleTouchEnd(e);
-        handleTrackTouchEnd();
+        handleTrackTouchEnd(e);
       }}
       onTouchCancel={handleTouchEnd}
       {...reorderPan.panHandlers}

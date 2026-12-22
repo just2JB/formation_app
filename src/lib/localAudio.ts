@@ -15,6 +15,8 @@ function safeExt(name: string | undefined, uri: string): string {
   return match ? `.${match[1].toLowerCase()}` : ".m4a";
 }
 
+const newAudioName = (ext: string) => `audio_${Date.now()}_${Math.random().toString(36).slice(2, 8)}${ext}`;
+
 /** 기기 파일 앱에서 음원 선택 → 앱 저장소로 복사해 오프라인 보관 */
 export async function pickLocalAudio(): Promise<{ uri: string; name: string } | null> {
   const result = await DocumentPicker.getDocumentAsync({
@@ -33,7 +35,7 @@ export async function pickLocalAudio(): Promise<{ uri: string; name: string } | 
   }
 
   const dir = ensureAudioDir();
-  const dest = new File(dir, `audio_${Date.now()}_${Math.random().toString(36).slice(2, 8)}${safeExt(name, asset.uri)}`);
+  const dest = new File(dir, newAudioName(safeExt(name, asset.uri)));
   await new File(asset.uri).copy(dest);
   return { uri: dest.uri, name };
 }
@@ -46,6 +48,16 @@ export function localAudioFileUri(uri: string): string {
   if (Platform.OS === "web") return uri;
   const name = uri.split(`/${AUDIO_DIR}/`)[1];
   return name ? new File(new Directory(Paths.document, AUDIO_DIR), decodeURIComponent(name)).uri : uri;
+}
+
+/** 대형을 복사할 때: 음원 파일도 따로 하나 둔다 (한쪽에서 지워도 다른 쪽은 남게) */
+export async function copyLocalAudio(uri: string): Promise<string> {
+  if (Platform.OS === "web") return uri;
+  const src = new File(uri);
+  if (!src.exists) throw new Error("음원 파일이 없어요.");
+  const dest = new File(ensureAudioDir(), newAudioName(safeExt(undefined, uri)));
+  await src.copy(dest);
+  return dest.uri;
 }
 
 export function deleteLocalAudioFile(uri: string | null | undefined): void {

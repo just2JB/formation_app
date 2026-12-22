@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BEFORE_RESTORE_LABEL, autoBackupDue, canSaveVersion, cleanBackupLabel, unusedAudio } from "@/model/backups";
 import { makeId, pickDoc } from "@/model/formationModel";
-import { deleteLocalAudioFile, localAudioFileUri } from "./localAudio";
+import { copyLocalAudio, deleteLocalAudioFile, localAudioFileUri } from "./localAudio";
 import { addBackup, listBackups, readBackup, removeAllBackups, removeBackup, type BackupEntry } from "./localBackups";
 
 const STORAGE_KEY = "yeogi.local.choreographies.v1";
@@ -41,7 +41,7 @@ export type Choreography = {
     name: string;
     holdMs: number;
     note?: string;
-    center?: string | null;
+    centerId?: string | null;
     positions: Record<string, { x: number; y: number; facing?: number; level?: number }>;
     curves?: Record<string, { dx: number; dy: number; dx2?: number; dy2?: number }>;
   }[];
@@ -107,18 +107,29 @@ export async function getChoreography(id: string): Promise<Choreography | null> 
   return items.find((item) => item._id === id) ?? null;
 }
 
-export async function createChoreography(payload: Record<string, unknown>): Promise<Choreography> {
+type LocalAudio = { localAudioUri: string | null; localAudioName: string | null };
+const NO_AUDIO: LocalAudio = { localAudioUri: null, localAudioName: null };
+
+export async function createChoreography(payload: Record<string, unknown>, audio = NO_AUDIO): Promise<Choreography> {
   const items = await readAll();
   const doc = pickDoc(payload) as Omit<Choreography, "_id" | "updatedAt">;
   const created: Choreography = {
     ...doc,
-    localAudioUri: null,
-    localAudioName: null,
+    ...audio,
     _id: makeId("local"),
     updatedAt: new Date().toISOString(),
   };
   await writeAll([created, ...items]);
   return created;
+}
+
+/** 통째로 복사 (인원 · 대형 · 동선 · 음원까지) */
+export async function copyChoreography(id: string, title: string): Promise<Choreography> {
+  const item = await getChoreography(id);
+  if (!item) throw new Error("대형을 찾지 못했어요.");
+  // 음원 파일을 못 읽어도 대형은 복사한다
+  const uri = item.localAudioUri ? await copyLocalAudio(item.localAudioUri).catch(() => null) : null;
+  return createChoreography({ ...item, title }, uri ? { localAudioUri: uri, localAudioName: item.localAudioName ?? null } : NO_AUDIO);
 }
 
 export async function saveChoreography(

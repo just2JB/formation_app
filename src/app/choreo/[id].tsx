@@ -1,9 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   Easing,
   Platform,
@@ -25,6 +24,8 @@ import { DancerMenu } from "@/components/DancerMenu";
 import { DancerPanelModal } from "@/components/DancerPanelModal";
 import { EditorSheet } from "@/components/EditorSheet";
 import { FocusBottomBar, FocusTopBar } from "@/components/FocusOverlay";
+import { ExportSheet } from "@/components/ExportSheet";
+import { FormationCardMenu, type CardAction } from "@/components/FormationCardMenu";
 import { FormationNoteModal } from "@/components/FormationNoteModal";
 import { MarkBar } from "@/components/MarkBar";
 import { PlaybackBeatModal, type PlaybackTab } from "@/components/PlaybackBeatModal";
@@ -71,6 +72,7 @@ import {
   MARK_COLORS,
   MARK_MAX,
   MARK_SHAPES,
+  MAX_FORMATIONS,
   NAME_MAX,
   RATE_PRESETS,
   TITLE_MAX,
@@ -118,7 +120,7 @@ type Formation = {
   name: string;
   holdMs: number;
   note?: string;
-  center?: string | null;
+  centerId?: string | null;
   positions: Record<string, Point>;
   curves?: Record<string, CurveBend>;
 };
@@ -414,6 +416,10 @@ export default function EditorScreen() {
   const [stageSettingsOpen, setStageSettingsOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  // 내보내기 창: 넓은 화면에서 창이 뜰 자리 (머리글 아래)
+  const [exportTop, setExportTop] = useState<number | null>(null);
+  const [cardMenu, setCardMenu] = useState<{ index: number; x: number; y: number } | null>(null);
+  const screenRef = useRef<ComponentRef<typeof View>>(null);
   // 재생 · 박자 창: 열려 있으면 처음 보일 탭
   const [playbackOpen, setPlaybackOpen] = useState<PlaybackTab | null>(null);
   // 재생 줄 말풍선 (배속 · 구간 반복 · 볼륨)
@@ -863,8 +869,8 @@ export default function EditorScreen() {
   );
 
   const duplicateAt = useCallback(
-    (srcIndex: number) => {
-      const d = ctxRef.current.doc;
+    (srcIndex: number, base?: Doc) => {
+      const d = base ?? ctxRef.current.doc;
       if (!d) return;
       const next = duplicateFormation(d, srcIndex) as Doc;
       if (next === d) return tell("대형을 더 넣을 수 없어요");
@@ -878,8 +884,8 @@ export default function EditorScreen() {
   );
 
   const deleteAt = useCallback(
-    (targetIndex: number) => {
-      const d = ctxRef.current.doc;
+    (targetIndex: number, base?: Doc) => {
+      const d = base ?? ctxRef.current.doc;
       if (!d || d.formations.length <= 1) return;
       const f = d.formations[targetIndex];
       confirmAsk(`${formationLabel(f, targetIndex)} 삭제`, "", "삭제", () => {
@@ -891,54 +897,32 @@ export default function EditorScreen() {
   );
 
   const openCardMenu = useCallback(
-    (i: number) => {
+    (i: number, x: number, y: number) => {
       const d = ctxRef.current.doc;
       if (!d) return;
       const f = d.formations[i];
       if (!f) return;
       setSelectedIndex(i);
-      Alert.alert(`${formationLabel(f, i)} (${(f.holdMs / 1000).toFixed(1)}초)`, undefined, [
-        { text: "이름 바꾸기", onPress: () => setPrompt({ kind: "formationName", index: i }) },
-        { text: "길이 조절 (초)", onPress: () => setPrompt({ kind: "hold", index: i }) },
-        {
-          text: "길이 +0.5초",
-          onPress: () => hist.commit(setFormationTiming(d, i, { holdMs: f.holdMs + HOLD_STEP_MS }) as Doc),
-        },
-        {
-          text: "길이 −0.5초",
-          onPress: () => hist.commit(setFormationTiming(d, i, { holdMs: f.holdMs - HOLD_STEP_MS }) as Doc),
-        },
-        ...(i > 0
-          ? [
-              {
-                text: "앞으로 옮기기",
-                onPress: () => {
-                  hist.commit(moveFormation(d, i, i - 1) as Doc);
-                  setSelectedIndex(i - 1);
-                },
-              },
-            ]
-          : []),
-        ...(i < d.formations.length - 1
-          ? [
-              {
-                text: "뒤로 옮기기",
-                onPress: () => {
-                  hist.commit(moveFormation(d, i, i + 1) as Doc);
-                  setSelectedIndex(i + 1);
-                },
-              },
-            ]
-          : []),
-        { text: "바로 뒤에 복사", onPress: () => duplicateAt(i) },
-        ...(d.formations.length > 1
-          ? [{ text: "삭제", style: "destructive" as const, onPress: () => deleteAt(i) }]
-          : []),
-        { text: "닫기", style: "cancel" as const },
-      ]);
+      setCardMenu({ index: i, x, y });
     },
-    [deleteAt, duplicateAt, hist],
+    [],
   );
+  /** 카드 메뉴에서 고른 일. 고치던 이름은 그 일과 한 번에 반영한다 (따로 하면 복사가 옛 이름을 쓴다) */
+  const doCardAction = (i: number, action: CardAction | null, name: string | null) => {
+    const cur = ctxRef.current.doc;
+    if (!cur?.formations[i]) return;
+    const d = name == null ? cur : (renameFormation(cur, i, name) as Doc);
+    const move = (to: number) => {
+      hist.commit(moveFormation(d, i, to) as Doc);
+      setSelectedIndex(to);
+    };
+    if (action === "copy") return duplicateAt(i, d);
+    if (action === "prev") return move(i - 1);
+    if (action === "next") return move(i + 1);
+    if (d !== cur) hist.commit(d);
+    if (action === "hold") setPrompt({ kind: "hold", index: i });
+    if (action === "delete") deleteAt(i, d);
+  };
 
   const poseFormation = doc ? doc.formations[index] : null;
   const poseShared = sharedPose(poseFormation?.positions, poseIds) as { facing: number | null; level: number | null };
@@ -1033,6 +1017,20 @@ export default function EditorScreen() {
   const saveLabel = SAVE_LABEL[autosave.state];
   const saveFailed = autosave.state === "error";
   const { undo, redo, canUndo, canRedo } = history;
+  const exportButton = useMemo(
+    () => (
+      <Pressable
+        onPress={() => screenRef.current?.measureInWindow((_x, y) => setExportTop(y))}
+        hitSlop={6}
+        style={styles.iconBtn}
+        accessibilityRole="button"
+        accessibilityLabel="내보내기"
+      >
+        <Ionicons name="share-outline" size={19} color={colors.text} />
+      </Pressable>
+    ),
+    [],
+  );
   const screenOptions = useMemo(
     () => ({
       // 무대를 왼쪽 끝에서 끌면 뒤로 가기 쓸기와 겹친다 → 편집 화면에선 끈다 (뒤로는 위 버튼)
@@ -1094,6 +1092,7 @@ export default function EditorScreen() {
                 <Ionicons name="arrow-redo" size={18} color={colors.text} />
               </Pressable>
             </View>
+            {exportButton}
             <Pressable
               onPress={() => setBackupOpen(true)}
               hitSlop={6}
@@ -1106,13 +1105,16 @@ export default function EditorScreen() {
             </Pressable>
           </View>
         ) : !editMode && !focusMode ? (
-          <Pressable style={styles.modeBtn} onPress={() => switchMode("edit")}>
-            <Ionicons name="create-outline" size={14} color={colors.text} />
-            <Text style={styles.modeBtnText}>편집</Text>
-          </Pressable>
+          <View style={styles.barRight}>
+            <Pressable style={styles.modeBtn} onPress={() => switchMode("edit")}>
+              <Ionicons name="create-outline" size={14} color={colors.text} />
+              <Text style={styles.modeBtnText}>편집</Text>
+            </Pressable>
+            {exportButton}
+          </View>
         ) : null,
     }),
-    [editMode, focusMode, docTitle, wide, saveLabel, saveFailed, saveNow, undo, redo, canUndo, canRedo, playing, switchMode, closeMenuOnPress],
+    [editMode, focusMode, docTitle, wide, saveLabel, saveFailed, saveNow, undo, redo, canUndo, canRedo, playing, switchMode, closeMenuOnPress, exportButton],
   );
 
   /* 고른 사람 막대(SelectionBar memo) 콜백: 늘 같은 함수 — 끄는 프레임마다 막대가 다시 그려지지 않게 */
@@ -1832,7 +1834,7 @@ export default function EditorScreen() {
   );
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} ref={screenRef}>
     <View style={screenStyle} onStartShouldSetResponderCapture={closeMenuOnPress}>
       {/* 웹 fmBar 그대로: 제목 · 재생/편집 모드 전환 · 되돌리기/다시 하기 */}
       <Stack.Screen options={screenOptions} />
@@ -2247,6 +2249,24 @@ export default function EditorScreen() {
           note={currentNote}
           onSave={(text) => commit(setNote(doc, activeIndex, text) as Doc)}
           onClose={() => setNoteOpen(false)}
+        />
+      ) : null}
+
+      {exportTop != null ? (
+        <ExportSheet doc={doc} flipped={flipped} dropTop={exportTop} onClose={() => setExportTop(null)} />
+      ) : null}
+
+      {cardMenu && doc.formations[cardMenu.index] ? (
+        <FormationCardMenu
+          x={cardMenu.x}
+          y={cardMenu.y}
+          index={cardMenu.index}
+          count={doc.formations.length}
+          name={doc.formations[cardMenu.index].name}
+          full={doc.formations.length >= MAX_FORMATIONS}
+          holdMs={doc.formations[cardMenu.index].holdMs}
+          onDone={(action, name) => doCardAction(cardMenu.index, action, name)}
+          onClose={() => setCardMenu(null)}
         />
       ) : null}
 
