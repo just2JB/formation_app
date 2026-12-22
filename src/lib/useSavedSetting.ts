@@ -10,6 +10,15 @@ type Setting = { key: string; fallback: number; /** 쓸 수 있는 값으로 고
 const unit = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null);
 const oneOf = (options: number[]) => (n: number) => (options.includes(n) ? n : null);
 
+/** 무대 오른쪽 위 카운트 표시 방법 (웹 BEAT_DISPLAYS). 기기에는 몇 번째인지로 남긴다 */
+export type BeatDisplay = "dots" | "big" | "small" | "off";
+export const BEAT_DISPLAYS: [BeatDisplay, string][] = [
+  ["dots", "점 + 숫자"],
+  ["big", "큰 숫자"],
+  ["small", "작게"],
+  ["off", "숨김"],
+];
+
 /** 이 기기에 기억하는 재생 설정 (웹 editorStorage.js 와 같은 뜻 · 같은 기본값) */
 export const SETTINGS = {
   volume: { key: "yeogi.local.volume.v1", fallback: 1, clean: unit },
@@ -17,6 +26,7 @@ export const SETTINGS = {
   countdown: { key: "yeogi.local.countdown.v1", fallback: 0, clean: oneOf(COUNTDOWN_OPTIONS) },
   countInBeats: { key: "yeogi.local.countInBeats.v1", fallback: 0, clean: oneOf([0, 1]) },
   beat: { key: "yeogi.local.beat.v1", fallback: 0, clean: oneOf([0, 1]) },
+  beatDisplay: { key: "yeogi.local.beatDisplay.v1", fallback: 0, clean: oneOf([0, 1, 2, 3]) },
   flashOne: { key: "yeogi.local.flashOne.v1", fallback: 0, clean: oneOf([0, 1]) },
   metronome: { key: "yeogi.local.metronome.v1", fallback: 0, clean: oneOf([0, 1]) },
   musicOff: { key: "yeogi.local.musicOff.v1", fallback: 0, clean: oneOf([0, 1]) },

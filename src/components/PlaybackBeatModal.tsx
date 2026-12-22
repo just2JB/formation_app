@@ -6,22 +6,20 @@ import { colors, radius } from "@/lib/theme";
 import type { LoopRange } from "@/lib/usePlayback";
 import type { TempoActions, TempoChange } from "@/lib/useTempoEditor";
 import {
-  COUNTDOWN_OPTIONS,
-  COUNT_5678,
   RATE_PRESETS,
   clampRate,
-  countInLabel,
   formatRate,
   formatTime,
   gridSectionAt,
 } from "@/model/formationModel";
 import { BeatPanel } from "./BeatPanel";
 import type { TempoGrid } from "./BeatWave";
+import { CountInSettings } from "./CountInSettings";
 import { Slider } from "./Slider";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { landSheetSize, useEditorLayout } from "@/lib/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/useKeyboardInset";
-import { SETTINGS } from "@/lib/useSavedSetting";
+import { BEAT_DISPLAYS, SETTINGS } from "@/lib/useSavedSetting";
 
 export type PlaybackTab = "playback" | "beat";
 
@@ -44,9 +42,15 @@ type Props = {
   audioName: string | null;
   onPickAudio: () => void;
   onRemoveAudio: () => void;
+  onShareAudio: () => void;
+  /** 연결된 음원 파일을 열지 못했다 */
+  audioFailed: boolean;
   // 박자 / 템포 구간
   beatEnabled: boolean;
   onBeatEnabled: (on: boolean) => void;
+  /** BEAT_DISPLAYS 에서 몇 번째인지 */
+  beatDisplay: number;
+  onBeatDisplay: (index: number) => void;
   flashOne: boolean;
   onFlashOne: (on: boolean) => void;
   metronome: boolean;
@@ -91,8 +95,12 @@ export function PlaybackBeatModal({
   audioName,
   onPickAudio,
   onRemoveAudio,
+  onShareAudio,
+  audioFailed,
   beatEnabled,
   onBeatEnabled,
+  beatDisplay,
+  onBeatDisplay,
   flashOne,
   onFlashOne,
   metronome,
@@ -147,9 +155,6 @@ export function PlaybackBeatModal({
 
   const bpmNow = grid ? grid[gridSectionAt(timeMs, grid)].bpm : bpm;
   const canBeatCount = Boolean(beatEnabled && bpm);
-  const unit = canBeatCount && countInBeats ? "박" : "초";
-  const countOptions = unit === "박" ? COUNTDOWN_OPTIONS : COUNTDOWN_OPTIONS.filter((v: number) => v !== COUNT_5678);
-  const countShown = unit === "초" && countdownSec === COUNT_5678 ? 4 : countdownSec;
   const sound: SoundMode = musicOff ? "only" : metronome ? "on" : "off";
   const loopReady = loop.start != null && loop.end != null && loop.end > loop.start + 100;
 
@@ -249,32 +254,13 @@ export function PlaybackBeatModal({
                 <Text style={styles.hint}>원하는 위치에 두고 시작 · 끝을 누르면 지금 위치({formatTime(timeMs)})로 찍혀요.</Text>
               </View>
 
-              {/* 재생 전 카운트 */}
-              <View style={styles.card}>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.cardTitle}>재생 전 카운트</Text>
-                  {canBeatCount ? (
-                    <Pressable
-                      style={[styles.togglePill, countInBeats && styles.togglePillOn]}
-                      onPress={() => onCountInBeats(!countInBeats)}
-                    >
-                      <Text style={[styles.toggleText, countInBeats && { color: colors.bg }]}>
-                        {countInBeats ? "박자로 세기" : "초로 세기"}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-                <View style={styles.rowGap}>
-                  {countOptions.map((opt: number) => {
-                    const on = countShown === opt;
-                    return (
-                      <Pressable key={opt} style={[styles.chip, on && styles.chipOn]} onPress={() => onCountdownSec(opt)}>
-                        <Text style={[styles.chipText, on && { color: colors.bg }]}>{countInLabel(opt, unit)}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
+              <CountInSettings
+                countdownSec={countdownSec}
+                onCountdownSec={onCountdownSec}
+                countInBeats={countInBeats}
+                onCountInBeats={onCountInBeats}
+                canBeatCount={canBeatCount}
+              />
 
               {/* 로컬 음원 */}
               <View style={styles.card}>
@@ -289,9 +275,17 @@ export function PlaybackBeatModal({
                 <Text style={styles.meta} numberOfLines={1}>
                   {audioName ? audioName : "연결된 음원이 없어요"}
                 </Text>
-                <Pressable style={styles.primaryBtn} onPress={onPickAudio}>
-                  <Text style={styles.primaryBtnText}>{audioName ? "다른 음원 고르기" : "음원 파일 불러오기"}</Text>
-                </Pressable>
+                {audioFailed ? <Text style={styles.failed}>음원을 불러오지 못했어요. 파일을 다시 골라 주세요.</Text> : null}
+                <View style={styles.rowGap}>
+                  <Pressable style={[styles.primaryBtn, { flex: 1 }]} onPress={onPickAudio}>
+                    <Text style={styles.primaryBtnText}>{audioName ? "다른 음원 고르기" : "음원 파일 불러오기"}</Text>
+                  </Pressable>
+                  {audioName && !audioFailed ? (
+                    <Pressable style={[styles.btn, { justifyContent: "center" }]} onPress={onShareAudio}>
+                      <Text style={styles.btnText}>음원 받기</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
             </>
           ) : (
@@ -323,6 +317,24 @@ export function PlaybackBeatModal({
                   onLock={setScrollLocked}
                   bpmRef={bpmRef}
                 />
+                <View style={[styles.soundGroup, styles.lineTop]}>
+                  <Text style={styles.groupLabel}>카운트 표시</Text>
+                  <View style={styles.seg} accessibilityRole="radiogroup" accessibilityLabel="카운트 표시">
+                    {BEAT_DISPLAYS.map(([key, label], i) => (
+                      <Pressable
+                        key={key}
+                        style={[styles.segBtn, beatDisplay === i && styles.segBtnOn]}
+                        accessibilityRole="radio"
+                        aria-checked={beatDisplay === i}
+                        onPress={() => onBeatDisplay(i)}
+                      >
+                        <Text style={[styles.segText, beatDisplay === i && styles.segTextOn]} numberOfLines={1}>
+                          {label}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
                 <View style={[styles.rowBetween, styles.flashRow]}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.flashText}>1박마다 무대 테두리 깜빡이기</Text>
@@ -454,6 +466,7 @@ const styles = StyleSheet.create({
   rowGap: { flexDirection: "row", gap: 8, alignItems: "center" },
   meta: { color: colors.textSub, fontSize: 13 },
   hint: { color: colors.textMuted, fontSize: 12 },
+  failed: { color: colors.danger, fontSize: 12 },
   link: { color: colors.accent, fontSize: 13, fontWeight: "600" },
   accentVal: { color: colors.accent, fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] },
   btn: { backgroundColor: colors.surface2, borderRadius: radius.sm, paddingHorizontal: 12, paddingVertical: 10, alignItems: "center" },
@@ -470,7 +483,8 @@ const styles = StyleSheet.create({
   primaryBtnText: { color: colors.bg, fontSize: 13, fontWeight: "700" },
   beatBody: { gap: 18 },
   beatBodyOff: { opacity: 0.4, pointerEvents: "none" },
-  flashRow: { gap: 12, paddingTop: 14, borderTopWidth: 1, borderColor: colors.border },
+  lineTop: { paddingTop: 14, borderTopWidth: 1, borderColor: colors.border },
+  flashRow: { gap: 12 },
   flashText: { color: colors.text, fontSize: 14, marginBottom: 2 },
   soundGroup: { gap: 8 },
   groupLabel: { color: colors.textSub, fontSize: 12, fontWeight: "700" },

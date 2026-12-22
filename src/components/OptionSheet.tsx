@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { colors } from "@/lib/theme";
@@ -10,14 +10,18 @@ type Props = {
   onClose: () => void;
   /** 넓은 화면에서 위쪽 단추 아래에 뜨는 창의 맨 위 자리 (화면 기준). 없으면 늘 아래에서 올라온다 */
   dropTop?: number;
+  /** 넓은 화면에서 이 단추(화면 기준) 바로 위에 뜬다. dropTop 과 같이 쓰지 않는다 */
+  above?: { left: number; top: number; width: number };
   children: ReactNode;
 };
 
-/** 웹 OptionTiles.jsx OptionSheet 이식: 폰은 아래에서 올라오는 시트, 넓은 화면은 머리글 단추 아래 창 (폭 400) */
-export function OptionSheet({ title, onClose, dropTop, children }: Props) {
+/** 웹 OptionTiles.jsx OptionSheet 이식: 폰은 아래에서 올라오는 시트, 넓은 화면은 누른 단추 옆에 뜨는 창 (폭 400) */
+export function OptionSheet({ title, onClose, dropTop, above, children }: Props) {
   const { width, height, wide, land } = useEditorLayout();
   const insets = useBarInsets();
-  const pop = wide && dropTop != null;
+  const pop = wide && (dropTop != null || above != null);
+  /** 창이 그려지는 칸의 크기 (단추 위에 띄울 때만 쓴다) */
+  const [host, setHost] = useState<{ w: number; h: number } | null>(null);
 
   // 떠오르기 (fmPopUp 0.18s)
   const rise = useRef(new Animated.Value(0)).current;
@@ -35,9 +39,17 @@ export function OptionSheet({ title, onClose, dropTop, children }: Props) {
     ? [
         styles.pop,
         {
-          top: dropTop,
-          right: 12 + insets.right,
-          maxHeight: Math.min(640, height - dropTop - 16 - insets.bottom),
+          ...(above
+            ? {
+                left: Math.min(Math.max(above.left + above.width / 2 - POP_W / 2, 12), (host?.w ?? width) - POP_W - 12),
+                bottom: (host?.h ?? height) - above.top + 8,
+                maxHeight: above.top - 16,
+              }
+            : {
+                top: dropTop,
+                right: 12 + insets.right,
+                maxHeight: Math.min(640, height - (dropTop ?? 0) - 16 - insets.bottom),
+              }),
           opacity: rise,
           transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
         },
@@ -50,7 +62,10 @@ export function OptionSheet({ title, onClose, dropTop, children }: Props) {
 
   return (
     <Modal visible transparent animationType={pop ? "none" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
-      <View style={[styles.host, !pop && styles.scrim]}>
+      <View
+        style={[styles.host, !pop && styles.scrim]}
+        onLayout={above ? (e) => setHost({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }) : undefined}
+      >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="닫기" />
         <Animated.View style={panel} accessibilityViewIsModal accessibilityLabel={title}>
           {pop || land ? null : <View style={styles.handle} />}
@@ -98,6 +113,9 @@ export function PillSwitch({ label, value, onChange }: { label: string; value: b
   );
 }
 
+/** 창 폭 */
+const POP_W = 400;
+
 const ink = (a: number) => `rgba(236,236,238,${a})`;
 
 // 10-sheets.css · 14-focus.css (창) · 18-motion.css (시트) · 21-landscape.css
@@ -115,7 +133,7 @@ const styles = StyleSheet.create({
   },
   pop: {
     position: "absolute",
-    width: 400,
+    width: POP_W,
     borderRadius: 22,
     borderWidth: 1,
     borderColor: ink(0.08),

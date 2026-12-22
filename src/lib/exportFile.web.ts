@@ -49,6 +49,11 @@ export async function shareImage(item: PngFile): Promise<void> {
   await save([pngFile(item)]);
 }
 
+export async function shareFile(uri: string, name: string): Promise<void> {
+  const blob = await (await fetch(uri)).blob();
+  await save([toFile(name, blob, blob.type)]);
+}
+
 export async function shareText(name: string, text: string): Promise<void> {
   await save([toFile(name, text, "application/json")]);
 }

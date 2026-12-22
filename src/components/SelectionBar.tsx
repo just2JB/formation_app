@@ -3,7 +3,6 @@ import {
   Children,
   memo,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ComponentRef,
@@ -11,17 +10,12 @@ import {
   type Ref,
 } from "react";
 import {
-  Animated,
-  Easing,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
-  type StyleProp,
-  type ViewStyle,
 } from "react-native";
 import { colors, radius } from "@/lib/theme";
 import {
@@ -36,6 +30,7 @@ import {
   setSpacing,
   swapSelection,
 } from "@/model/formationModel";
+import { Reveal } from "./Reveal";
 import type { Dancer, Point, StageSpec } from "./Stage";
 
 type DocLike = {
@@ -51,6 +46,8 @@ type Props = {
   canPaste: boolean;
   /** PC/패드(wide): 무대 하단 중앙에 떠 있는 알약 막대(12-selection.css), 폰: 하단 도크(23-mobile-selection.css) */
   floating?: boolean;
+  /** 떠 있을 때 아래에서 띄울 거리 (기본 12) */
+  lift?: number;
   onCopy: () => void;
   onPaste: () => void;
   onCommit: (next: unknown) => void;
@@ -101,9 +98,6 @@ const ALIGN_MODES = [
   { mode: "spreadY", label: "세로 간격 맞춤" },
 ];
 
-/** CSS ease-out */
-const EASE_OUT = Easing.bezier(0, 0, 0.58, 1);
-
 /**
  * 웹 SelectionBar.jsx 이식.
  * - 떠 있는 막대(PC/패드): 12-selection.css + 14-focus.css (알약 막대 · '위치' 묶음 알약)
@@ -118,6 +112,7 @@ export const SelectionBar = memo(function SelectionBar({
   ids,
   canPaste,
   floating = false,
+  lift = 12,
   onCopy,
   onPaste,
   onCommit,
@@ -423,7 +418,7 @@ export const SelectionBar = memo(function SelectionBar({
     const w = multi ? undefined : 40;
     return (
       <View
-        style={[styles.floatingWrap, styles.miniWrap, !multi && styles.miniWrapSingle]}
+        style={[styles.floatingWrap, styles.miniWrap, !multi && styles.miniWrapSingle, { bottom: lift }]}
         pointerEvents="box-none"
         accessibilityRole="toolbar"
         accessibilityLabel={`고른 ${count}명 메뉴`}
@@ -456,7 +451,7 @@ export const SelectionBar = memo(function SelectionBar({
   if (floating) {
     // 웹 12-selection.css + 14-focus.css: 안내 · 세부 조절 · 알약 막대 (가운데 정렬, 6px 간격)
     return (
-      <View style={styles.floatingWrap} pointerEvents="box-none">
+      <View style={[styles.floatingWrap, { bottom: lift }]} pointerEvents="box-none">
         {notice ? (
           <Reveal from={8} ms={160} style={styles.noticeBox}>
             {noticeText}
@@ -561,21 +556,6 @@ function Section({ title, cols, fill = false, children }: { title: string; cols:
       ))}
     </View>
   );
-}
-
-/** 웹 fmMotionReveal(세부 조절, 0.14s) · fmSelBarIn(안내, 0.16s): 투명 + 살짝 옮겨진 곳에서 */
-function Reveal({ from, ms, style, children }: { from: number; ms: number; style: StyleProp<ViewStyle>; children: ReactNode }) {
-  const [a] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    const run = Animated.timing(a, { toValue: 1, duration: ms, easing: EASE_OUT, useNativeDriver: Platform.OS !== "web" });
-    run.start();
-    return () => run.stop();
-  }, [a, ms]);
-  const motion = useMemo(
-    () => ({ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [from, 0] }) }] }),
-    [a, from],
-  );
-  return <Animated.View style={[style, motion]}>{children}</Animated.View>;
 }
 
 function BarButton({

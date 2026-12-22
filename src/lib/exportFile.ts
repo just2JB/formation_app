@@ -44,6 +44,13 @@ export async function shareImage(item: PngFile): Promise<void> {
   await Sharing.shareAsync(file.uri, { mimeType: "image/png", UTI: "public.png", dialogTitle: item.name });
 }
 
+/** 기기에 있는 파일을 사람이 읽는 이름으로 공유 창에 (웹 downloadAudio) */
+export async function shareFile(uri: string, name: string): Promise<void> {
+  const copy = new File(freshDir(), name.replace(/[\\/:*?"<>|]/g, "_"));
+  await new File(uri).copy(copy);
+  await Sharing.shareAsync(copy.uri, { dialogTitle: name });
+}
+
 export async function shareText(name: string, text: string): Promise<void> {
   const file = await writeFile(freshDir(), name, text, "utf8");
   await Sharing.shareAsync(file.uri, { mimeType: "application/json", UTI: "public.json", dialogTitle: name });

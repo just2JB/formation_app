@@ -63,6 +63,31 @@ export const RateQuickButton = memo(function RateQuickButton({ rate, onOpen }: {
   );
 });
 
+/** 시작 카운트 버튼: 누르면 작은 창 (웹 .fmPlayer__quick) */
+export const CountInButton = memo(function CountInButton({
+  text,
+  on,
+  onOpen,
+}: {
+  text: string;
+  on: boolean;
+  onOpen: (anchor: QuickAnchor) => void;
+}) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  return (
+    <Pressable
+      ref={ref}
+      style={[styles.quick, styles.countIn, on && styles.quickOn]}
+      onPress={() => ref.current?.measure((_x, _y, width, _h, left, top) => onOpen({ left, top, width }))}
+      accessibilityRole="button"
+      accessibilityLabel={`시작 카운트 설정 (${text})`}
+    >
+      <Ionicons name="stopwatch-outline" size={16} color={on ? colors.text : colors.textSub} />
+      {on ? <Text style={[styles.quickText, { color: colors.text }]}>{text}</Text> : null}
+    </Pressable>
+  );
+});
+
 /** 볼륨 버튼: 누르면 슬라이더, 두 번 누르면 음소거 */
 export const VolumeButton = memo(function VolumeButton({
   volume,
@@ -297,6 +322,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  countIn: { flexDirection: "row", gap: 3 },
   quickOn: { borderColor: "transparent", backgroundColor: "rgba(236,236,238,0.14)" },
   quickLoopOn: { borderColor: "transparent", backgroundColor: "rgba(56,189,248,0.18)" },
   quickText: { color: colors.textSub, fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] },

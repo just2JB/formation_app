@@ -1,5 +1,6 @@
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Platform } from "react-native";
 import type { TempoGrid } from "@/components/BeatWave";
 import { planCountIn } from "@/model/clickTrack";
 import { COUNT_5678, countInLength, countInNumber, gridCount, gridIndexAt } from "@/model/formationModel";
@@ -33,6 +34,8 @@ type PlaybackOptions = {
 
 /** 반복 구간의 가장 짧은 길이 (웹 MIN_LOOP_MS) */
 const MIN_LOOP_MS = 500;
+/** 재생기를 준비하는 데 이보다 오래 걸리면 버튼에 준비 중 표시 (금방 끝나면 깜빡이지 않게) */
+const SLOW_START_MS = 250;
 /** 끌어 옮기던 손이 이만큼 멈추면 다시 튼다 (웹과 같게) */
 const SCRUB_RESUME_MS = 180;
 
@@ -78,6 +81,11 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   const ended = useRef(false);
   /** 재생 시작 번호. 위치를 옮기는 동안 멈추거나 다시 끌면 번호가 바뀌어, 늦게 끝난 쪽이 소리를 틀지 않는다 */
   const startNo = useRef(0);
+  /** 재생을 눌렀지만 아직 소리가 나오기 전 (음원 불러오기 · 시작 준비) */
+  const [waiting, setWaiting] = useState(false);
+  const slowTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** 음원을 불러오는 중에 눌렀으면, 준비되는 대로 틀 방법 (웹 pendingPlayRef) */
+  const pending = useRef<"play" | "now" | null>(null);
 
   useEffect(() => {
     void setAudioModeAsync({ playsInSilentMode: true }).catch(() => {});
@@ -85,9 +93,11 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
 
   // 안드로이드는 위치를 옮길 때마다 잠깐 isLoaded 가 꺼진다. 한 번 준비된 음원은 계속 준비된 것으로 본다
   // (그러지 않으면 그 사이 끝 시각이 대형 길이로 줄어 재생 위치가 거기에 걸린다)
+  // 웹 빌드의 상태값은 파일을 열기 전에도 isLoaded 라고 한다 → 웹은 재생기에 직접 묻는다
+  const opened = Platform.OS === "web" ? player.isLoaded : status.isLoaded;
   const [loaded, setLoaded] = useState<{ uri: string; durationMs: number } | null>(null);
   useEffect(() => {
-    if (!audioUri || !status.isLoaded) return;
+    if (!audioUri || !opened) return;
     try {
       player.shouldCorrectPitch = true;
     } catch {
@@ -97,8 +107,10 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
     setLoaded((prev) =>
       prev?.uri === audioUri && (durationMs <= 0 || prev.durationMs === durationMs) ? prev : { uri: audioUri, durationMs },
     );
-  }, [audioUri, player, status.isLoaded, status.duration]);
-  const audioState: AudioState = !audioUri ? "none" : loaded?.uri === audioUri ? "ready" : "loading";
+  }, [audioUri, player, opened, status.duration]);
+  // 오류 소식은 한 번 왔다가 다음 상태에서 바로 지워진다 → 어느 음원이 실패했는지 적어 둔다. 한 번이라도 열린 음원은 실패로 보지 않는다
+  const [failed, setFailed] = useState<string | null>(null);
+  const audioState: AudioState = !audioUri ? "none" : loaded?.uri === audioUri ? "ready" : failed === audioUri ? "error" : "loading";
 
   // 음원을 바꾸면 플레이어도 새로 생기므로 볼륨을 다시 넣는다
   useEffect(() => {
@@ -112,9 +124,10 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
     parked.current = null;
     const sub = player.addListener("playbackStatusUpdate", (s) => {
       if (s.didJustFinish) ended.current = true;
+      if (s.error) setFailed(audioUri);
     });
     return () => sub.remove();
-  }, [player]);
+  }, [audioUri, player]);
 
   const audioReady = audioState === "ready";
   const audioDurationMs = audioReady && loaded ? loaded.durationMs : 0;
@@ -154,6 +167,9 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   const stopFrame = useCallback(() => {
     startNo.current += 1;
     holding.current = false;
+    if (slowTimer.current) clearTimeout(slowTimer.current);
+    slowTimer.current = null;
+    setWaiting(false);
     if (frame.current != null) cancelAnimationFrame(frame.current);
     frame.current = null;
     clicks.stop();
@@ -169,6 +185,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   }, [clicks]);
 
   const pause = useCallback(() => {
+    pending.current = null;
     cancelCountIn();
     if (scrubTimer.current) clearTimeout(scrubTimer.current);
     scrubTimer.current = null;
@@ -216,6 +233,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
       stopFrame();
       const no = startNo.current;
       holding.current = true;
+      slowTimer.current = setTimeout(() => setWaiting(true), SLOW_START_MS);
       countIn.current = plan;
       lastCount.current = null;
       setPlaying(true);
@@ -244,6 +262,9 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
       }
       clockStart.current = { wall: Date.now(), at: from };
       holding.current = false;
+      if (slowTimer.current) clearTimeout(slowTimer.current);
+      slowTimer.current = null;
+      setWaiting(false);
       // 준비하는 사이 설정이 바뀌었다 (들어보기는 메트로놈을 켜면서 바로 튼다)
       const after = beat.current;
       if (after.grid !== before.grid || after.metronome !== before.metronome || after.rate !== before.rate) rejoinClicks();
@@ -377,17 +398,39 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
     return L && (start < L.start || start >= L.end) ? L.start : start;
   }, []);
 
+  const audioLoading = audioState === "loading";
   const play = useCallback(() => {
+    // 음원 없이 먼저 달리다 끊기지 않게, 불러오는 중이면 기다렸다가 튼다
+    if (audioLoading) {
+      pending.current = "play";
+      setWaiting(true);
+      return;
+    }
     cancelCountIn();
     const start = startPoint();
     if (!startCounted(start)) void startAt(start, null);
-  }, [cancelCountIn, startAt, startCounted, startPoint]);
+  }, [audioLoading, cancelCountIn, startAt, startCounted, startPoint]);
 
   /** 카운트 없이 지금 위치부터 바로 (박 맞추기 들어보기) */
   const playNow = useCallback(() => {
+    if (audioLoading) {
+      pending.current = "now";
+      setWaiting(true);
+      return;
+    }
     cancelCountIn();
     void startAt(startPoint(), null);
-  }, [cancelCountIn, startAt, startPoint]);
+  }, [audioLoading, cancelCountIn, startAt, startPoint]);
+
+  // 기다리던 음원이 준비되면 (또는 못 불러오면 대형만) 그때 튼다
+  useEffect(() => {
+    const how = pending.current;
+    if (audioLoading || !how) return;
+    pending.current = null;
+    setWaiting(false);
+    if (how === "play") play();
+    else playNow();
+  }, [audioLoading, play, playNow]);
 
   // 재생 중에 박 소리를 켜고 끄거나 템포 · 배속 · 곡 길이가 바뀌면: 새 박 소리로 끼어든다.
   // 멈춰 있으면 바로 틀 수 있게 미리 만들어 둔다
@@ -493,6 +536,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
     timeMs,
     playing,
     counting: countInDisplay != null,
+    waiting,
     countInDisplay,
     play,
     playNow,

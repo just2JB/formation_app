@@ -19,20 +19,26 @@ import {
 } from "react-native";
 import { AddFormationModal } from "@/components/AddFormationModal";
 import { BackupPanel } from "@/components/BackupPanel";
+import { BeatDock } from "@/components/BeatDock";
+import { CountInSettings } from "@/components/CountInSettings";
 import { CountInNumber } from "@/components/CountInNumber";
 import { DancerMenu } from "@/components/DancerMenu";
 import { DancerPanelModal } from "@/components/DancerPanelModal";
 import { EditorSheet } from "@/components/EditorSheet";
-import { FocusBottomBar, FocusTopBar } from "@/components/FocusOverlay";
+import { FOCUS_LIFT, FocusName, FocusPlay } from "@/components/FocusOverlay";
 import { ExportSheet } from "@/components/ExportSheet";
 import { FormationCardMenu, type CardAction } from "@/components/FormationCardMenu";
 import { FormationNoteModal } from "@/components/FormationNoteModal";
 import { MarkBar } from "@/components/MarkBar";
+import { MovingTag } from "@/components/MovingTag";
+import { OptionSheet } from "@/components/OptionSheet";
 import { PlaybackBeatModal, type PlaybackTab } from "@/components/PlaybackBeatModal";
+import { PlayIcon } from "@/components/PlayIcon";
 import { PosePanel } from "@/components/PosePanel";
 import { Formation3DView } from "@/components/Formation3DView";
 import { PresetModal } from "@/components/PresetModal";
 import {
+  CountInButton,
   LoopQuickButton,
   QuickPopover,
   RateQuickButton,
@@ -56,6 +62,7 @@ import { TextPrompt } from "@/components/TextPrompt";
 import { Timeline } from "@/components/Timeline";
 import { TrackDecoder } from "@/components/TrackDecoder";
 import { ZoomValue } from "@/components/ZoomValue";
+import { shareFile } from "@/lib/exportFile";
 import { pickLocalAudio } from "@/lib/localAudio";
 import { deleteChoreography, getChoreography, type Choreography } from "@/lib/localChoreo";
 import { confirmAsk, tell } from "@/lib/dialogs";
@@ -66,9 +73,8 @@ import { useEditorLayout } from "@/lib/useEditorLayout";
 import { useBarInsets } from "@/lib/useKeyboardInset";
 import { usePlayback } from "@/lib/usePlayback";
 import { useTempoEditor, type TempoChange, type TempoPatch } from "@/lib/useTempoEditor";
-import { SETTINGS, useSavedFlag, useSavedSetting } from "@/lib/useSavedSetting";
+import { BEAT_DISPLAYS, SETTINGS, useSavedFlag, useSavedSetting } from "@/lib/useSavedSetting";
 import {
-  COUNTDOWN_OPTIONS,
   COUNT_5678,
   MARK_COLORS,
   MARK_MAX,
@@ -88,6 +94,7 @@ import {
   formatTime,
   gridCount,
   gridIndexAt,
+  gridTime,
   insertFormation,
   interpolatePositions,
   moveFormation,
@@ -403,6 +410,7 @@ export default function EditorScreen() {
   const [countdownSec, setCountdownSec] = useSavedSetting(SETTINGS.countdown);
   const [countInBeats, setCountInBeats] = useSavedFlag(SETTINGS.countInBeats);
   const [beatEnabled, setBeatEnabled] = useSavedFlag(SETTINGS.beat);
+  const [beatDisplay, setBeatDisplay] = useSavedSetting(SETTINGS.beatDisplay);
   const [flashOne, setFlashOne] = useSavedFlag(SETTINGS.flashOne);
   const [metronome, setMetronome] = useSavedFlag(SETTINGS.metronome);
   const [musicOff, setMusicOff] = useSavedFlag(SETTINGS.musicOff);
@@ -424,6 +432,9 @@ export default function EditorScreen() {
   const screenRef = useRef<ComponentRef<typeof View>>(null);
   // 재생 · 박자 창: 열려 있으면 처음 보일 탭
   const [playbackOpen, setPlaybackOpen] = useState<PlaybackTab | null>(null);
+  const openBeat = useCallback(() => setPlaybackOpen("beat"), []);
+  /** 시작 카운트 작은 창 (누른 단추 자리) */
+  const [countAnchor, setCountAnchor] = useState<QuickAnchor | null>(null);
   // 재생 줄 말풍선 (배속 · 구간 반복 · 볼륨)
   const [quick, setQuick] = useState<QuickState>(null);
   // 댄서 꾹 누르기 메뉴 (웹 dancerMenu: { ids, x, y })
@@ -485,7 +496,7 @@ export default function EditorScreen() {
     volume,
     rate,
   });
-  const { playing, counting, timeMs } = playback;
+  const { playing, counting, waiting, timeMs } = playback;
   // 재생 함수 중 늘 같은 것만 콜백 의존성으로 (playback 객체는 그릴 때마다 새로 생긴다)
   const { seek: pbSeek, pause: pbPause, scrub: pbScrub, playNow: pbPlayNow } = playback;
 
@@ -507,8 +518,12 @@ export default function EditorScreen() {
     return () => cancelAnimationFrame(raf);
   }, [jump]);
 
+  // 곡이 시작하기 전 박은 세지 않고, 첫 8카운트 앞의 박은 몇 번째인지 비운다 (웹 beatNow)
+  const beatIndex = beatEnabled && grid ? gridIndexAt(timeMs, grid) : null;
   const count =
-    beatEnabled && grid && timeMs >= 0 ? (gridCount(gridIndexAt(timeMs, grid), grid) as { eight: number; beat: number }) : null;
+    beatIndex != null && grid && gridTime(beatIndex, grid) >= 0
+      ? (gridCount(beatIndex, grid) as { eight: number; beat: number })
+      : null;
   const beatFlash = Boolean(flashOne && playing && count?.beat === 1);
 
   const editMode = mode === "edit";
@@ -1042,10 +1057,11 @@ export default function EditorScreen() {
   const saveLabel = SAVE_LABEL[autosave.state];
   const saveFailed = autosave.state === "error";
   const { undo, redo, canUndo, canRedo } = history;
+  const openExport = useCallback(() => screenRef.current?.measureInWindow((_x, y) => setExportTop(y)), []);
   const exportButton = useMemo(
     () => (
       <Pressable
-        onPress={() => screenRef.current?.measureInWindow((_x, y) => setExportTop(y))}
+        onPress={openExport}
         hitSlop={6}
         style={styles.iconBtn}
         accessibilityRole="button"
@@ -1054,7 +1070,7 @@ export default function EditorScreen() {
         <Ionicons name="share-outline" size={19} color={colors.text} />
       </Pressable>
     ),
-    [],
+    [openExport],
   );
   const screenOptions = useMemo(
     () => ({
@@ -1346,9 +1362,17 @@ export default function EditorScreen() {
     }
   };
   const handleRemoveAudio = () => {
-    if (playing) playback.pause();
+    if (playing || waiting) playback.pause();
     setLocalAudioUri(null);
     setLocalAudioName(null);
+  };
+  const handleShareAudio = async () => {
+    if (!localAudioUri) return;
+    try {
+      await shareFile(localAudioUri, localAudioName ?? "음원");
+    } catch {
+      tell("음원을 보내지 못했어요.");
+    }
   };
   const handleDeleteDoc = async () => {
     // 저장 전인 변경이 남아 있으면 화면을 떠날 때 저장되면서 지운 대형이 되살아난다
@@ -1393,7 +1417,8 @@ export default function EditorScreen() {
   const playLabel = playing ? "일시정지" : counting ? "카운트 취소" : "재생";
   const togglePlayOrCount = () => {
     // 박자로 셀 때는 이미 재생 중이다: 세는 도중이라도 멈춘다
-    if (playing) playback.pause();
+    // 준비 중에 다시 누르면 취소
+    if (playing || waiting) playback.pause();
     else if (counting) playback.cancelCountIn();
     else playback.play();
   };
@@ -1413,16 +1438,15 @@ export default function EditorScreen() {
     setFocusMode(false);
   };
 
-  const nextMoveStart = times[activeIndex + 1]?.start ?? null;
+  // 다음 대형으로 움직이기 시작할 때까지 남은 초. 이동 중이거나 마지막 대형이면 없음
   const secondsToNext =
-    playing && !live?.moving && nextMoveStart != null && nextMoveStart > timeMs
-      ? Math.ceil((nextMoveStart - timeMs) / 1000)
+    focusMode && !live?.moving && activeIndex < doc.formations.length - 1 && times[activeIndex]
+      ? Math.max(0, Math.ceil((times[activeIndex].end - timeMs) / 1000))
       : null;
 
   const currentNote = activeFormation.note ?? "";
-  const countUnit = beatEnabled && doc.bpm && countInBeats ? "박" : "초";
-  const countOptions =
-    countUnit === "박" ? COUNTDOWN_OPTIONS : COUNTDOWN_OPTIONS.filter((v: number) => v !== COUNT_5678);
+  const canBeatCount = Boolean(beatEnabled && doc.bpm);
+  const countUnit = canBeatCount && countInBeats ? "박" : "초";
   const countShown = countUnit === "초" && countdownSec === COUNT_5678 ? 4 : countdownSec;
   const loopReady = playback.loop.start != null && playback.loop.end != null && playback.loop.end > playback.loop.start + 100;
   // 웹 editSelShown = stageEditable && !markMode && 고른 사람 1명 이상 && !playing
@@ -1431,9 +1455,8 @@ export default function EditorScreen() {
   const selDocked = selShown && !wide && !focusMode;
   const selFloating = selShown && (wide || focusMode) && !dragging;
   // 좁은 화면(< 600)에선 떠 있는 막대가 있을 때 줌 알약을 숨긴다 (23-mobile-selection.css)
-  // 3D 는 두 손가락으로 확대하고 숫자가 없다 (웹 .fmZoom 은 평면 무대 안에만 있다)
-  const stageZoomShown = !view3d && (wide || !editMode || focusMode) && !(selFloating && width < 600);
-  // 폰 가로 배치 (21-landscape.css). 전체 보기는 자기 배치(FocusTopBar · FocusBottomBar) 그대로
+  const stageZoomShown = (wide || !editMode || focusMode) && !(selFloating && width < 600);
+  // 폰 가로 배치 (21-landscape.css). 전체 보기는 무대만 남긴다
   const land = landLayout;
 
   // ───────── 화면 조각: 세로 폰 · PC/패드 · 폰 가로(21-landscape.css)가 같은 조각을 서로 다르게 쌓는다 ─────────
@@ -1564,16 +1587,44 @@ export default function EditorScreen() {
         />
       )}
 
-      {/* 무대 오른쪽 위: 박자 카운트 배지 (웹 BeatDock 은 .fmStageWrap 안: 전체 보기 · 마킹 중에도 보인다) */}
-      {count ? (
-        <View style={styles.stageTopRight} pointerEvents="box-none">
-          <Pressable style={styles.beatBadge} onPress={() => setPlaybackOpen("beat")}>
-            <Text style={styles.beatBadgeText}>
-              {count.eight}-{count.beat}
-            </Text>
-            {metronome || musicOff ? <View style={styles.beatBadgeDot} /> : null}
-          </Pressable>
-        </View>
+      {/* 웹 .fmStageWrap 안: 전체 보기 · 마킹 중에도 보인다 */}
+      <BeatDock
+        eight={count && count.eight >= 1 ? count.eight : null}
+        beat={count?.beat ?? null}
+        display={BEAT_DISPLAYS[beatDisplay][0]}
+        enabled={beatEnabled}
+        bpm={doc.bpm}
+        marked={beatEnabled && (metronome || musicOff)}
+        onOpen={openBeat}
+      />
+
+      {focusMode ? (
+        <>
+          <FocusName
+            index={activeIndex}
+            count={doc.formations.length}
+            label={formationLabel(activeFormation, activeIndex)}
+            note={currentNote}
+            moving={Boolean(live?.moving)}
+            secondsToNext={secondsToNext}
+            narrow={width < 600}
+          />
+          <FocusPlay
+            index={activeIndex}
+            count={doc.formations.length}
+            moving={Boolean(live?.moving)}
+            playing={playing}
+            counting={counting}
+            waiting={waiting}
+            timeMs={timeMs}
+            endMs={playback.endMs}
+            tight={width <= 420}
+            onPrev={() => selectFormation(activeIndex - 1)}
+            onNext={() => selectFormation(live?.moving ? activeIndex : activeIndex + 1)}
+            onTogglePlay={togglePlayOrCount}
+            onScrub={scrubByUser}
+          />
+        </>
       ) : null}
 
       {/* 웹 fmPlayer__name: 무대 왼쪽 아래 지금 대형 번호 · 이름 */}
@@ -1587,11 +1638,7 @@ export default function EditorScreen() {
             <Text style={styles.stageNameText} numberOfLines={1}>
               {formationLabel(activeFormation, activeIndex)}
             </Text>
-            {live?.moving ? (
-              <View style={styles.movingPill}>
-                <Text style={styles.movingPillText}>이동 중</Text>
-              </View>
-            ) : null}
+            {live?.moving ? <MovingTag /> : null}
           </View>
           {!editMode ? (
             <Pressable style={styles.playerMemoBtn} onPress={() => setNoteOpen(true)}>
@@ -1604,16 +1651,21 @@ export default function EditorScreen() {
 
       {/* 무대 오른쪽 아래 줌 + 전체 보기 알약 (웹 FormationStage.jsx .fmZoom 그대로) */}
       {stageZoomShown ? (
-        <View style={styles.stageZoomFloat}>
-          <Pressable style={styles.stageZoomBtn} onPress={zoomOut} accessibilityLabel="축소">
-            <Ionicons name="remove" size={16} color={colors.text} />
-          </Pressable>
-          <Pressable style={styles.stageZoomValBtn} onPress={stageView.reset} accessibilityHint="무대 전체 보기">
-            <ZoomValue store={stageView} style={styles.stageZoomVal} />
-          </Pressable>
-          <Pressable style={styles.stageZoomBtn} onPress={zoomIn} accessibilityLabel="확대">
-            <Ionicons name="add" size={16} color={colors.text} />
-          </Pressable>
+        <View style={[styles.stageZoomFloat, focusMode && { bottom: FOCUS_LIFT }]}>
+          {/* 3D 는 두 손가락으로 확대하고 숫자가 없다 (웹 .fmZoom 은 평면 무대 안에만 있다) */}
+          {view3d ? null : (
+            <>
+              <Pressable style={styles.stageZoomBtn} onPress={zoomOut} accessibilityLabel="축소">
+                <Ionicons name="remove" size={16} color={colors.text} />
+              </Pressable>
+              <Pressable style={styles.stageZoomValBtn} onPress={stageView.reset} accessibilityHint="무대 전체 보기">
+                <ZoomValue store={stageView} style={styles.stageZoomVal} />
+              </Pressable>
+              <Pressable style={styles.stageZoomBtn} onPress={zoomIn} accessibilityLabel="확대">
+                <Ionicons name="add" size={16} color={colors.text} />
+              </Pressable>
+            </>
+          )}
           <Pressable
             style={[styles.stageZoomBtn, focusMode && styles.zoomBtnOn]}
             onPress={focusMode ? exitFocus : enterFocus}
@@ -1628,6 +1680,7 @@ export default function EditorScreen() {
       {selFloating ? (
         <SelectionBar
           floating
+          lift={focusMode ? FOCUS_LIFT : undefined}
           doc={timelineDoc!}
           index={index}
           ids={poseIds}
@@ -1641,12 +1694,11 @@ export default function EditorScreen() {
         />
       ) : null}
 
-      {/* 재생 중 메모 표시 */}
-      {currentNote && playing && !focusMode ? (
-        <View style={styles.stageNotePill} pointerEvents="none">
-          <Text style={styles.stageNoteText} numberOfLines={2}>
-            {currentNote}
-          </Text>
+      {/* 지금 대형 메모 (웹 .fmStageNote): 재생 모드에선 늘, 편집 모드에선 재생 중에만.
+          좁은 화면에선 카운트와 겹치지 않게 그 아래로 */}
+      {currentNote && (playing || !editMode) && !focusMode ? (
+        <View style={[styles.stageNotePill, count != null && beatDisplay !== 3 && width < 600 && { top: 50 }]} pointerEvents="none">
+          <Text style={styles.stageNoteText}>{currentNote}</Text>
         </View>
       ) : null}
 
@@ -1751,6 +1803,14 @@ export default function EditorScreen() {
     />
   );
 
+  // 음원 버튼 글자: 못 불러왔거나 기다리는 중이면 그 상태를 (웹 AudioBar statusText)
+  const audioText =
+    playback.audioState === "error"
+      ? "음원을 불러오지 못했어요"
+      : waiting && playback.audioState === "loading"
+        ? "불러오는 중…"
+        : (localAudioName ?? "음원 · 옵션");
+
   const phoneAudioDockEl = (
     <View style={[styles.audioDock, land && styles.audioDockLand]}>
       <Text style={styles.audioTime}>
@@ -1773,7 +1833,7 @@ export default function EditorScreen() {
           accessibilityRole="button"
           accessibilityLabel={playLabel}
         >
-          <Ionicons name={playing || counting ? "pause" : "play"} size={17} color={colors.bg} />
+          <PlayIcon on={playing || counting} waiting={waiting} size={17} />
         </Pressable>
         <VolumeButton volume={volume} onVolume={setVolume} onOpen={openQuick} size={32} iconSize={16} />
       </View>
@@ -1785,7 +1845,7 @@ export default function EditorScreen() {
         >
           <Ionicons name="musical-notes" size={13} color={localAudioName ? colors.text : colors.textSub} />
           <Text style={[styles.trackName, Boolean(localAudioName) && { color: colors.text }]} numberOfLines={1}>
-            {localAudioName ?? "음원 · 옵션"}
+            {audioText}
           </Text>
           {rate !== 1 ? <Text style={styles.trackChip}>{formatRate(rate)}</Text> : null}
           {playback.loop.on ? <Ionicons name="repeat" size={12} color={colors.loop} /> : null}
@@ -1810,6 +1870,16 @@ export default function EditorScreen() {
       beatGrid={beatEnabled ? grid : null}
       onSeek={scrubByUser}
       onSelect={selectFormation}
+    />
+  );
+
+  const countInEl = (
+    <CountInSettings
+      countdownSec={countdownSec}
+      onCountdownSec={setCountdownSec}
+      countInBeats={countInBeats}
+      onCountInBeats={setCountInBeats}
+      canBeatCount={canBeatCount}
     />
   );
 
@@ -1838,18 +1908,10 @@ export default function EditorScreen() {
           accessibilityRole="button"
           accessibilityLabel={playLabel}
         >
-          <Ionicons name={playing || counting ? "pause" : "play"} size={land ? 20 : 24} color={colors.bg} />
+          <PlayIcon on={playing || counting} waiting={waiting} size={land ? 20 : 24} />
         </Pressable>
         <VolumeButton volume={volume} onVolume={setVolume} onOpen={openQuick} size={land ? 34 : 40} iconSize={land ? 16 : 18} />
-        <Pressable
-          style={[styles.countBtn, countShown > 0 && styles.countBtnOn]}
-          onPress={() => setPlaybackOpen("playback")}
-          accessibilityRole="button"
-          accessibilityLabel={`시작 카운트 설정 (${countInLabel(countShown, countUnit)})`}
-        >
-          <Ionicons name="stopwatch-outline" size={16} color={countShown > 0 ? colors.text : colors.textSub} />
-          {countShown > 0 ? <Text style={styles.countBtnText}>{countInLabel(countShown, countUnit)}</Text> : null}
-        </Pressable>
+        <CountInButton text={countInLabel(countShown, countUnit)} on={countShown > 0} onOpen={setCountAnchor} />
         {!wide ? (
           <Pressable style={[styles.sideBtn, styles.sideBtnLand]} onPress={() => setPlaybackOpen("playback")}>
             <Ionicons name="options-outline" size={18} color={colors.textSub} />
@@ -1861,6 +1923,14 @@ export default function EditorScreen() {
       )}
     </View>
   );
+
+  // 웹 .fmPlayer__audioNote: 재생 줄 아래 안내
+  const audioNoteEl =
+    playback.audioState === "error" || !localAudioUri ? (
+      <Text style={styles.audioNote}>
+        {localAudioUri ? "음원을 불러오지 못해 대형만 재생해요." : "연결된 음원이 없어 대형만 재생해요."}
+      </Text>
+    ) : null;
 
   // 웹 fmPlayer__settings (폰만 · PC/패드는 오른쪽 사이드바)
   const playTilesEl = (
@@ -1908,19 +1978,6 @@ export default function EditorScreen() {
     <View style={screenStyle} onStartShouldSetResponderCapture={closeMenuOnPress}>
       {/* 웹 fmBar 그대로: 제목 · 재생/편집 모드 전환 · 되돌리기/다시 하기 */}
       <Stack.Screen options={screenOptions} />
-
-      {/* 전체 보기 상단 바 */}
-      {focusMode ? (
-        <FocusTopBar
-          index={activeIndex}
-          count={doc.formations.length}
-          label={formationLabel(activeFormation, activeIndex)}
-          note={currentNote}
-          moving={Boolean(live?.moving)}
-          secondsToNext={secondsToNext}
-          onExit={exitFocus}
-        />
-      ) : null}
 
       {/* ───────── 메인 본문: wide 재생 모드는 좌(무대·타임라인·재생바) | 우(320px 설정 사이드바) ───────── */}
       <View style={[styles.bodyWrap, wide && !editMode && !focusMode && styles.bodyWrapWidePlay]}>
@@ -1988,29 +2045,8 @@ export default function EditorScreen() {
               {markBarEl}
               {stageEl}
 
-              {/* ───────── 아래 칸: 누르면 고르기를 푼다 (웹 useDismissOutside) ───────── */}
-              {/* ───────── 전체 보기(집중) 모드 하단: 웹은 무대 칸 안이라 눌러도 고르기가 그대로 ───────── */}
-              {focusMode ? (
-                <FocusBottomBar
-                  stage={timelineDoc!.stage}
-                  dancers={timelineDoc!.dancers}
-                  formations={timelineDoc!.formations}
-                  times={timelineTimes}
-                  index={activeIndex}
-                  count={doc.formations.length}
-                  moving={Boolean(live?.moving)}
-                  playing={playing}
-                  counting={counting}
-                  timeMs={timeMs}
-                  endMs={playback.endMs}
-                  loop={playback.loop}
-                  onPrev={() => selectFormation(activeIndex - 1)}
-                  onNext={() => selectFormation(live?.moving ? activeIndex : activeIndex + 1)}
-                  onTogglePlay={togglePlayOrCount}
-                  onSeek={scrubByUser}
-                  onSelect={selectFormation}
-                />
-              ) : (
+              {/* 전체 보기에선 무대만 (재생 조절은 무대 위 알약) */}
+              {focusMode ? null : (
               /* ───────── 아래 칸: 누르면 고르기를 푼다 (웹 useDismissOutside) ───────── */
               <DismissZone onDismiss={dismissSelection}>
               {editMode ? (
@@ -2043,7 +2079,7 @@ export default function EditorScreen() {
                             accessibilityRole="button"
                             accessibilityLabel={playLabel}
                           >
-                            <Ionicons name={playing || counting ? "pause" : "play"} size={17} color={colors.bg} />
+                            <PlayIcon on={playing || counting} waiting={waiting} size={17} />
                           </Pressable>
                           <VolumeButton volume={volume} onVolume={setVolume} onOpen={openQuick} size={32} iconSize={16} />
                           <RateQuickButton rate={rate} onOpen={openQuick} />
@@ -2056,7 +2092,7 @@ export default function EditorScreen() {
                           >
                             <Ionicons name="musical-notes" size={13} color={localAudioName ? colors.text : colors.textSub} />
                             <Text style={[styles.trackName, Boolean(localAudioName) && { color: colors.text }]} numberOfLines={1}>
-                              {localAudioName ?? "음원 · 옵션"}
+                              {audioText}
                             </Text>
                             <Ionicons name="options-outline" size={13} color={colors.textSub} />
                           </Pressable>
@@ -2099,6 +2135,7 @@ export default function EditorScreen() {
                 <View style={styles.playerBottom}>
                   {playTimelineEl}
                   {playTransportEl}
+                  {audioNoteEl}
                   {!wide ? playTilesEl : null}
                 </View>
               )}
@@ -2202,17 +2239,7 @@ export default function EditorScreen() {
               ) : null}
             </View>
 
-            <Text style={styles.sideGroupTitle}>시작 카운트</Text>
-            <View style={styles.sideChips}>
-              {countOptions.map((opt: number) => {
-                const on = countShown === opt;
-                return (
-                  <Pressable key={opt} style={[styles.sideChip, on && styles.sideChipOn]} onPress={() => setCountdownSec(opt)}>
-                    <Text style={[styles.sideChipText, on && { color: colors.bg }]}>{countInLabel(opt, countUnit)}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            {countInEl}
 
             <Text style={styles.sideGroupTitle}>박자 · 음원</Text>
             <View style={styles.sideTiles}>
@@ -2230,6 +2257,14 @@ export default function EditorScreen() {
                 on={Boolean(localAudioName)}
                 onPress={() => (localAudioName ? setPlaybackOpen("playback") : void handlePickAudio())}
               />
+            </View>
+
+            <Text style={styles.sideGroupTitle}>더 보기</Text>
+            <View style={styles.sideTiles}>
+              <PlayerTile icon="share-outline" label="내보내기" on={false} onPress={openExport} />
+              {localAudioUri ? (
+                <PlayerTile icon="download-outline" label="음원 받기" on={false} onPress={() => void handleShareAudio()} />
+              ) : null}
             </View>
           </ScrollView>
           </DismissZone>
@@ -2381,8 +2416,12 @@ export default function EditorScreen() {
           audioName={localAudioName}
           onPickAudio={() => void handlePickAudio()}
           onRemoveAudio={handleRemoveAudio}
+          onShareAudio={() => void handleShareAudio()}
+          audioFailed={playback.audioState === "error"}
           beatEnabled={beatEnabled}
           onBeatEnabled={setBeatEnabled}
+          beatDisplay={beatDisplay}
+          onBeatDisplay={setBeatDisplay}
           flashOne={flashOne}
           onFlashOne={setFlashOne}
           metronome={metronome}
@@ -2404,6 +2443,12 @@ export default function EditorScreen() {
           onListen={listenBeat}
           onPause={pbPause}
         />
+      ) : null}
+
+      {countAnchor ? (
+        <OptionSheet title="시작 카운트" above={countAnchor} onClose={() => setCountAnchor(null)}>
+          {countInEl}
+        </OptionSheet>
       ) : null}
 
       {prompt != null ? (
@@ -2511,7 +2556,7 @@ function PlayerTile({
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
-  value: string;
+  value?: string;
   on: boolean;
   onPress: () => void;
 }) {
@@ -2523,9 +2568,11 @@ function PlayerTile({
       <Text style={styles.pTileLabel} numberOfLines={1}>
         {label}
       </Text>
-      <Text style={styles.pTileVal} numberOfLines={1}>
-        {value}
-      </Text>
+      {value ? (
+        <Text style={styles.pTileVal} numberOfLines={1}>
+          {value}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -2743,43 +2790,6 @@ const styles = StyleSheet.create({
     borderColor: "rgba(236,236,238,0.08)",
     backgroundColor: colors.bg,
   },
-  stageTopRight: {
-    position: "absolute",
-    top: 8,
-    right: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  beatBadge: {
-    backgroundColor: "rgba(24,24,26,0.88)",
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  // 웹 .fmBeatDock__dot: 박 소리가 켜져 있다
-  beatBadgeDot: {
-    position: "absolute",
-    top: -2,
-    right: -2,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    borderWidth: 2,
-    borderColor: "#000",
-    backgroundColor: colors.ok,
-  },
-  beatBadgeText: { color: colors.text, fontSize: 14, fontWeight: "800", fontVariant: ["tabular-nums"] },
-  focusCornerBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "rgba(24,24,26,0.85)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
   stageNameBar: {
     position: "absolute",
     left: 10,
@@ -2802,8 +2812,6 @@ const styles = StyleSheet.create({
   stageNameIdx: { color: colors.text, fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] },
   stageNameTotal: { color: colors.textSub, fontWeight: "500" },
   stageNameText: { color: colors.text, fontSize: 13, fontWeight: "700", flexShrink: 1 },
-  movingPill: { backgroundColor: colors.surface2, borderRadius: radius.pill, paddingHorizontal: 6, paddingVertical: 1 },
-  movingPillText: { color: colors.text, fontSize: 10, fontWeight: "700" },
   playerMemoBtn: {
     width: 32,
     height: 32,
@@ -2812,17 +2820,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // 24-note-3d.css .fmStageNote
   stageNotePill: {
     position: "absolute",
-    top: 8,
-    left: 10,
-    right: 90,
-    backgroundColor: "rgba(24,24,26,0.86)",
-    borderRadius: radius.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    top: 12,
+    left: 16,
+    maxWidth: 420,
+    maxHeight: "40%",
+    marginRight: 58,
+    overflow: "hidden",
+    backgroundColor: "rgba(0,0,0,0.55)",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    zIndex: 2,
   },
-  stageNoteText: { color: colors.text, fontSize: 12, lineHeight: 17 },
+  stageNoteText: { color: "#fff", fontSize: 14, lineHeight: 20 },
 
   // fmActions (11-edit-polish + 20-memo-mobile: 동그란 아이콘 배지 + 옅게 채운 알약)
   actionsDeck: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 6, gap: 6, backgroundColor: colors.bg },
@@ -2946,6 +2959,7 @@ const styles = StyleSheet.create({
   // 21-landscape.css .fmAudioDock .fmPlayer__transport { padding: 4px 16px }
   playerTransportLand: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4 },
   playerTime: { color: colors.text, fontSize: 12, fontVariant: ["tabular-nums"], minWidth: 38 },
+  audioNote: { paddingHorizontal: 16, paddingBottom: 6, color: colors.textSub, fontSize: 12, textAlign: "center" },
   playerTimeLand: { fontSize: 13 },
   playerTimeEnd: { color: colors.textSub, textAlign: "right" },
   playerTransportRows: { flexWrap: "wrap", rowGap: 2 },
@@ -2954,21 +2968,6 @@ const styles = StyleSheet.create({
   // 07-player.css .fmPlayer__side (폰 가로는 34px)
   sideBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   sideBtnLand: { width: 34, height: 34 },
-  // 21-landscape.css .fmPlayer__quick (시작 카운트: 정해 두면 글자도)
-  countBtn: {
-    flexDirection: "row",
-    gap: 3,
-    minWidth: 34,
-    height: 34,
-    paddingHorizontal: 8,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: "rgba(236,236,238,0.14)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  countBtnOn: { borderColor: "transparent", backgroundColor: "rgba(236,236,238,0.14)" },
-  countBtnText: { color: colors.text, fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] },
   bigPlayBtn: {
     width: 54,
     height: 54,

@@ -1,174 +1,188 @@
 import { Ionicons } from "@expo/vector-icons";
+import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors, radius } from "@/lib/theme";
-import type { LoopRange } from "@/lib/usePlayback";
+import { colors } from "@/lib/theme";
 import { formatTime } from "@/model/formationModel";
-import type { Dancer, Point, StageSpec } from "./Stage";
-import { Timeline } from "./Timeline";
+import { MovingTag } from "./MovingTag";
+import { PlayIcon } from "./PlayIcon";
+import { Reveal } from "./Reveal";
+import { Slider } from "./Slider";
 
-type FormationLike = { id: string; name: string; holdMs: number; note?: string; positions: Record<string, Point> };
+/** 재생 조절 알약이 차지하는 높이: 줌 알약 · 고른 사람 막대는 이 위로 올린다 (웹 bottom: 96px) */
+export const FOCUS_LIFT = 96;
 
-type TopProps = {
+type NameProps = {
   index: number;
   count: number;
   label: string;
   note: string;
   moving: boolean;
+  /** 다음 대형으로 움직이기 시작할 때까지 남은 초 (없으면 null) */
   secondsToNext: number | null;
-  onExit: () => void;
+  /** 좁은 화면(< 600): 오른쪽 위 박자 카운트와 안 겹치게 이름을 왼쪽 위로 */
+  narrow: boolean;
 };
 
-type BottomProps = {
-  stage: StageSpec;
-  dancers: Dancer[];
-  formations: FormationLike[];
-  times: { start: number; arrive: number; end: number }[];
+/** 웹 FocusOverlay.jsx 위쪽: 무대 위에 떠 있는 대형 이름 · 메모. 이름이 바뀔 때만 다시 그린다 */
+export const FocusName = memo(function FocusName({ index, count, label, note, moving, secondsToNext, narrow }: NameProps) {
+  return (
+    <>
+      <View style={[styles.nameWrap, narrow && styles.nameWrapNarrow]} pointerEvents="none">
+        <Reveal from={narrow ? 0 : -8} ms={180} style={styles.name}>
+          <Text style={styles.idx}>
+            {index + 1}
+            <Text style={styles.idxTotal}> / {count}</Text>
+          </Text>
+          <Text style={styles.label} numberOfLines={1} accessibilityLiveRegion="polite">
+            {label}
+          </Text>
+          {moving ? <MovingTag /> : null}
+          {secondsToNext != null ? (
+            <View style={styles.left}>
+              <Text style={styles.leftText}>{secondsToNext}초</Text>
+            </View>
+          ) : null}
+        </Reveal>
+      </View>
+      {note ? (
+        <View style={styles.noteWrap} pointerEvents="none">
+          <Reveal key={index} from={0} ms={200} style={styles.note}>
+            <Text style={styles.noteText}>{note}</Text>
+          </Reveal>
+        </View>
+      ) : null}
+    </>
+  );
+});
+
+type PlayProps = {
   index: number;
   count: number;
   moving: boolean;
   playing: boolean;
   counting: boolean;
+  waiting: boolean;
   timeMs: number;
   endMs: number;
-  loop?: LoopRange;
+  /** 화면 폭 420 이하: 전체 길이를 숨긴다 */
+  tight: boolean;
   onPrev: () => void;
   onNext: () => void;
   onTogglePlay: () => void;
-  onSeek: (ms: number) => void;
-  onSelect: (index: number) => void;
+  onScrub: (ms: number) => void;
 };
 
-/** 웹 FocusOverlay.jsx 이식 (무대 전체 보기 위/아래 바) */
-export function FocusTopBar({ index, count, label, note, moving, secondsToNext, onExit }: TopProps) {
-  return (
-    <View style={styles.topWrap}>
-      <View style={styles.topBar}>
-        <Text style={styles.idx}>
-          {index + 1}
-          <Text style={styles.idxTotal}> / {count}</Text>
-        </Text>
-        <Text style={styles.label} numberOfLines={1}>
-          {label}
-        </Text>
-        {moving ? (
-          <View style={styles.movingTag}>
-            <Text style={styles.movingText}>이동 중</Text>
-          </View>
-        ) : secondsToNext != null ? (
-          <Text style={styles.leftSec}>{secondsToNext}초</Text>
-        ) : null}
-        <Pressable style={styles.exitBtn} onPress={onExit}>
-          <Ionicons name="contract-outline" size={16} color={colors.text} />
-        </Pressable>
-      </View>
-      {note ? <Text style={styles.note}>{note}</Text> : null}
-    </View>
-  );
-}
-
-export function FocusBottomBar({
-  stage,
-  dancers,
-  formations,
-  times,
+/** 웹 FocusOverlay.jsx 아래쪽: 무대 위 재생 조절 알약 */
+export function FocusPlay({
   index,
   count,
   moving,
   playing,
   counting,
+  waiting,
   timeMs,
   endMs,
-  loop,
+  tight,
   onPrev,
   onNext,
   onTogglePlay,
-  onSeek,
-  onSelect,
-}: BottomProps) {
+  onScrub,
+}: PlayProps) {
+  const noPrev = index === 0 && !moving;
+  const noNext = index >= count - 1;
   return (
-    <View style={styles.bottomWrap}>
-      <Timeline
-        stage={stage}
-        dancers={dancers}
-        formations={formations}
-        times={times}
-        endMs={endMs}
-        timeMs={timeMs}
-        playing={playing}
-        selectedIndex={index}
-        canEdit={false}
-        loop={loop}
-        onSeek={onSeek}
-        onSelect={onSelect}
-      />
-      <View style={styles.controls}>
-        <Pressable
-          style={[styles.stepBtn, index === 0 && !moving && { opacity: 0.3 }]}
-          disabled={index === 0 && !moving}
-          onPress={onPrev}
-        >
-          <Ionicons name="chevron-back" size={20} color={colors.text} />
-        </Pressable>
-        <Pressable style={styles.playBtn} onPress={onTogglePlay}>
-          <Ionicons name={playing || counting ? "pause" : "play"} size={22} color={colors.bg} />
-        </Pressable>
-        <Pressable
-          style={[styles.stepBtn, index >= count - 1 && { opacity: 0.3 }]}
-          disabled={index >= count - 1}
-          onPress={onNext}
-        >
-          <Ionicons name="chevron-forward" size={20} color={colors.text} />
-        </Pressable>
-        <Text style={styles.time}>
-          {formatTime(timeMs)} <Text style={{ color: colors.textSub }}>/ {formatTime(endMs)}</Text>
-        </Text>
-      </View>
+    <View style={styles.playWrap} pointerEvents="box-none">
+      <Reveal from={8} ms={200} style={styles.play}>
+        <View style={styles.buttons}>
+          <Pressable
+            style={[styles.btn, noPrev && styles.btnOff]}
+            disabled={noPrev}
+            onPress={onPrev}
+            accessibilityRole="button"
+            accessibilityLabel="이전 대형"
+          >
+            <Ionicons name="chevron-back" size={17} color={colors.text} />
+          </Pressable>
+          <Pressable
+            style={[styles.btn, styles.btnMain]}
+            onPress={onTogglePlay}
+            accessibilityRole="button"
+            accessibilityLabel={playing ? "일시정지" : counting ? "카운트 취소" : "재생"}
+          >
+            <PlayIcon on={playing || counting} waiting={waiting} size={19} />
+          </Pressable>
+          <Pressable
+            style={[styles.btn, noNext && styles.btnOff]}
+            disabled={noNext}
+            onPress={onNext}
+            accessibilityRole="button"
+            accessibilityLabel="다음 대형"
+          >
+            <Ionicons name="chevron-forward" size={17} color={colors.text} />
+          </Pressable>
+          <Text style={styles.time}>
+            {formatTime(timeMs)}
+            {tight ? null : <Text style={styles.timeTotal}> / {formatTime(endMs)}</Text>}
+          </Text>
+        </View>
+        <Slider value={Math.min(timeMs, endMs)} onChange={onScrub} max={Math.max(1, endMs)} step={10} label="재생 위치" style={styles.seek} />
+      </Reveal>
     </View>
   );
 }
 
+const ink = (a: number) => `rgba(236,236,238,${a})`;
+
+// 14-focus.css · 16-preset.css(.fmFocusName__left) · 24-note-3d.css(.fmFocusNote)
 const styles = StyleSheet.create({
-  topWrap: {
+  nameWrap: { position: "absolute", top: 10, left: 70, right: 70, zIndex: 3, alignItems: "center" },
+  nameWrapNarrow: { left: 10, right: 120, alignItems: "flex-start" },
+  name: {
+    maxWidth: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 6,
     paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: ink(0.08),
+    backgroundColor: "rgba(24,24,26,0.88)",
+  },
+  idx: { color: colors.textSub, fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  idxTotal: { fontWeight: "500" },
+  label: { flexShrink: 1, color: colors.text, fontSize: 16, fontWeight: "700" },
+  left: { minWidth: 31, paddingVertical: 2, paddingHorizontal: 8, borderRadius: 999, backgroundColor: colors.text },
+  leftText: { color: colors.bg, fontSize: 12, fontWeight: "700", textAlign: "center", fontVariant: ["tabular-nums"] },
+  noteWrap: { position: "absolute", top: 56, left: 16, right: 16, maxHeight: "30%", zIndex: 3, alignItems: "center" },
+  note: {
+    maxWidth: 480,
     paddingVertical: 8,
-    gap: 6,
-    backgroundColor: colors.bg,
-    borderBottomWidth: 1,
-    borderColor: colors.surface2,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    overflow: "hidden",
+    backgroundColor: "rgba(24,24,26,0.88)",
   },
-  topBar: { flexDirection: "row", alignItems: "center", gap: 8 },
-  idx: { color: colors.text, fontSize: 15, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  idxTotal: { color: colors.textSub, fontSize: 12, fontWeight: "500" },
-  label: { color: colors.text, fontSize: 16, fontWeight: "700", flex: 1 },
-  movingTag: { backgroundColor: colors.surface2, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
-  movingText: { color: colors.text, fontSize: 11, fontWeight: "700" },
-  leftSec: { color: colors.textSub, fontSize: 13, fontVariant: ["tabular-nums"] },
-  exitBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: colors.surface2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  note: { color: colors.textSub, fontSize: 13, lineHeight: 18 },
-  bottomWrap: { paddingBottom: 8, gap: 6, backgroundColor: colors.bg },
-  controls: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 14, paddingHorizontal: 16, paddingTop: 4 },
-  stepBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  playBtn: {
-    width: 48,
-    height: 48,
+  noteText: { color: colors.text, fontSize: 14, lineHeight: 20, textAlign: "center" },
+  playWrap: { position: "absolute", left: 12, right: 12, bottom: 12, zIndex: 3, alignItems: "center" },
+  play: {
+    width: "100%",
+    maxWidth: 420,
+    gap: 2,
+    paddingTop: 6,
+    paddingHorizontal: 14,
+    paddingBottom: 4,
     borderRadius: 24,
-    backgroundColor: colors.text,
-    alignItems: "center",
-    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: ink(0.1),
+    backgroundColor: "rgba(24,24,26,0.9)",
+    boxShadow: "0px 12px 28px -14px rgba(0,0,0,0.6)",
   },
-  time: { color: colors.text, fontSize: 12, fontVariant: ["tabular-nums"], position: "absolute", right: 16 },
+  buttons: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
+  btn: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  btnOff: { opacity: 0.3 },
+  btnMain: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.text },
+  time: { position: "absolute", right: 0, top: 12, color: colors.text, fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  timeTotal: { color: colors.textSub, fontWeight: "500" },
+  seek: { height: 26 },
 });
