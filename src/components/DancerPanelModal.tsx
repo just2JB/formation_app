@@ -4,8 +4,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, radius } from "@/lib/theme";
 import { DANCER_COLORS, MAX_DANCERS, centerStats, formationLabel } from "@/model/formationModel";
 import type { Dancer } from "./Stage";
-import { MODAL_ORIENTATIONS } from "@/lib/dialogs";
+import { MODAL_PROPS } from "@/lib/dialogs";
 import { landSheetSize, useEditorLayout } from "@/lib/useEditorLayout";
+import { useKeyboardInset } from "@/lib/useKeyboardInset";
 
 type FormationLike = { id: string; name: string; holdMs: number; center?: string | null };
 
@@ -59,6 +60,8 @@ export function DancerPanelModal({
 }: Props) {
   // 폰 가로(21-landscape.css)는 폭이 넓어도 아래 창 · 가운데 좁게
   const { width, height, wide, land } = useEditorLayout();
+  // 창은 그대로 두고 목록만 키보드 위까지로 줄인다 (이름 찾기 칸은 창 맨 위라 자리가 안 바뀐다)
+  const keyboard = useKeyboardInset();
   const [query, setQuery] = useState("");
   const [colorOpenId, setColorOpenId] = useState<string | null>(null);
   const [centerOpen, setCenterOpen] = useState(false);
@@ -112,10 +115,15 @@ export function DancerPanelModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} supportedOrientations={MODAL_ORIENTATIONS}>
+    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
       <View style={wide ? styles.drawerBackdrop : styles.sheetBackdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={wide ? styles.drawerPanel : [styles.sheetPanel, land && landSheetSize(width, height)]}>
+        <View
+          style={[
+            wide ? styles.drawerPanel : [styles.sheetPanel, land && landSheetSize(width, height)],
+            keyboard > 0 && { paddingBottom: keyboard },
+          ]}
+        >
           <SafeAreaView style={styles.screen} edges={wide ? ["top", "bottom"] : ["bottom"]}>
             {!wide ? <View style={styles.sheetHandle} /> : null}
             <View style={styles.header}>
@@ -127,7 +135,7 @@ export function DancerPanelModal({
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.body}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
           {doc.dancers.length > 1 ? (
             <View style={styles.searchBox}>
               <TextInput

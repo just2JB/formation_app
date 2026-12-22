@@ -78,7 +78,8 @@ type ToolState = {
   /** 간격 기준 사람 (제자리 고정) */
   anchor: string | null;
 };
-type Variant = "dock" | "strip" | "float";
+/** mini: 좁은 화면(< 600)의 떠 있는 막대 = 폰 전체 보기. 아이콘만 (글자는 읽어 주기용으로만) */
+type Variant = "dock" | "strip" | "float" | "mini";
 type IconName = keyof typeof Ionicons.glyphMap;
 
 /** formationModel.js 의 기본값(anchorId = null) 때문에 TS 가 null 만 받는다고 추론해서 타입만 넓힌다 */
@@ -106,6 +107,7 @@ const EASE_OUT = Easing.bezier(0, 0, 0.58, 1);
 /**
  * 웹 SelectionBar.jsx 이식.
  * - 떠 있는 막대(PC/패드): 12-selection.css + 14-focus.css (알약 막대 · '위치' 묶음 알약)
+ * - 폰 전체 보기의 떠 있는 막대: 12-selection.css · 23-mobile-selection.css @media (max-width: 599px) — 아이콘만 있는 얇은 막대, 넘치면 줄바꿈
  * - 폰 세로 도크: 23-mobile-selection.css `.fmSelDock` — '모양'(4열 전체 줄) · '위치'(1~2열) · '댄서'(3~4열) 제목 붙은 묶음
  * - 폰 가로 띠: `.fmSelDock--strip` — 아이콘 + 작은 글자 한 줄, 세부 조절 · 안내는 띠 바로 위에 뜬다
  * 슬라이더(input range)는 RN 에 없어 한 칸씩 버튼으로 대신한다 (값은 웹처럼 연 문서 기준으로 적용).
@@ -149,7 +151,8 @@ export const SelectionBar = memo(function SelectionBar({
   const openDancer = () => {
     const node = dancerBtnRef.current;
     if (!node) return;
-    node.measureInWindow((x, y, w) => onOpenDancer(x + w / 2, y));
+    // measureInWindow 는 안드로이드에서 상태 표시줄만큼 어긋난다 → 누른 자리와 같은 기준(pageX · pageY)으로
+    node.measure((_x, _y, w, _h, pageX, pageY) => onOpenDancer(pageX + w / 2, pageY));
   };
 
   const toggleTool = (kind: ToolKind) =>
@@ -297,12 +300,15 @@ export const SelectionBar = memo(function SelectionBar({
       onPress={() => onCommit(flipSelection(doc, index, ids, false))}
     />,
   ];
-  const copyBtn = (v: Variant) => <BarButton key="copy" variant={v} icon="copy-outline" label="위치 복사" onPress={copy} />;
-  const pasteBtn = (v: Variant) => (
-    <BarButton key="paste" variant={v} icon="clipboard-outline" label="위치 붙여넣기" disabled={!canPaste} onPress={paste} />
+  // fixedW: mini 에서 칸을 나눠 채우지 않고 정해진 너비로 ('위치' 묶음 34 · 한 명일 때 40)
+  const copyBtn = (v: Variant, fixedW?: number) => (
+    <BarButton key="copy" variant={v} fixedW={fixedW} icon="copy-outline" label="위치 복사" onPress={copy} />
   );
-  const dancerBtn = (v: Variant) => (
-    <BarButton key="dancer" variant={v} btnRef={dancerBtnRef} icon="person-outline" label="댄서 설정" onPress={openDancer} />
+  const pasteBtn = (v: Variant, fixedW?: number) => (
+    <BarButton key="paste" variant={v} fixedW={fixedW} icon="clipboard-outline" label="위치 붙여넣기" disabled={!canPaste} onPress={paste} />
+  );
+  const dancerBtn = (v: Variant, fixedW?: number) => (
+    <BarButton key="dancer" variant={v} fixedW={fixedW} btnRef={dancerBtnRef} icon="person-outline" label="댄서 설정" onPress={openDancer} />
   );
 
   /* ── 세부 조절 (웹 .fmSelBar__slider) ── */
@@ -324,7 +330,7 @@ export const SelectionBar = memo(function SelectionBar({
       if (v === "strip") {
         return (
           <Reveal from={-4} ms={140} style={[styles.stripAlign, styles.stripPanel, styles.stripSurface]}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripAlignRow}>
+            <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripAlignRow}>
               {btns}
             </ScrollView>
           </Reveal>
@@ -348,7 +354,7 @@ export const SelectionBar = memo(function SelectionBar({
           <Text style={styles.valueFill}>{valueLabel}</Text>
           <StepBtn narrow={narrow} icon="add-outline" label="간격 넓히기" onPress={() => spacingBy(SPACING.step)} />
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.lineOpts}>
+        <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.lineOpts}>
           <View style={styles.anchor}>
             <Text style={styles.anchorLabel}>기준</Text>
             <Pressable
@@ -398,7 +404,7 @@ export const SelectionBar = memo(function SelectionBar({
           ? [spacing ? styles.dockSpacing : styles.dockRotate, styles.stripPanel, styles.stripSurface]
           : spacing
             ? styles.floatSpacing
-            : styles.floatRotate;
+            : [styles.floatRotate, v === "mini" && styles.floatRotateNarrow];
     return (
       <Reveal from={-4} ms={140} style={box}>
         {body}
@@ -412,6 +418,41 @@ export const SelectionBar = memo(function SelectionBar({
     </Text>
   ) : null;
 
+  if (floating && narrow) {
+    // 폰 전체 보기: 좌우 8px 안쪽을 채우는 얇은 막대 (한 명이면 가운데에 작게)
+    const w = multi ? undefined : 40;
+    return (
+      <View
+        style={[styles.floatingWrap, styles.miniWrap, !multi && styles.miniWrapSingle]}
+        pointerEvents="box-none"
+        accessibilityRole="toolbar"
+        accessibilityLabel={`고른 ${count}명 메뉴`}
+      >
+        {notice ? (
+          <Reveal from={8} ms={160} style={styles.noticeBox}>
+            {noticeText}
+          </Reveal>
+        ) : null}
+        {renderPanel("mini")}
+        <View style={styles.miniBar}>
+          <Text style={styles.miniCount}>{count}명</Text>
+          {multi ? (
+            <>
+              {shapeBtns("mini")}
+              <View style={styles.miniSep} />
+            </>
+          ) : null}
+          <View style={styles.floatGroup} accessibilityLabel="위치">
+            <Text style={styles.floatGroupName}>위치</Text>
+            {copyBtn("mini", w ?? 34)}
+            {pasteBtn("mini", w ?? 34)}
+          </View>
+          {dancerBtn("mini", w)}
+        </View>
+      </View>
+    );
+  }
+
   if (floating) {
     // 웹 12-selection.css + 14-focus.css: 안내 · 세부 조절 · 알약 막대 (가운데 정렬, 6px 간격)
     return (
@@ -422,7 +463,7 @@ export const SelectionBar = memo(function SelectionBar({
           </Reveal>
         ) : null}
         {renderPanel("float")}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.floatingBar}>
+        <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.floatingBar}>
           <Text style={styles.floatingCount}>{count}명</Text>
           {multi ? (
             <>
@@ -447,7 +488,7 @@ export const SelectionBar = memo(function SelectionBar({
     return (
       <View style={styles.dockStrip} accessibilityRole="toolbar" accessibilityLabel={`고른 ${count}명 메뉴`}>
         {header}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripRow}>
+        <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripRow}>
           <Text style={styles.stripCount}>{count}명</Text>
           {multi ? shapeBtns("strip") : null}
           {copyBtn("strip")}
@@ -545,6 +586,7 @@ function BarButton({
   disabled,
   onPress,
   btnRef,
+  fixedW,
 }: {
   variant: Variant;
   icon: IconName;
@@ -553,11 +595,19 @@ function BarButton({
   disabled?: boolean;
   onPress: () => void;
   btnRef?: Ref<ComponentRef<typeof View>>;
+  fixedW?: number;
 }) {
-  const box = variant === "dock" ? styles.dockBtn : variant === "strip" ? styles.stripBtn : styles.floatBtn;
+  const mini = variant === "mini";
+  const box = mini
+    ? [styles.miniBtn, fixedW ? { width: fixedW } : styles.miniBtnGrow]
+    : variant === "dock"
+      ? styles.dockBtn
+      : variant === "strip"
+        ? styles.stripBtn
+        : styles.floatBtn;
   const text = variant === "dock" ? styles.dockLabel : variant === "strip" ? styles.stripLabel : styles.floatBtnLabel;
-  // .fmSelDock .fmSelBar__icon 1.25rem · strip 1rem · 떠 있는 막대 1.15rem
-  const size = variant === "dock" ? 20 : variant === "strip" ? 16 : 18;
+  // .fmSelDock .fmSelBar__icon 1.25rem · strip 1rem · 떠 있는 막대 1.15rem (좁은 화면 1.05rem)
+  const size = variant === "dock" ? 20 : variant === "strip" ? 16 : mini ? 17 : 18;
   return (
     <Pressable
       ref={btnRef}
@@ -569,9 +619,11 @@ function BarButton({
       style={({ pressed }) => [box, on && styles.btnOn, disabled && styles.btnDisabled, pressed && !disabled && styles.btnPressed]}
     >
       <Ionicons name={icon} size={size} color={on ? colors.bg : colors.text} />
-      <Text style={[text, on && styles.btnOnText]} numberOfLines={1}>
-        {label}
-      </Text>
+      {mini ? null : (
+        <Text style={[text, on && styles.btnOnText]} numberOfLines={1}>
+          {label}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -730,6 +782,34 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(236,236,238,0.06)",
   },
   floatGroupName: { color: colors.textSub, fontSize: 11, fontWeight: "700" },
+
+  /* ── 좁은 화면(< 600)의 떠 있는 막대: @media (max-width: 599px) ── */
+  // .fmSelBar: 좌우 8 · 아래 8 · 칸을 채움 (.fmSelBar--single 은 가운데)
+  // (웹 전체 보기는 아래 재생 알약을 피해 96 이지만, 앱은 재생 조절이 무대 밖 아래 줄이라 8 그대로)
+  miniWrap: { left: 8, right: 8, bottom: 8, alignItems: "stretch" },
+  miniWrapSingle: { alignItems: "center" },
+  // .fmSelBar__row: 줄바꿈 · 가운데 · 3px 안쪽 · 2px 간격 · 22px 둥글기
+  miniBar: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+    padding: 3,
+    borderRadius: 22,
+    backgroundColor: "rgba(24,24,26,0.94)",
+    borderWidth: 1,
+    borderColor: "rgba(236,236,238,0.1)",
+  },
+  // .fmSelBar__count: 0 6px 0 8px · 0.6875rem
+  miniCount: { color: colors.textSub, fontSize: 11, fontWeight: "700", paddingLeft: 8, paddingRight: 6 },
+  // .fmSelBar__btn: 높이 34 · 최소 34 · 알약
+  miniBtn: { height: 34, minWidth: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  miniBtnGrow: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
+  // .fmSelBar__sep: 1 x 20 · 좌우 2px
+  miniSep: { width: 1, height: 20, backgroundColor: "rgba(236,236,238,0.12)", marginHorizontal: 2 },
+  // .fmSelBar__slider: 너비 채움 · 3/8
+  floatRotateNarrow: { maxWidth: "100%", paddingVertical: 3, paddingHorizontal: 8 },
 
   /* ── 안내 (.fmSelBar__notice): 글자색 바탕 알약 · 6/12 · 0.75rem(폰 0.6875rem) 600 ── */
   noticeBox: {

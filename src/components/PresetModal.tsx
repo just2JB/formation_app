@@ -16,8 +16,9 @@ import {
 } from "@/model/formationModel";
 import { Stage, type Dancer, type Point, type StageSpec } from "./Stage";
 import { ZoomValue } from "./ZoomValue";
-import { MODAL_ORIENTATIONS } from "@/lib/dialogs";
+import { MODAL_PROPS } from "@/lib/dialogs";
 import { useEditorLayout } from "@/lib/useEditorLayout";
+import { useBarInsets } from "@/lib/useKeyboardInset";
 
 type DocLike = {
   stage: StageSpec;
@@ -85,6 +86,7 @@ export function PresetModal({
   onClose,
 }: Props) {
   const { width, height, land } = useEditorLayout();
+  const { bottom: bar } = useBarInsets();
   // 좌우 2단은 폭으로만 (16-preset.css @media min-width: 900px — 폰 가로도 넓으면 2단)
   const wide = width >= 820;
   // 가운데 다이얼로그: PC/패드 · 폰 가로 (폰 가로는 폭이 600 넘으므로 아래 시트가 아니다: 10-sheets.css max-width 599px)
@@ -188,7 +190,7 @@ export function PresetModal({
       };
 
   return (
-    <Modal visible={visible} transparent animationType={centered ? "fade" : "slide"} onRequestClose={onClose} supportedOrientations={MODAL_ORIENTATIONS}>
+    <Modal visible={visible} transparent animationType={centered ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
       <View style={[styles.backdrop, centered ? styles.backdropCenter : styles.backdropBottom, land && styles.backdropLand]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.dialog, dialogStyle]}>
@@ -488,7 +490,7 @@ export function PresetModal({
           )}
 
           {/* 하단 푸터 (.fmPs__foot): 취소 + 이 대형 추가 */}
-          <View style={[styles.foot, wide && styles.footWide]}>
+          <View style={[styles.foot, wide && styles.footWide, !centered && { paddingBottom: 12 + bar }]}>
             <Pressable style={[styles.footBtn, wide && styles.footBtnWide]} onPress={onClose}>
               <Text style={styles.footBtnText}>취소</Text>
             </Pressable>
@@ -712,7 +714,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingTop: 10,
+    paddingBottom: 12,
     borderTopWidth: 1,
     borderColor: "rgba(236,236,238,0.06)",
   },

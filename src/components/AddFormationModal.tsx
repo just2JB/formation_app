@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { colors, radius } from "@/lib/theme";
-import { MODAL_ORIENTATIONS } from "@/lib/dialogs";
+import { MODAL_PROPS } from "@/lib/dialogs";
+import { useBarInsets } from "@/lib/useKeyboardInset";
 
 type Props = {
   visible: boolean;
@@ -25,6 +26,8 @@ export function AddFormationModal({
   onClose,
 }: Props) {
   const { width } = useWindowDimensions();
+  // 편집 화면이 시스템 막대만큼 위로 밀려 있어 (useBarInsets) 창도 같은 만큼 올린다
+  const { bottom: bar } = useBarInsets();
   const wide = width >= 820;
   const options: {
     key: string;
@@ -39,8 +42,8 @@ export function AddFormationModal({
   ];
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} supportedOrientations={MODAL_ORIENTATIONS}>
-      <View style={[styles.backdrop, wide && styles.backdropWide]}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} {...MODAL_PROPS}>
+      <View style={[styles.backdrop, { paddingBottom: (wide ? 118 : 28) + bar }, wide && styles.backdropWide]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.box, wide && styles.boxWide]}>
           <View style={styles.row}>
@@ -74,11 +77,9 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     alignItems: "center",
     padding: 14,
-    paddingBottom: 28,
   },
   backdropWide: {
     backgroundColor: "rgba(0,0,0,0.22)",
-    paddingBottom: 118,
   },
   box: {
     width: "100%",

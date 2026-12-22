@@ -12,6 +12,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StagePreview } from "@/components/StagePreview";
 import {
   createChoreography,
@@ -38,6 +39,8 @@ export default function HomeScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const cols = width >= 720 ? 2 : 1;
+  // 폰 가로에서 노치가 카드 왼쪽 · 오른쪽을 가리지 않게
+  const insets = useSafeAreaInsets();
 
   const [items, setItems] = useState<ChoreoSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -126,7 +129,7 @@ export default function HomeScreen() {
           data={items}
           numColumns={cols}
           keyExtractor={(item) => item._id}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, { paddingLeft: LIST_PAD + insets.left, paddingRight: LIST_PAD + insets.right }]}
           columnWrapperStyle={cols > 1 ? styles.colWrap : undefined}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.text} />}
           ListHeaderComponent={
@@ -190,13 +193,15 @@ export default function HomeScreen() {
   );
 }
 
+const LIST_PAD = 16;
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   list: {
     width: "100%",
     maxWidth: 960,
     alignSelf: "center",
-    padding: 16,
+    padding: LIST_PAD,
     paddingBottom: 48,
   },
   colWrap: { gap: 10 },

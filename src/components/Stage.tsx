@@ -9,7 +9,7 @@ import {
   type LayoutChangeEvent,
   type ViewStyle,
 } from "react-native";
-import Svg, { Circle, G, Line, Path, Polygon, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, G, Line, Path, Polygon, Rect, Text as SvgText, type TextProps } from "react-native-svg";
 import { clampStageZoom, useStageView, type StageViewState, type StageViewStore } from "@/lib/stageView";
 import { colors } from "@/lib/theme";
 import {
@@ -427,7 +427,7 @@ const StageBackground = memo(function StageBackground({
               stroke={on ? colors.text : colors.textMuted}
               strokeWidth={on ? 0.03 : 0.018}
             />
-            <SvgText
+            <StageText
               x={tx}
               y={tyT}
               fontSize={0.21}
@@ -437,7 +437,7 @@ const StageBackground = memo(function StageBackground({
               alignmentBaseline="central"
             >
               {m.label}
-            </SvgText>
+            </StageText>
           </G>
         );
       })}
@@ -459,7 +459,7 @@ const StageBackground = memo(function StageBackground({
               stroke={on ? colors.text : colors.textMuted}
               strokeWidth={on ? 0.03 : 0.018}
             />
-            <SvgText
+            <StageText
               x={txT}
               y={ty}
               fontSize={0.21}
@@ -469,13 +469,13 @@ const StageBackground = memo(function StageBackground({
               alignmentBaseline="central"
             >
               {m.label}
-            </SvgText>
+            </StageText>
           </G>
         );
       })}
 
       {/* 무대 크기 라벨 (웹 fmStage__size 그대로) */}
-      <SvgText
+      <StageText
         x={leftEdge}
         y={flipped ? bottomEdge + 0.56 : topEdge - 0.3}
         fontSize={0.23}
@@ -483,10 +483,10 @@ const StageBackground = memo(function StageBackground({
         textAnchor="start"
       >
         {sizeLabel}
-      </SvgText>
+      </StageText>
 
       {/* 관객 쪽 표시 */}
-      <SvgText
+      <StageText
         x={fx(stage.width / 2)}
         y={flipped ? topEdge - 0.56 : bottomEdge + 0.76}
         fontSize={0.27}
@@ -494,7 +494,7 @@ const StageBackground = memo(function StageBackground({
         textAnchor="middle"
       >
         관객
-      </SvgText>
+      </StageText>
 
       {/* 무대 마킹 · 사물 */}
       {(stage.marks ?? []).map((m) => {
@@ -544,6 +544,17 @@ function viewDirOf(deg: number, flipX: boolean, flipped: boolean) {
     x: Math.sin(rad) * (flipX ? -1 : 1),
     y: Math.cos(rad) * (flipped ? -1 : 1),
   };
+}
+
+/** 무대 좌표(m) 글자. 안드로이드 react-native-svg 는 1 미만 글꼴 크기의 글자 너비를 잘못 재서 가운데 맞춤이 왼쪽으로 밀린다
+ *  → 100 배 크기로 그리고 1/100 로 줄인다 (웹 · iOS 에서도 모양은 같다) */
+const TEXT_UNIT = 100;
+function StageText({ x, y, fontSize, ...rest }: Omit<TextProps, "x" | "y" | "fontSize"> & { x: number; y: number; fontSize: number }) {
+  return (
+    <G transform={`translate(${x} ${y}) scale(${1 / TEXT_UNIT})`}>
+      <SvgText x={0} y={0} fontSize={fontSize * TEXT_UNIT} {...rest} />
+    </G>
+  );
 }
 
 /**
@@ -759,7 +770,7 @@ const StageDancers = memo(function StageDancers({
                       stroke="rgba(255,255,255,0.35)"
                       strokeWidth={0.018}
                     />
-                    <SvgText
+                    <StageText
                       x={px}
                       y={py + 0.02}
                       fontSize={num >= 10 ? 0.24 : 0.29}
@@ -769,10 +780,10 @@ const StageDancers = memo(function StageDancers({
                       alignmentBaseline="central"
                     >
                       {num}
-                    </SvgText>
-                    <SvgText x={px} y={py + r + 0.33} fontSize={0.25} fill={colors.text} textAnchor="middle">
+                    </StageText>
+                    <StageText x={px} y={py + r + 0.33} fontSize={0.25} fill={colors.text} textAnchor="middle">
                       {d.name}
-                    </SvgText>
+                    </StageText>
                     {on ? (
                       <G>
                         {(() => {

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
-import { MODAL_ORIENTATIONS } from "@/lib/dialogs";
+import { MODAL_PROPS } from "@/lib/dialogs";
+import { useKeyboardInset, useModalFocus } from "@/lib/useKeyboardInset";
+import { useSteadyInput } from "@/lib/useSteadyInput";
 
 type Props = {
   visible: boolean;
@@ -17,25 +19,30 @@ type Props = {
 /** 한 줄 입력 창 (Alert.prompt 가 iOS 에만 있어서) */
 export function TextPrompt({ visible, title, initial = "", placeholder, maxLength, keyboardType = "default", onCancel, onSubmit }: Props) {
   const [value, setValue] = useState(initial);
+  // 키보드 위 남은 자리의 가운데에 (가로 폰은 자리가 좁아 여백도 줄인다)
+  const keyboard = useKeyboardInset();
+  const { ref: inputRef, onShow, autoFocus } = useModalFocus();
+  const steady = useSteadyInput(50);
   useEffect(() => {
     if (visible) setValue(initial);
   }, [visible, initial]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} supportedOrientations={MODAL_ORIENTATIONS}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.backdrop}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} onShow={onShow} {...MODAL_PROPS}>
+      <View style={[styles.backdrop, keyboard > 0 && { paddingTop: 8, paddingBottom: keyboard + 8 }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} />
         <View style={styles.card}>
           <Text style={styles.title}>{title}</Text>
           <TextInput
-            style={styles.input}
+            ref={inputRef}
+            style={[styles.input, steady]}
             value={value}
             onChangeText={setValue}
             placeholder={placeholder}
             placeholderTextColor={colors.textMuted}
             maxLength={maxLength}
             keyboardType={keyboardType}
-            autoFocus
+            autoFocus={autoFocus}
             selectTextOnFocus
             returnKeyType="done"
             onSubmitEditing={() => onSubmit(value)}
@@ -49,7 +56,7 @@ export function TextPrompt({ visible, title, initial = "", placeholder, maxLengt
             </Pressable>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }

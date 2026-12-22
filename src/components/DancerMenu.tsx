@@ -1,8 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
 import {
+  Animated,
+  BackHandler,
+  Easing,
   Keyboard,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -12,8 +14,9 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { MODAL_ORIENTATIONS } from "@/lib/dialogs";
 import { colors } from "@/lib/theme";
+import { useKeyboardInset } from "@/lib/useKeyboardInset";
+import { useSteadyInput } from "@/lib/useSteadyInput";
 import { DANCER_COLORS, NAME_MAX } from "@/model/formationModel";
 import type { Dancer } from "./Stage";
 
@@ -32,35 +35,80 @@ type Props = {
 
 const MENU_W = 260;
 const EDGE = 8;
-
-/** 키보드 높이 (이름 칸을 고칠 때 메뉴가 가리지 않게 위로 민다) */
-function useKeyboardHeight() {
-  const [height, setHeight] = useState(0);
-  useEffect(() => {
-    const showEvt = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvt = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-    const a = Keyboard.addListener(showEvt, (e) => setHeight(e.endCoordinates?.height ?? 0));
-    const b = Keyboard.addListener(hideEvt, () => setHeight(0));
-    return () => {
-      a.remove();
-      b.remove();
-    };
-  }, []);
-  return height;
-}
+/** 메뉴 하나(한 명 · 색 두 줄 · 항목 둘)가 다 보이는 높이. 가로 폰처럼 자리가 좁으면 누른 곳을 조금 덮더라도 이만큼은 확보한다 */
+const MENU_MIN_H = 250;
 
 /**
  * 웹 DancerMenu.jsx 그대로: 댄서를 꾹 누르면 그 자리에 뜨는 메뉴.
  * 고른 사람들의 이름(한 명씩) · 색(한꺼번에)을 바꾸거나 3D 설정(방향 · 높이)을 열거나 인원에서 뺀다.
  * 모양: .fmMenu (11-edit-polish.css: 16px 둥근 상자 · 8px 안쪽 여백) · 너비 260 · 손가락에 가리지 않게 누른 곳 위로, 자리가 없으면 아래로.
+ *
+ * 창(Modal)이 아니라 화면 안에 그린다: 웹처럼 바깥을 누르면 닫히면서 그 누름이 아래 버튼 · 무대에 그대로 전해지게.
+ * 바깥 누름은 웹에선 window pointerdown 으로 여기서, 앱에선 편집 화면이 (누름이 시작될 때) 알려 준다.
+ * 부모는 화면 맨 아래까지 닿는 칸이어야 한다 (키보드 높이를 창 아래에서부터 잰다).
  */
 export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove, onPose3d }: Props) {
   const { width: W, height: H } = useWindowDimensions();
-  const keyboard = useKeyboardHeight();
+  const keyboard = useKeyboardInset();
+  const boxRef = useRef<ComponentRef<typeof View>>(null);
+  const layerRef = useRef<ComponentRef<typeof View>>(null);
+  // 부모 칸(헤더 아래)의 자리. 재기 전엔 그리지 않는다.
+  // 창 크기 · measureInWindow 로 계산하지 않는다: 안드로이드에선 시스템 막대를 뺀 값이라 누른 자리(pageY)와 어긋난다
+  const [root, setRoot] = useState({ top: 0, w: 0, h: 0 });
+  const measure = () => layerRef.current?.measure((_x, _y, w, h, _pageX, top) => setRoot({ top, w, h }));
+  // 웹 fmMotionPop: 0.14s 투명 · 0.94 배에서
+  const [pop] = useState(() => new Animated.Value(0));
+  const [popStyle] = useState(() => ({
+    opacity: pop,
+    transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }],
+  }));
+  const ready = root.h > 0;
+  useEffect(() => {
+    if (!ready) return undefined;
+    const run = Animated.timing(pop, {
+      toValue: 1,
+      duration: 140,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: Platform.OS !== "web",
+    });
+    run.start();
+    return () => run.stop();
+  }, [ready, pop]);
   const count = dancers.length;
   // 쓰다 만 이름: 메뉴 항목(빼기 · 3D 설정)을 누르면 먼저 반영한다 (웹은 입력칸이 먼저 blur 되어 반영)
   const flushers = useRef(new Set<() => void>());
   const flushNames = () => flushers.current.forEach((f) => f());
+
+  // 웹 DancerMenu.jsx 그대로: 바깥을 누르는 순간 · Esc 로 닫는다 (누름은 막지 않는다)
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return undefined;
+    const onDown = (e: PointerEvent) => {
+      const box = boxRef.current as unknown as HTMLElement | null;
+      if (box?.contains(e.target as Node)) return;
+      // 고치던 이름은 닫기 전에 반영되도록 먼저 포커스를 뺀다
+      const active = document.activeElement as HTMLElement | null;
+      if (active && box?.contains(active)) active.blur();
+      onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+  // 안드로이드 뒤로 버튼: 화면을 나가지 않고 메뉴만 닫는다
+  useEffect(() => {
+    if (Platform.OS !== "android") return undefined;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onClose]);
 
   // 창 크기가 바뀌면 닫는다 (웹 window resize → onClose).
   // 웹(react-native-web)의 창 크기는 visualViewport 를 따라 키보드가 올라와도 바뀌므로 window 'resize' 를 직접 듣는다
@@ -77,37 +125,31 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
   }, [W, H, dims, onClose]);
 
   if (count === 0) return null;
-  // 자리 잡기 기준 크기: 웹은 모달이 붙은 레이아웃 뷰포트(window.innerWidth/innerHeight, 웹 DancerMenu.jsx 그대로).
-  // useWindowDimensions 는 키보드가 올라오면 줄어들어(visualViewport) 메뉴가 키보드 뒤로 밀려난다
-  const web = Platform.OS === "web" && typeof window !== "undefined";
-  const PW = web ? window.innerWidth : W;
-  const PH = web ? window.innerHeight : H;
   const sharedColor = dancers.every((d) => d.color === dancers[0].color) ? dancers[0].color : null;
-  const width = Math.min(MENU_W, PW - EDGE * 2);
-  const left = Math.min(Math.max(EDGE, x - width / 2), PW - width - EDGE);
-  const above = y > PH * 0.45;
+  const width = Math.min(MENU_W, root.w - EDGE * 2);
+  const left = Math.min(Math.max(EDGE, x - width / 2), root.w - width - EDGE);
+  // 손가락에 가리지 않게 누른 곳 위로, 자리가 없으면 아래로 (웹: y > window.innerHeight * 0.45)
+  const above = y > (root.top + root.h) * 0.45;
+  const pressY = y - root.top;
   // 키보드가 올라오면 그 위로 (네이티브: 웹은 Keyboard 이벤트가 없어 늘 0)
+  const floor = keyboard > 0 ? keyboard + EDGE : EDGE;
+  const avail = root.h - floor - EDGE;
+  const room = keyboard > 0 ? avail : above ? pressY - 16 - EDGE : root.h - pressY - 16 - EDGE;
+  const maxHeight = Math.min(avail, Math.max(MENU_MIN_H, room));
+  // 웹은 넘쳐도 그대로 두지만, 앱은 헤더 뒤 · 화면 밖으로 잘리므로 칸 안으로 당긴다
   const place =
-    keyboard > 0
-      ? { bottom: Math.max(keyboard + EDGE, above ? PH - y + 16 : 0) }
-      : above
-        ? { bottom: PH - y + 16 }
-        : { top: y + 16 };
-  const room = keyboard > 0 ? PH - keyboard - EDGE * 2 : above ? y - 16 - EDGE : PH - y - 16 - EDGE;
+    keyboard > 0 || above
+      ? { bottom: Math.max(floor, Math.min(above ? root.h - pressY + 16 : 0, root.h - EDGE - maxHeight)) }
+      : { top: Math.max(EDGE, Math.min(pressY + 16, root.h - EDGE - maxHeight)) };
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      supportedOrientations={MODAL_ORIENTATIONS}
-    >
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="메뉴 닫기" />
-      <View
-        style={[styles.menu, { left, width, maxHeight: Math.max(160, room) }, place]}
+    <View ref={layerRef} style={styles.layer} onLayout={measure}>
+      {ready ? (
+      <Animated.View
+        ref={boxRef}
+        style={[styles.menu, { left, width, maxHeight }, place, popStyle]}
         accessibilityRole="menu"
+        accessibilityViewIsModal
         accessibilityLabel={count === 1 ? `${dancers[0].name} 옵션` : `${count}명 옵션`}
       >
         <ScrollView bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -167,8 +209,9 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
             <Text style={[styles.itemText, { color: colors.danger }]}>인원에서 빼기</Text>
           </Pressable>
         </ScrollView>
-      </View>
-    </Modal>
+      </Animated.View>
+      ) : null}
+    </View>
   );
 }
 
@@ -188,6 +231,7 @@ function DancerNameInput({
 }) {
   const [value, setValue] = useState(dancer.name);
   const [focused, setFocused] = useState(false);
+  const steady = useSteadyInput(33);
   // 사라질 때 쓰는 최신 값 (쓴 뒤 아직 반영 안 됨 = dirty)
   const latest = useRef({ value, dancer, onRename, dirty: false });
   latest.current.value = value;
@@ -208,7 +252,8 @@ function DancerNameInput({
     }
     if (next !== L.dancer.name) L.onRename(L.dancer.id, next);
   };
-  useEffect(() => {
+  // layout effect: 화면을 나갈 때(뒤로) 편집기의 마지막 저장(useAutosave 정리)보다 먼저 이름을 넘긴다
+  useLayoutEffect(() => {
     const flush = () => {
       if (latest.current.dirty) commit();
     };
@@ -237,12 +282,13 @@ function DancerNameInput({
       selectTextOnFocus
       accessibilityLabel={`${dancer.name} 이름`}
       placeholderTextColor={colors.textMuted}
-      style={[styles.nameInput, focused && styles.nameInputFocused]}
+      style={[styles.nameInput, steady, focused && styles.nameInputFocused]}
     />
   );
 }
 
 const styles = StyleSheet.create({
+  layer: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, pointerEvents: "box-none" },
   // .fmMenu + 11-edit-polish.css: 8px 여백 · 16px 둥근 · 옅은 테두리 + 그림자
   menu: {
     position: "absolute",

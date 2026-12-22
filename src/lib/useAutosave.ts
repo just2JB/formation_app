@@ -51,6 +51,11 @@ export function useAutosave({ id, doc, extra, paused = false }: Options) {
     setState("saved");
   }, []);
 
+  /** 화면이 사라지는 중에 바뀐 문서(쓰다 만 이름)를 마지막 저장에 넣는다. 다시 그려지지 않아 docRef 가 저절로는 안 바뀐다 */
+  const keepLatest = useCallback((next: unknown) => {
+    docRef.current = next;
+  }, []);
+
   const saveNow = useCallback(async () => {
     if (!loadedRef.current || inFlight.current || !docRef.current) return;
     const current = docRef.current;
@@ -114,5 +119,5 @@ export function useAutosave({ id, doc, extra, paused = false }: Options) {
     };
   }, [id]);
 
-  return { state, markLoaded, saveNow };
+  return { state, markLoaded, saveNow, keepLatest };
 }

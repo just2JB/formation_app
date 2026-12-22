@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
 import { NOTE_MAX } from "@/model/formationModel";
-import { MODAL_ORIENTATIONS } from "@/lib/dialogs";
+import { MODAL_PROPS } from "@/lib/dialogs";
 import { useEditorLayout } from "@/lib/useEditorLayout";
+import { useBarInsets, useKeyboardInset, useModalFocus } from "@/lib/useKeyboardInset";
 
 type Props = {
   visible: boolean;
@@ -21,6 +22,11 @@ type Props = {
 export function FormationNoteModal({ visible, index, label, note, onSave, onClose }: Props) {
   // 웹: 폭 900 이상 · 높이 500 넘을 때만 메모 버튼 위 말풍선, 폰 가로(21-landscape.css .fmOptSheet)는 가운데 좁은 아래 창 · 손잡이 없음
   const { width, height, wide, land } = useEditorLayout();
+  // 키보드가 올라오면 창을 그 위로. 남은 자리가 창보다 좁으면(폰 가로) 입력칸을 줄인다
+  const keyboard = useKeyboardInset();
+  const tight = keyboard > 0 && height - keyboard < NOTE_ROOM;
+  const { bottom: bar } = useBarInsets();
+  const { ref: inputRef, onShow, autoFocus } = useModalFocus();
   const [text, setText] = useState(note);
 
   useEffect(() => {
@@ -34,17 +40,21 @@ export function FormationNoteModal({ visible, index, label, note, onSave, onClos
   };
 
   return (
-    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={finish} supportedOrientations={MODAL_ORIENTATIONS}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={[styles.backdrop, wide ? styles.backdropWide : styles.backdropMobile]}
+    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={finish} onShow={onShow} {...MODAL_PROPS}>
+      <View
+        style={[
+          styles.backdrop,
+          wide ? [styles.backdropWide, { paddingBottom: 172 + bar }] : styles.backdropMobile,
+          keyboard > 0 && { paddingTop: 8, paddingBottom: wide ? keyboard + 12 : keyboard },
+        ]}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={finish} />
         <View
           style={[
             styles.box,
-            wide ? styles.boxWide : styles.boxMobile,
-            !wide && land && { alignSelf: "center", width: Math.min(560, width - 24), maxHeight: height - 8 },
+            wide ? styles.boxWide : [styles.boxMobile, { paddingBottom: 24 + bar }],
+            !wide && land && { alignSelf: "center", width: Math.min(560, width - 24), maxHeight: height - 8 - keyboard },
+            keyboard > 0 && !wide && styles.boxKeyboard,
           ]}
         >
           {!wide && !land ? <View style={styles.handle} /> : null}
@@ -63,12 +73,13 @@ export function FormationNoteModal({ visible, index, label, note, onSave, onClos
           </View>
 
           <TextInput
-            style={styles.input}
+            ref={inputRef}
+            style={[styles.input, tight && styles.inputTight]}
             value={text}
             onChangeText={setText}
             maxLength={NOTE_MAX}
             multiline
-            autoFocus
+            autoFocus={autoFocus}
             placeholder="이 대형에서 기억할 것"
             placeholderTextColor={colors.textMuted}
             textAlignVertical="top"
@@ -90,10 +101,13 @@ export function FormationNoteModal({ visible, index, label, note, onSave, onClos
             </View>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
+
+/** 입력칸 120 에 머리 · 아래 줄 · 여백을 더한 창 높이 */
+const NOTE_ROOM = 290;
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1 },
@@ -102,7 +116,6 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     alignItems: "flex-start",
     paddingLeft: 16,
-    paddingBottom: 172,
   },
   backdropMobile: {
     backgroundColor: "rgba(0,0,0,0.5)",
@@ -114,6 +127,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(236,236,238,0.08)",
     padding: 16,
     gap: 12,
+    flexShrink: 1,
   },
   boxWide: {
     width: 400,
@@ -124,8 +138,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
     paddingTop: 8,
-    paddingBottom: 24,
   },
+  boxKeyboard: { paddingBottom: 12 },
   handle: {
     alignSelf: "center",
     width: 40,
@@ -149,6 +163,7 @@ const styles = StyleSheet.create({
   close: { color: colors.textSub, fontSize: 14 },
   input: {
     minHeight: 120,
+    flexShrink: 1,
     backgroundColor: colors.bg,
     borderRadius: radius.sm,
     borderWidth: 1,
@@ -158,6 +173,7 @@ const styles = StyleSheet.create({
     padding: 12,
     lineHeight: 20,
   },
+  inputTight: { minHeight: 44 },
   foot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   count: { color: colors.textMuted, fontSize: 12, fontVariant: ["tabular-nums"] },
   footBtns: { flexDirection: "row", gap: 8 },

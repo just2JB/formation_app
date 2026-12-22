@@ -18,7 +18,6 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { AddFormationModal } from "@/components/AddFormationModal";
 import { DancerMenu } from "@/components/DancerMenu";
 import { DancerPanelModal } from "@/components/DancerPanelModal";
@@ -49,6 +48,7 @@ import { STAGE_ZOOM_STEP, createStageView } from "@/lib/stageView";
 import { colors, radius } from "@/lib/theme";
 import { SAVE_LABEL, useAutosave } from "@/lib/useAutosave";
 import { useEditorLayout } from "@/lib/useEditorLayout";
+import { useBarInsets } from "@/lib/useKeyboardInset";
 import { usePlayback } from "@/lib/usePlayback";
 import {
   COUNTDOWN_OPTIONS,
@@ -161,6 +161,47 @@ function DismissZone({
 }
 
 /**
+ * 폰 가로: 고른 사람 띠가 떠 있는 동안 타임라인(손잡이까지)을 서서히 감추고 누름도 받지 않는다
+ * (웹 23-mobile-selection.css .fmEditor--selDocked .fmTlDock · opacity 0.2s ease)
+ */
+// react-native-web 은 pointerEvents "none" 안의 "box-none" 자식이 다시 눌리므로, 다 사라지면 웹에선 아예 감춘다
+const WEB_HIDDEN = Platform.OS === "web" ? ({ visibility: "hidden" } as unknown as ViewStyle) : null;
+const TlFade = React.memo(function TlFade({
+  hidden,
+  bottom,
+  children,
+}: {
+  hidden: boolean;
+  bottom: number;
+  children: React.ReactNode;
+}) {
+  const [anim] = useState(() => new Animated.Value(hidden ? 0 : 1));
+  const [gone, setGone] = useState(hidden);
+  const boxStyle = useMemo(
+    () => [styles.tlDock, { bottom, opacity: anim }, gone && hidden ? WEB_HIDDEN : null],
+    [bottom, anim, gone, hidden],
+  );
+  useEffect(() => {
+    if (!hidden) setGone(false);
+    const run = Animated.timing(anim, {
+      toValue: hidden ? 0 : 1,
+      duration: 200,
+      easing: Easing.bezier(0.25, 0.1, 0.25, 1),
+      useNativeDriver: Platform.OS !== "web",
+    });
+    run.start(({ finished }) => {
+      if (finished && hidden) setGone(true);
+    });
+    return () => run.stop();
+  }, [hidden, anim]);
+  return (
+    <Animated.View style={boxStyle} pointerEvents={hidden ? "none" : "box-none"} aria-hidden={hidden}>
+      {children}
+    </Animated.View>
+  );
+});
+
+/**
  * 폰: 고른 사람 메뉴를 편집기 맨 아래(재생바 · 타임라인 자리)에 덮어 띄우는 칸 (웹 SelDock · .fmSelDock).
  * 무대 크기는 그대로라 끄는 중에 고른 사람이 바뀌어도 무대가 줄었다 늘었다 하지 않는다.
  * 닫힐 때도 마지막 모습을 0.18초 남겨 아래로 내려가며 사라진다 (재생바가 툭 튀어나오지 않게).
@@ -229,14 +270,21 @@ type JumpState = {
   curves: Record<string, CurveBend> | null;
 };
 
-// 가로 폰은 노치 · 둥근 모서리가 양옆에 오므로 좌우도 비킨다
-const EDGES_PORTRAIT = ["bottom"] as const;
-const EDGES_LAND = ["bottom", "left", "right"] as const;
-
 export default function EditorScreen() {
   const router = useRouter();
   // 웹 NARROW_QUERY: 폰 가로(LAND_QUERY)는 폭이 넓어도 폰 배치 · 고른 사람 칸은 한 줄 띠 (21-landscape.css)
   const { width, wide, land: landscapeStrip } = useEditorLayout();
+  // 시스템 막대를 비킨다. 가로 폰은 노치 · 둥근 모서리가 양옆에 오므로 좌우도.
+  // SafeAreaView 를 쓰지 않는다: 댄서 메뉴에서 이름을 쓸 때 키보드 높이만큼 무대가 줄어든다 (useBarInsets 설명)
+  const bars = useBarInsets();
+  const screenStyle = useMemo(
+    () => [
+      styles.screen,
+      { paddingBottom: bars.bottom },
+      landscapeStrip && { paddingLeft: bars.left, paddingRight: bars.right },
+    ],
+    [bars.bottom, bars.left, bars.right, landscapeStrip],
+  );
   // ───────── 폰 가로 (21-landscape.css): 타임라인 손잡이 · 스크롤 본문 크기 ─────────
   // 웹 tlDown: 타임라인을 접었는지 (처음엔 편 상태)
   const [tlDown, setTlDown] = useState(false);
@@ -596,6 +644,11 @@ export default function EditorScreen() {
   // 댄서 꾹 누르기 → 그 자리 메뉴
   const openDancerMenu = useCallback((ids: string[], x: number, y: number) => setDancerMenu({ ids, x, y }), []);
   const closeDancerMenu = useCallback(() => setDancerMenu(null), []);
+  // 댄서 메뉴 바깥 누르기: 누름이 시작될 때 메뉴를 닫고, 누름은 그대로 아래로 보낸다 (웹 DancerMenu.jsx pointerdown capture)
+  const closeMenuOnPress = useCallback(() => {
+    setDancerMenu(null);
+    return false;
+  }, []);
 
   /* 3D 설정: 고른 사람들 가운데에 원을 띄워 돌려서 방향(45° 단위), 작은 창에서 몸 높이.
    * 평면 무대에선 댄서 메뉴의 "3D 설정"으로 연다 (고른 사람이 바뀌면 닫힘). 웹 FormationEditor.jsx 그대로 */
@@ -889,12 +942,16 @@ export default function EditorScreen() {
     },
     [hist],
   );
+  const { keepLatest } = autosave;
   const menuRename = useCallback(
     (dancerId: string, name: string) => {
       const d = ctxRef.current.doc;
-      if (d) hist.commit(updateDancers(d, [dancerId], { name }) as Doc);
+      if (!d) return;
+      const next = updateDancers(d, [dancerId], { name }) as Doc;
+      hist.commit(next);
+      keepLatest(next);
     },
-    [hist],
+    [hist, keepLatest],
   );
 
   // 웹 switchMode 그대로: 고르기 · 메뉴를 닫고, 이전 대형은 끄고, 다음 대형은 재생 모드에서만.
@@ -923,7 +980,7 @@ export default function EditorScreen() {
       // 무대를 왼쪽 끝에서 끌면 뒤로 가기 쓸기와 겹친다 → 편집 화면에선 끈다 (뒤로는 위 버튼)
       gestureEnabled: false,
       headerTitle: () => (
-        <View style={styles.barTitleWrap}>
+        <View style={styles.barTitleWrap} onStartShouldSetResponderCapture={closeMenuOnPress}>
           <Pressable onPress={() => editMode && setPrompt({ kind: "title" })} style={{ flexShrink: 1 }}>
             <Text style={styles.barTitle} numberOfLines={1}>
               {docTitle}
@@ -951,7 +1008,7 @@ export default function EditorScreen() {
       ),
       headerRight: () =>
         editMode && !focusMode ? (
-          <View style={styles.barGroup}>
+          <View style={styles.barGroup} onStartShouldSetResponderCapture={closeMenuOnPress}>
             <Pressable
               onPress={undo}
               disabled={!canUndo || playing}
@@ -976,7 +1033,7 @@ export default function EditorScreen() {
           </Pressable>
         ) : null,
     }),
-    [editMode, focusMode, docTitle, wide, saveLabel, undo, redo, canUndo, canRedo, playing, switchMode],
+    [editMode, focusMode, docTitle, wide, saveLabel, undo, redo, canUndo, canRedo, playing, switchMode, closeMenuOnPress],
   );
 
   /* 고른 사람 막대(SelectionBar memo) 콜백: 늘 같은 함수 — 끄는 프레임마다 막대가 다시 그려지지 않게 */
@@ -1116,24 +1173,23 @@ export default function EditorScreen() {
   const activeFormation = doc.formations[activeIndex] ?? formation;
   const nextFormation = doc.formations[activeIndex + 1] ?? null;
 
-  const ghost =
-    showGhost && !playing && !live?.moving && !jump && !focusMode && activeIndex > 0
-      ? doc.formations[activeIndex - 1].positions
-      : null;
+  // 웹 previousPositions 그대로: 대형을 바꾸는 중이면 떠난 자리, 이동 중이 아니면 이전 대형 (재생 중 머무를 때 · 전체 보기에서도)
+  const prevFormation = activeIndex > 0 ? doc.formations[activeIndex - 1] : null;
+  const ghost = !showGhost ? null : jump ? jump.from : !live?.moving && prevFormation ? prevFormation.positions : null;
 
   // 웹 FormationEditor.jsx nextPath 그대로:
   // 이동 중이면 출발 → 도착 전체 동선 중 지나간 앞부분(easeInOut(progress))을 잘라내어 남은 경로를 표시
   const movingFrom = live?.moving && !jump && live.fromIndex != null ? doc.formations[live.fromIndex]?.positions ?? null : null;
   const nextGhost =
-    !showNext || jump || focusMode
+    !showNext || jump
       ? null
       : movingFrom
         ? activeFormation.positions
         : nextFormation?.positions ?? null;
-  const nextFrom = !showNext || jump || focusMode ? null : movingFrom;
+  const nextFrom = !showNext || jump ? null : movingFrom;
   const nextStart = movingFrom ? easeInOut(live?.progress ?? 0) : 0;
   const nextCurves =
-    !showNext || jump || focusMode
+    !showNext || jump
       ? null
       : movingFrom
         ? activeFormation.curves ?? null
@@ -1268,7 +1324,7 @@ export default function EditorScreen() {
   // 마킹 중에도 그대로 (웹 .fmTools 는 편집 모드면 늘 보임: 칸에 맞추기를 마킹 중에도 바꿀 수 있게)
   const toolsEl = editMode && !focusMode ? (
     <DismissZone onDismiss={dismissSelection}>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.toolsScroll} contentContainerStyle={[styles.toolsRow, land && styles.toolsRowLand]}>
+    <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={styles.toolsScroll} contentContainerStyle={[styles.toolsRow, land && styles.toolsRowLand]}>
       <ToolToggle
         icon="layers-outline"
         label="이전 대형"
@@ -1332,7 +1388,7 @@ export default function EditorScreen() {
         dancers={doc.dancers}
         positions={positions}
         ghost={ghost}
-        curves={activeFormation.curves ?? null}
+        curves={jump ? null : activeFormation.curves ?? null}
         nextGhost={nextGhost}
         nextFrom={nextFrom}
         nextStart={nextStart}
@@ -1476,16 +1532,16 @@ export default function EditorScreen() {
   );
   const phoneZoomBox = (
     <View style={styles.zoomBox}>
-      <Pressable style={styles.zoomBtn} onPress={zoomOut}>
+      <Pressable style={styles.zoomBtn} onPress={zoomOut} accessibilityRole="button" accessibilityLabel="축소">
         <Text style={styles.zoomBtnText}>−</Text>
       </Pressable>
       <Pressable onPress={stageView.reset}>
         <ZoomValue store={stageView} style={styles.zoomVal} />
       </Pressable>
-      <Pressable style={styles.zoomBtn} onPress={zoomIn}>
+      <Pressable style={styles.zoomBtn} onPress={zoomIn} accessibilityRole="button" accessibilityLabel="확대">
         <Text style={styles.zoomBtnText}>+</Text>
       </Pressable>
-      <Pressable style={styles.zoomBtn} onPress={enterFocus}>
+      <Pressable style={styles.zoomBtn} onPress={enterFocus} accessibilityRole="button" accessibilityLabel="무대 전체 보기">
         <Ionicons name="scan-outline" size={14} color={colors.text} />
       </Pressable>
     </View>
@@ -1677,7 +1733,8 @@ export default function EditorScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={landscapeStrip ? EDGES_LAND : EDGES_PORTRAIT}>
+    <View style={styles.screen}>
+    <View style={screenStyle} onStartShouldSetResponderCapture={closeMenuOnPress}>
       {/* 웹 fmBar 그대로: 제목 · 재생/편집 모드 전환 · 되돌리기/다시 하기 */}
       <Stack.Screen options={screenOptions} />
 
@@ -1723,7 +1780,7 @@ export default function EditorScreen() {
               </ScrollView>
 
               {/* 웹 .fmTlDock: 재생 줄 바로 위 (bottom: 100%). 접으면 타임라인은 아래로 숨고 손잡이만 남는다 */}
-              <View style={[styles.tlDock, { bottom: landDockH }]} pointerEvents="box-none">
+              <TlFade hidden={selDocked} bottom={landDockH}>
                 <Animated.View style={tlSlideStyle} pointerEvents="box-none">
                   <View style={styles.tlHandleRow} pointerEvents="box-none">
                     <DismissZone onDismiss={dismissSelection}>
@@ -1745,7 +1802,7 @@ export default function EditorScreen() {
                     </View>
                   </DismissZone>
                 </Animated.View>
-              </View>
+              </TlFade>
 
               {/* 웹 .fmAudioDock: 맨 아래 재생 줄 (편집: AudioBar · 재생: 작은 재생 줄) */}
               <View style={styles.landDock} onLayout={onLandDockLayout}>
@@ -1776,8 +1833,8 @@ export default function EditorScreen() {
                   timeMs={timeMs}
                   endMs={playback.endMs}
                   loop={playback.loop}
-                  onPrev={() => selectFormation(Math.max(0, activeIndex - 1))}
-                  onNext={() => selectFormation(Math.min(doc.formations.length - 1, activeIndex + 1))}
+                  onPrev={() => selectFormation(activeIndex - 1)}
+                  onNext={() => selectFormation(live?.moving ? activeIndex : activeIndex + 1)}
                   onTogglePlay={togglePlayOrCount}
                   onSeek={handleTimelineSeek}
                   onSelect={selectFormation}
@@ -1891,7 +1948,7 @@ export default function EditorScreen() {
         {/* PC/패드 재생 모드 오른쪽 320px 설정 사이드바 (07-player.css @media min-width: 900px) */}
         {wide && !editMode && !focusMode ? (
           <DismissZone onDismiss={dismissSelection} style={styles.playSidebar}>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.playSidebarContent}>
+          <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.playSidebarContent}>
             <Text style={styles.sideGroupTitle}>보기</Text>
             <View style={styles.sideTiles}>
               <PlayerTile
@@ -2056,20 +2113,6 @@ export default function EditorScreen() {
         />
       ) : null}
 
-      {/* 댄서 꾹 누르기 메뉴 (웹 DancerMenu.jsx) */}
-      {dancerMenu ? (
-        <DancerMenu
-          dancers={doc.dancers.filter((d) => dancerMenu.ids.includes(d.id))}
-          x={dancerMenu.x}
-          y={dancerMenu.y}
-          onClose={closeDancerMenu}
-          onColor={(color) => menuColor(dancerMenu.ids, color)}
-          onRename={menuRename}
-          onRemove={() => removeDancersAsk(dancerMenu.ids)}
-          onPose3d={editMode ? () => openPose(dancerMenu.ids) : undefined}
-        />
-      ) : null}
-
       {dancerPanelOpen ? (
         <DancerPanelModal
           visible
@@ -2187,7 +2230,22 @@ export default function EditorScreen() {
           onSubmit={submitPrompt}
         />
       ) : null}
-    </SafeAreaView>
+    </View>
+
+      {/* 댄서 꾹 누르기 메뉴 (웹 DancerMenu.jsx): 위 칸 바깥이라 메뉴 안을 누를 땐 닫히지 않는다 */}
+      {dancerMenu ? (
+        <DancerMenu
+          dancers={doc.dancers.filter((d) => dancerMenu.ids.includes(d.id))}
+          x={dancerMenu.x}
+          y={dancerMenu.y}
+          onClose={closeDancerMenu}
+          onColor={(color) => menuColor(dancerMenu.ids, color)}
+          onRename={menuRename}
+          onRemove={() => removeDancersAsk(dancerMenu.ids)}
+          onPose3d={editMode ? () => openPose(dancerMenu.ids) : undefined}
+        />
+      ) : null}
+    </View>
   );
 }
 

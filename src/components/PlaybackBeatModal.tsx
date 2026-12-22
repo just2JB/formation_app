@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, radius } from "@/lib/theme";
@@ -19,8 +19,9 @@ import {
   tapTempo,
   tempoGrid,
 } from "@/model/formationModel";
-import { MODAL_ORIENTATIONS } from "@/lib/dialogs";
+import { MODAL_PROPS } from "@/lib/dialogs";
 import { landSheetSize, useEditorLayout } from "@/lib/useEditorLayout";
+import { useBarInsets, useKeyboardInset } from "@/lib/useKeyboardInset";
 
 export type TempoChange = { atMs: number; bpm: number; offsetMs: number };
 
@@ -96,6 +97,31 @@ export function PlaybackBeatModal({
 }: Props) {
   // 폰 가로(21-landscape.css .fmOptSheet)는 폭이 넓어도 아래 창 · 가운데 좁게 · 손잡이 없음
   const { width, height, wide, land } = useEditorLayout();
+  // 창은 그대로 두고 본문만 키보드 위까지로 줄인 뒤, BPM 칸이 가려졌으면 보이게 올린다
+  const keyboard = useKeyboardInset();
+  const popBottom = POP_BOTTOM + useBarInsets().bottom;
+  const covered = wide ? Math.max(0, keyboard - popBottom) : keyboard;
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const viewRef = useRef<ComponentRef<typeof View>>(null);
+  const bodyRef = useRef<ComponentRef<typeof View>>(null);
+  const bpmRef = useRef<ComponentRef<typeof TextInput>>(null);
+  useEffect(() => {
+    if (keyboard <= 0 || !bpmRef.current?.isFocused()) return undefined;
+    // 줄어든 배치가 화면에 반영된 뒤에 잰다
+    const t = setTimeout(() => {
+      const input = bpmRef.current;
+      const body = bodyRef.current;
+      if (!input || !body) return;
+      // 줄어든 본문의 아래 끝과 견준다 (창 높이는 안드로이드에서 시스템 막대를 뺀 값이라 쓰지 않는다)
+      viewRef.current?.measureInWindow((_vx, viewTop, _vw, viewH) =>
+        input.measureInWindow((_x, top, _w, h) => {
+          if (top + h <= viewTop + viewH - 8) return;
+          input.measureLayout(body, (_l, y) => scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }));
+        }),
+      );
+    }, 50);
+    return () => clearTimeout(t);
+  }, [keyboard]);
   const [tab, setTab] = useState<"playback" | "beat">("playback");
   const [pickedSec, setPickedSec] = useState(0);
   const [tapOpen, setTapOpen] = useState(false);
@@ -189,11 +215,14 @@ export function PlaybackBeatModal({
   const loopReady = loop.start != null && loop.end != null && loop.end > loop.start + 100;
 
   return (
-    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} supportedOrientations={MODAL_ORIENTATIONS}>
-      <View style={wide ? styles.popBackdrop : styles.sheetBackdrop}>
+    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
+      <View style={wide ? [styles.popBackdrop, { paddingBottom: popBottom }] : styles.sheetBackdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View
-          style={wide ? [styles.popPanel, { height: Math.min(580, height - 150) }] : [styles.sheetPanel, land && landSheetSize(width, height)]}
+          style={[
+            wide ? [styles.popPanel, { height: Math.min(580, height - 150) }] : [styles.sheetPanel, land && landSheetSize(width, height)],
+            covered > 0 && { paddingBottom: covered },
+          ]}
         >
           <SafeAreaView style={styles.screen} edges={wide ? [] : ["bottom"]}>
             {!wide && !land ? <View style={styles.sheetHandle} /> : null}
@@ -215,7 +244,9 @@ export function PlaybackBeatModal({
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.body}>
+        <View ref={viewRef} collapsable={false} style={styles.scrollBox}>
+        <ScrollView ref={scrollRef}>
+          <View ref={bodyRef} collapsable={false} style={styles.body}>
           {tab === "playback" ? (
             <>
               {/* 배속 */}
@@ -390,6 +421,7 @@ export function PlaybackBeatModal({
 
                 <View style={styles.rowGap}>
                   <TextInput
+                    ref={bpmRef}
                     style={styles.bpmInput}
                     value={bpmText}
                     onChangeText={setBpmText}
@@ -475,13 +507,18 @@ export function PlaybackBeatModal({
               </View>
             </>
           )}
+          </View>
         </ScrollView>
+        </View>
           </SafeAreaView>
         </View>
       </View>
     </Modal>
   );
 }
+
+/** PC/패드 말풍선이 창 아래(시스템 막대 위)에서 떨어진 거리 */
+const POP_BOTTOM = 120;
 
 const styles = StyleSheet.create({
   sheetBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" },
@@ -505,7 +542,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "flex-end",
     alignItems: "center",
-    paddingBottom: 120,
     backgroundColor: "rgba(0,0,0,0.22)",
   },
   popPanel: {
@@ -532,6 +568,7 @@ const styles = StyleSheet.create({
   tab: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.sm, paddingVertical: 9, alignItems: "center", borderWidth: 1, borderColor: colors.border },
   tabOn: { backgroundColor: colors.text, borderColor: colors.text },
   tabText: { color: colors.textSub, fontSize: 13, fontWeight: "700" },
+  scrollBox: { flex: 1 },
   body: { paddingHorizontal: 16, paddingBottom: 40, gap: 12 },
   card: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 14, gap: 10 },
   cardTitle: { color: colors.text, fontSize: 15, fontWeight: "700" },

@@ -353,7 +353,7 @@ const TimelineRuler = memo(function TimelineRuler({
 
       {ticks.map((tk) => (
         <View key={tk.ms} style={[styles.tick, tk.major && styles.tickMajor, { left: tk.ms * pxPerMs }]}>
-          {tk.major ? <Text style={styles.tickText}>{tk.label}</Text> : null}
+          {tk.major ? <Text style={styles.tickText} numberOfLines={1}>{tk.label}</Text> : null}
         </View>
       ))}
 
@@ -593,6 +593,7 @@ export const Timeline = memo(function Timeline({
       <ScrollView
         ref={scrollRef}
         horizontal
+        keyboardShouldPersistTaps="handled"
         scrollEnabled={!scrollLocked}
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={32}
@@ -739,10 +740,12 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(236,236,238,0.18)",
   },
   tickMajor: { height: 7, backgroundColor: "rgba(236,236,238,0.35)" },
+  // 너비를 정해 둔다: 안드로이드는 1px 눈금 칸 너비에 맞춰 글자를 접어 버린다
   tickText: {
     position: "absolute",
     left: 4,
     bottom: 8,
+    width: 48,
     color: colors.textSub,
     fontSize: 10,
     fontVariant: ["tabular-nums"],

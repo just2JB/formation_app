@@ -13,7 +13,7 @@ import {
   stageFloor,
 } from "@/model/formationModel";
 import type { StageSpec } from "./Stage";
-import { MODAL_ORIENTATIONS } from "@/lib/dialogs";
+import { MODAL_PROPS } from "@/lib/dialogs";
 import { landSheetSize, useEditorLayout } from "@/lib/useEditorLayout";
 
 type Props = {
@@ -136,7 +136,7 @@ export function StageSettingsModal({
   const offset = thrust?.offset ?? 0;
 
   return (
-    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} supportedOrientations={MODAL_ORIENTATIONS}>
+    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
       <View style={wide ? styles.drawerBackdrop : styles.sheetBackdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={wide ? styles.drawerPanel : [styles.sheetPanel, land && landSheetSize(width, height)]}>
