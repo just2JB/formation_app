@@ -19,6 +19,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { AddFormationModal } from "@/components/AddFormationModal";
+import { CountInNumber } from "@/components/CountInNumber";
 import { DancerMenu } from "@/components/DancerMenu";
 import { DancerPanelModal } from "@/components/DancerPanelModal";
 import { FocusBottomBar, FocusTopBar } from "@/components/FocusOverlay";
@@ -397,6 +398,9 @@ export default function EditorScreen() {
   const [countInBeats, setCountInBeats] = useSavedFlag(SETTINGS.countInBeats);
   const [beatEnabled, setBeatEnabled] = useSavedFlag(SETTINGS.beat);
   const [flashOne, setFlashOne] = useSavedFlag(SETTINGS.flashOne);
+  const [metronome, setMetronome] = useSavedFlag(SETTINGS.metronome);
+  const [musicOff, setMusicOff] = useSavedFlag(SETTINGS.musicOff);
+  const [clickVolume, setClickVolume] = useSavedSetting(SETTINGS.clickVolume);
   const [volume, setVolume] = useSavedSetting(SETTINGS.volume);
   const [rate, setRate] = useSavedSetting(SETTINGS.rate);
 
@@ -453,10 +457,17 @@ export default function EditorScreen() {
     () => (timelineDoc ? timelineDoc.tempoChanges.map((c) => ({ atMs: c.atMs, bpm: c.bpm })) : []),
     [timelineDoc],
   );
+  const grid = useMemo(
+    () => (doc?.bpm ? tempoGrid(doc.bpm, doc.beatOffsetMs, doc.tempoChanges) : null),
+    [doc?.bpm, doc?.beatOffsetMs, doc?.tempoChanges],
+  );
   const playback = usePlayback(localAudioUri, doc ? totalDurationMs(doc) : 0, {
-    bpm: doc?.bpm ?? null,
+    grid: beatEnabled ? grid : null,
+    metronome,
+    musicOff,
+    clickVolume,
     countdownSec,
-    countInBeats: countInBeats && beatEnabled,
+    countInBeats,
     volume,
     rate,
   });
@@ -482,10 +493,6 @@ export default function EditorScreen() {
     return () => cancelAnimationFrame(raf);
   }, [jump]);
 
-  const grid = useMemo(
-    () => (doc?.bpm ? tempoGrid(doc.bpm, doc.beatOffsetMs, doc.tempoChanges) : null),
-    [doc?.bpm, doc?.beatOffsetMs, doc?.tempoChanges],
-  );
   const count =
     beatEnabled && grid && timeMs >= 0 ? (gridCount(gridIndexAt(timeMs, grid), grid) as { eight: number; beat: number }) : null;
   const beatFlash = Boolean(flashOne && playing && count?.beat === 1);
@@ -609,9 +616,10 @@ export default function EditorScreen() {
     endMs: playback.endMs,
     audioUri: localAudioUri,
   });
-  // 들어보기: 박자 카운트를 켜고 카운트 없이 지금 위치부터 (웹 listenBeat. 메트로놈 소리는 아직 없다)
+  // 들어보기: 박자 카운트 · 메트로놈을 켜고 카운트 없이 지금 위치부터 (웹 listenBeat)
   const listenBeat = useCallback(() => {
     setBeatEnabled(true);
+    setMetronome(true);
     pbPlayNow();
   }, [pbPlayNow]);
 
@@ -1320,8 +1328,9 @@ export default function EditorScreen() {
 
   const playLabel = playing ? "일시정지" : counting ? "카운트 취소" : "재생";
   const togglePlayOrCount = () => {
-    if (counting) playback.cancelCountIn();
-    else if (playing) playback.pause();
+    // 박자로 셀 때는 이미 재생 중이다: 세는 도중이라도 멈춘다
+    if (playing) playback.pause();
+    else if (counting) playback.cancelCountIn();
     else playback.play();
   };
 
@@ -1467,6 +1476,7 @@ export default function EditorScreen() {
             <Text style={styles.beatBadgeText}>
               {count.eight}-{count.beat}
             </Text>
+            {metronome || musicOff ? <View style={styles.beatBadgeDot} /> : null}
           </Pressable>
         </View>
       ) : null}
@@ -1544,6 +1554,8 @@ export default function EditorScreen() {
           </Text>
         </View>
       ) : null}
+
+      {playback.countInDisplay != null ? <CountInNumber value={playback.countInDisplay} /> : null}
     </View>
   );
 
@@ -2115,14 +2127,6 @@ export default function EditorScreen() {
         ) : null}
       </View>
 
-      {/* 재생 전 카운트인 숫자 오버레이 */}
-      {playback.countInDisplay != null ? (
-        <Pressable style={styles.countInOverlay} onPress={playback.cancelCountIn}>
-          <Text style={styles.countInNum}>{playback.countInDisplay}</Text>
-          <Text style={styles.countInHint}>누르면 취소</Text>
-        </Pressable>
-      ) : null}
-
       {/* 모달들 (닫혀 있을 때는 마운트하지 않아 재생/드래그 중 불필요한 리컨실리에이션 제거) */}
       {addMenuOpen ? (
         <AddFormationModal
@@ -2238,6 +2242,12 @@ export default function EditorScreen() {
           onBeatEnabled={setBeatEnabled}
           flashOne={flashOne}
           onFlashOne={setFlashOne}
+          metronome={metronome}
+          onMetronome={setMetronome}
+          musicOff={musicOff}
+          onMusicOff={setMusicOff}
+          clickVolume={clickVolume}
+          onClickVolume={setClickVolume}
           tempo={tempo}
           bpm={doc.bpm}
           beatOffsetMs={doc.beatOffsetMs}
@@ -2584,6 +2594,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
+  // 웹 .fmBeatDock__dot: 박 소리가 켜져 있다
+  beatBadgeDot: {
+    position: "absolute",
+    top: -2,
+    right: -2,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: "#000",
+    backgroundColor: colors.ok,
+  },
   beatBadgeText: { color: colors.text, fontSize: 14, fontWeight: "800", fontVariant: ["tabular-nums"] },
   focusCornerBtn: {
     width: 30,
@@ -2813,19 +2835,4 @@ const styles = StyleSheet.create({
   pTileIconOn: { backgroundColor: colors.text },
   pTileLabel: { color: colors.text, fontSize: 11, fontWeight: "600" },
   pTileVal: { color: colors.textSub, fontSize: 10 },
-
-  // 카운트인 오버레이
-  countInOverlay: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: "rgba(11,11,12,0.78)",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-  },
-  countInNum: { color: colors.text, fontSize: 108, fontWeight: "900", fontVariant: ["tabular-nums"] },
-  countInHint: { color: colors.textSub, fontSize: 14 },
 });

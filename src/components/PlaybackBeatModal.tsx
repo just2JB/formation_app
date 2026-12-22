@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,9 +17,11 @@ import {
 } from "@/model/formationModel";
 import { BeatPanel } from "./BeatPanel";
 import type { TempoGrid } from "./BeatWave";
+import { Slider } from "./Slider";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { landSheetSize, useEditorLayout } from "@/lib/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/useKeyboardInset";
+import { SETTINGS } from "@/lib/useSavedSetting";
 
 export type PlaybackTab = "playback" | "beat";
 
@@ -46,6 +49,12 @@ type Props = {
   onBeatEnabled: (on: boolean) => void;
   flashOne: boolean;
   onFlashOne: (on: boolean) => void;
+  metronome: boolean;
+  onMetronome: (on: boolean) => void;
+  musicOff: boolean;
+  onMusicOff: (on: boolean) => void;
+  clickVolume: number;
+  onClickVolume: (next: number) => void;
   tempo: { actions: TempoActions; analyzing: boolean; message: string };
   bpm: number | null;
   beatOffsetMs: number;
@@ -63,7 +72,7 @@ type Props = {
 /**
  * 웹 PlaybackSettings.jsx + BeatModal.jsx + AudioBar(로컬) 통합 이식:
  * - 탭 1: 재생 옵션 (배속 · 구간 반복 · 재생 전 카운트 · 로컬 음원)
- * - 탭 2: 박자 카운트 (BeatPanel: BPM 자동 · 수동 찾기, 템포 구간, 파형에서 1박 맞추기 · 표시 옵션)
+ * - 탭 2: 박자 카운트 (BeatPanel: BPM 자동 · 수동 찾기, 템포 구간, 파형에서 1박 맞추기 · 표시 · 박 소리)
  */
 export function PlaybackBeatModal({
   visible,
@@ -86,6 +95,12 @@ export function PlaybackBeatModal({
   onBeatEnabled,
   flashOne,
   onFlashOne,
+  metronome,
+  onMetronome,
+  musicOff,
+  onMusicOff,
+  clickVolume,
+  onClickVolume,
   tempo,
   bpm,
   beatOffsetMs,
@@ -135,6 +150,7 @@ export function PlaybackBeatModal({
   const unit = canBeatCount && countInBeats ? "박" : "초";
   const countOptions = unit === "박" ? COUNTDOWN_OPTIONS : COUNTDOWN_OPTIONS.filter((v: number) => v !== COUNT_5678);
   const countShown = unit === "초" && countdownSec === COUNT_5678 ? 4 : countdownSec;
+  const sound: SoundMode = musicOff ? "only" : metronome ? "on" : "off";
   const loopReady = loop.start != null && loop.end != null && loop.end > loop.start + 100;
 
   return (
@@ -316,6 +332,48 @@ export function PlaybackBeatModal({
                     <Text style={[styles.toggleText, flashOne && { color: colors.bg }]}>{flashOne ? "켬" : "끔"}</Text>
                   </Pressable>
                 </View>
+                {bpm ? (
+                  <>
+                    <View style={styles.soundGroup}>
+                      <Text style={styles.groupLabel}>박 소리</Text>
+                      <View style={styles.seg} accessibilityRole="radiogroup" accessibilityLabel="박 소리">
+                        {SOUND_MODES.map(([mode, label]) => (
+                          <Pressable
+                            key={mode}
+                            style={[styles.segBtn, sound === mode && styles.segBtnOn]}
+                            accessibilityRole="radio"
+                            aria-checked={sound === mode}
+                            onPress={() => {
+                              onMetronome(mode !== "off");
+                              onMusicOff(mode === "only");
+                            }}
+                          >
+                            <Text style={[styles.segText, sound === mode && styles.segTextOn]} numberOfLines={1}>
+                              {label}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    </View>
+                    <View style={styles.soundGroup}>
+                      <Text style={styles.groupLabel}>메트로놈 볼륨</Text>
+                      <View style={[styles.volumeRow, sound === "off" && { opacity: 0.45 }]}>
+                        <Pressable
+                          style={styles.muteBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={clickVolume > 0 ? "메트로놈 음소거" : "메트로놈 소리 켜기"}
+                          onPress={() => onClickVolume(clickVolume > 0 ? 0 : SETTINGS.clickVolume.fallback)}
+                        >
+                          <Ionicons name={clickVolume > 0 ? "volume-medium-outline" : "volume-mute-outline"} size={17} color={colors.text} />
+                        </Pressable>
+                        <Slider style={{ flex: 1 }} value={clickVolume} onChange={onClickVolume} label="메트로놈 볼륨" />
+                        <Text style={styles.volumeValue}>{Math.round(clickVolume * 100)}</Text>
+                      </View>
+                    </View>
+                  </>
+                ) : (
+                  <Text style={styles.hint}>템포를 정하면 박 소리를 낼 수 있어요.</Text>
+                )}
               </View>
             </>
           )}
@@ -328,6 +386,14 @@ export function PlaybackBeatModal({
     </Modal>
   );
 }
+
+/** 박 소리: 끔 · 음악과 함께 · 음악 끄고 박 소리만 */
+type SoundMode = "off" | "on" | "only";
+const SOUND_MODES: [SoundMode, string][] = [
+  ["off", "끔"],
+  ["on", "음악 + 메트로놈"],
+  ["only", "메트로놈만"],
+];
 
 /** PC/패드 말풍선이 창 아래(시스템 막대 위)에서 떨어진 거리 */
 const POP_BOTTOM = 120;
@@ -406,4 +472,15 @@ const styles = StyleSheet.create({
   beatBodyOff: { opacity: 0.4, pointerEvents: "none" },
   flashRow: { gap: 12, paddingTop: 14, borderTopWidth: 1, borderColor: colors.border },
   flashText: { color: colors.text, fontSize: 14, marginBottom: 2 },
+  soundGroup: { gap: 8 },
+  groupLabel: { color: colors.textSub, fontSize: 12, fontWeight: "700" },
+  // 웹 .fmSeg (10-sheets.css): 둥근 알약 안에 나란히
+  seg: { flexDirection: "row", gap: 2, padding: 3, borderRadius: radius.pill, backgroundColor: "rgba(236,236,238,0.07)" },
+  segBtn: { flex: 1, minWidth: 0, minHeight: 32, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", paddingVertical: 6 },
+  segBtnOn: { backgroundColor: colors.surface, boxShadow: "0 1px 3px rgba(0,0,0,0.2)" },
+  segText: { color: colors.textSub, fontSize: 13, fontVariant: ["tabular-nums"] },
+  segTextOn: { color: colors.text, fontWeight: "700" },
+  volumeRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  muteBtn: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  volumeValue: { minWidth: 29, textAlign: "right", color: colors.text, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
 });

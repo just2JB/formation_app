@@ -18,6 +18,9 @@ export const SETTINGS = {
   countInBeats: { key: "yeogi.local.countInBeats.v1", fallback: 0, clean: oneOf([0, 1]) },
   beat: { key: "yeogi.local.beat.v1", fallback: 0, clean: oneOf([0, 1]) },
   flashOne: { key: "yeogi.local.flashOne.v1", fallback: 0, clean: oneOf([0, 1]) },
+  metronome: { key: "yeogi.local.metronome.v1", fallback: 0, clean: oneOf([0, 1]) },
+  musicOff: { key: "yeogi.local.musicOff.v1", fallback: 0, clean: oneOf([0, 1]) },
+  clickVolume: { key: "yeogi.local.clickVolume.v1", fallback: 0.7, clean: unit },
 } satisfies Record<string, Setting>;
 
 /** 숫자 설정 하나. 바꾸면 기기에 남긴다 */
