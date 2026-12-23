@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { Dimensions, useWindowDimensions } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AuthProvider } from "@/lib/AuthContext";
 import { colors } from "@/lib/theme";
 
 /** 폰 가로 화면인지. 상태 막대를 감추면 바뀌는 window 높이 대신 화면 전체 높이로 봐야 감췄다 보였다를 되풀이하지 않는다 */
@@ -12,10 +13,7 @@ function usePhoneLandscape() {
   return width > height && height <= 500;
 }
 
-/**
- * 지금은 로그인 없이 기기에 저장해서 쓴다.
- * 로그인 · 서버 저장은 나중에: src/features/, src/lib/AuthContext.tsx, src/api/ 에 만들어 둠
- */
+/** 대형은 기기에 저장하고, 로그인은 클라우드를 쓸 때만 한다 (AuthProvider 는 앱을 켤 때 서버를 부르지 않는다) */
 export default function RootLayout() {
   const phoneLandscape = usePhoneLandscape();
   return (
@@ -23,18 +21,23 @@ export default function RootLayout() {
       <SafeAreaProvider>
         {/* 안드로이드 폰 가로에선 상태 막대가 제목 줄을 덮어서 아이폰처럼 감춘다 */}
         <StatusBar style="light" hidden={phoneLandscape} />
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.bg },
-            headerShadowVisible: false,
-            headerTintColor: colors.text,
-            headerTitleStyle: { fontWeight: "700" },
-            contentStyle: { backgroundColor: colors.bg },
-          }}
-        >
-          <Stack.Screen name="index" options={{ title: "여기?" }} />
-          <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: "목록" }} />
-        </Stack>
+        <AuthProvider>
+          <Stack
+            screenOptions={{
+              headerStyle: { backgroundColor: colors.bg },
+              headerShadowVisible: false,
+              headerTintColor: colors.text,
+              headerTitleStyle: { fontWeight: "700" },
+              contentStyle: { backgroundColor: colors.bg },
+            }}
+          >
+            <Stack.Screen name="index" options={{ title: "여기?" }} />
+            <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: "목록" }} />
+            <Stack.Screen name="trash" options={{ title: "휴지통", headerBackTitle: "목록" }} />
+            <Stack.Screen name="login" options={{ title: "로그인", headerBackTitle: "뒤로" }} />
+            <Stack.Screen name="auth" options={{ headerShown: false }} />
+          </Stack>
+        </AuthProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

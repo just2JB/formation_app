@@ -6,12 +6,13 @@ import { colors } from "@/lib/theme";
 import { landSheetSize, useEditorLayout } from "@/lib/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/useKeyboardInset";
 import type { TempoActions, TempoChange } from "@/lib/useTempoEditor";
-import { gridSectionAt } from "@/model/formationModel";
+import { formatTime, gridSectionAt } from "@/model/formationModel";
 import { BeatDisplayPanel, type BeatDisplayProps } from "./BeatDisplayPanel";
 import { BeatPanel } from "./BeatPanel";
 import type { TempoGrid } from "./BeatWave";
 import { PillSwitch } from "./OptionSheet";
 import { PlaybackCards, type PlaybackCardsProps } from "./PlaybackCards";
+import { SheetTabs } from "./SheetTabs";
 
 /** 처음 여는 화면: 재생 설정 · 박자 카운트 */
 export type PlaybackTab = "playback" | "beat";
@@ -119,10 +120,15 @@ export function PlaybackBeatModal(p: Props) {
                 <PillSwitch label={beatEnabled ? "켜짐" : "꺼짐"} value={beatEnabled} tone={colors.ok} onChange={p.onBeatEnabled} />
                 <HeadButton icon="close" label="닫기" onPress={onClose} />
               </View>
-              <View style={styles.tabs} accessibilityRole="tablist">
-                <BeatTabButton text="박 맞추기" meta={bpmNow} on={tab === "sync"} onPress={() => setTab("sync")} />
-                <BeatTabButton text="표시 · 소리" on={tab === "display"} onPress={() => setTab("display")} />
-              </View>
+              <SheetTabs
+                inset={16}
+                value={tab}
+                onChange={setTab}
+                tabs={[
+                  { key: "sync", label: "박 맞추기", meta: bpmNow },
+                  { key: "display", label: "표시 · 소리" },
+                ]}
+              />
             </>
           ) : null}
           <View ref={viewRef} collapsable={false} style={styles.scrollBox}>
@@ -145,7 +151,9 @@ export function PlaybackBeatModal(p: Props) {
                     style={[styles.beat, tab === "display" && { minHeight: syncH }, !beatEnabled && styles.beatOff]}
                     onLayout={tab === "sync" ? (e) => setSyncH(e.nativeEvent.layout.height) : undefined}
                   >
-                    {tab === "sync" ? (
+                    {tab === "sync" && !p.canEdit ? (
+                      <Text style={styles.readonly}>{tempoText(bpm, p.tempoChanges)}</Text>
+                    ) : tab === "sync" ? (
                       <BeatPanel
                         tempo={p.tempo}
                         bpm={bpm}
@@ -176,6 +184,12 @@ export function PlaybackBeatModal(p: Props) {
   );
 }
 
+/** 보기 전용: 정해 둔 템포만 (웹 .fmBpm__readonly). "120 BPM → 1:32부터 98 BPM" */
+function tempoText(bpm: number | null, changes: TempoChange[]) {
+  if (!bpm) return "박자 정보가 없어요.";
+  return [`${bpm} BPM`, ...changes.map((c) => `${formatTime(c.atMs)}부터 ${c.bpm} BPM`)].join(" → ");
+}
+
 function HeadButton({ icon, label, onPress }: { icon: "chevron-back" | "close"; label: string; onPress: () => void }) {
   return (
     <Pressable
@@ -186,16 +200,6 @@ function HeadButton({ icon, label, onPress }: { icon: "chevron-back" | "close"; 
       accessibilityLabel={label}
     >
       <Ionicons name={icon} size={20} color={colors.text} />
-    </Pressable>
-  );
-}
-
-function BeatTabButton({ text, meta, on, onPress }: { text: string; meta?: number | null; on: boolean; onPress: () => void }) {
-  return (
-    <Pressable style={styles.tab} onPress={onPress} accessibilityRole="tab" aria-selected={on}>
-      <Text style={[styles.tabText, on && { color: colors.text }]}>{text}</Text>
-      {meta ? <Text style={styles.tabMeta}>{meta}</Text> : null}
-      {on ? <View style={styles.tabLine} /> : null}
     </Pressable>
   );
 }
@@ -242,16 +246,12 @@ const styles = StyleSheet.create({
   headBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   headBtnPressed: { backgroundColor: "rgba(236,236,238,0.1)" },
   title: { flex: 1, color: colors.text, fontSize: 16, fontWeight: "700" },
-  tabs: { flexDirection: "row", gap: 4, marginHorizontal: 16, borderBottomWidth: 1, borderColor: colors.surface2 },
-  tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 11, paddingHorizontal: 12 },
-  tabText: { color: colors.textSub, fontSize: 14, fontWeight: "600" },
-  tabMeta: { color: colors.textSub, fontSize: 11, fontVariant: ["tabular-nums"] },
-  tabLine: { position: "absolute", left: 8, right: 8, bottom: -1, height: 2, borderRadius: 2, backgroundColor: colors.text },
   // 내용만큼만 커지고, 넘치면 안에서 스크롤
   scrollBox: { flexShrink: 1 },
   scroll: { flexGrow: 0, flexShrink: 1 },
   cards: { gap: 10, paddingTop: 8, paddingHorizontal: 10, paddingBottom: 12 },
   cardsPop: { paddingVertical: 4, paddingHorizontal: 6 },
   beat: { paddingTop: 16, paddingHorizontal: 16, paddingBottom: 18 },
+  readonly: { color: colors.textSub, fontSize: 14, lineHeight: 21 },
   beatOff: { opacity: 0.4, pointerEvents: "none" },
 });

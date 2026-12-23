@@ -24,6 +24,8 @@ type Props = {
   onResize: (nextStage: StageSpec) => void;
   onStartMarking: () => void;
   onClearMarks: () => void;
+  /** 지우면 어떻게 되는지 (기기 · 클라우드) */
+  deleteNote: string;
   onDeleteDoc: () => void;
   onClose: () => void;
 };
@@ -120,6 +122,7 @@ export function StageSettingsModal({
   onResize,
   onStartMarking,
   onClearMarks,
+  deleteNote,
   onDeleteDoc,
   onClose,
 }: Props) {
@@ -351,7 +354,7 @@ export function StageSettingsModal({
           <Pressable
             style={styles.dangerBtn}
             onPress={() =>
-              confirmAsk("이 대형 전체 삭제", "기기에서 바로 삭제돼요. 저장한 버전도 함께 지워져요.", "삭제", () => {
+              confirmAsk("이 대형 전체 삭제", deleteNote, "삭제", () => {
                 onClose();
                 onDeleteDoc();
               })

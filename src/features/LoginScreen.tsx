@@ -1,97 +1,80 @@
-import { useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { errorMessage } from "@/api/client";
+import { useRouter } from "expo-router";
+import { openBrowserAsync } from "expo-web-browser";
+import { useEffect, useState } from "react";
+import { Platform, ScrollView, StyleSheet, Text } from "react-native";
+import { wakeServer, type Provider } from "@/api/auth";
+import { errorMessage, PRIVACY_URL } from "@/api/client";
+import { ProviderButton } from "@/components/ProviderButton";
 import { useAuth } from "@/lib/AuthContext";
-import { colors, radius } from "@/lib/theme";
+import { colors } from "@/lib/theme";
+import { useBarInsets } from "@/lib/useKeyboardInset";
 
+/** 클라우드를 쓸 때만 여는 로그인. 끝나면 보던 화면으로 돌아간다 */
 export default function LoginScreen() {
-  const { login } = useAuth();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  const { signIn } = useAuth();
+  const bars = useBarInsets();
+  const [busy, setBusy] = useState<Provider | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** iOS 에서는 늘 둔다 (App Store 심사 지침 4.8). 다른 곳에서는 서버에 키를 넣은 뒤에만 */
+  const [apple, setApple] = useState(Platform.OS === "ios");
+  const providers: Provider[] = apple ? ["kakao", "google", "apple"] : ["kakao", "google"];
 
-  const submit = async () => {
-    if (!email.trim() || !password || busy) return;
-    setBusy(true);
+  useEffect(() => {
+    // 버튼을 누르기 전에 잠든 서버도 깨워 둔다
+    wakeServer().then(
+      (ready) => ready.includes("apple") && setApple(true),
+      () => {},
+    );
+  }, []);
+
+  const start = async (provider: Provider) => {
+    setBusy(provider);
     setError(null);
+    let done = false;
     try {
-      await login(email, password);
+      done = await signIn(provider);
     } catch (e) {
       setError(errorMessage(e, "로그인하지 못했어요."));
-    } finally {
-      setBusy(false);
     }
+    setBusy(null);
+    if (!done) return;
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.wrap}>
-        <Text style={styles.brand}>여기?</Text>
-        <Text style={styles.sub}>동아리방 계정으로 로그인해 주세요</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="이메일"
-          placeholderTextColor={colors.textMuted}
-          autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          textContentType="username"
-          value={email}
-          onChangeText={setEmail}
-          returnKeyType="next"
+    <ScrollView style={[styles.screen, { marginBottom: bars.bottom }]} contentContainerStyle={styles.body}>
+      <Text style={styles.sub}>
+        대형을 클라우드에 올려 두고 다른 기기와 웹에서도 편집할 수 있어요. 기기에 저장한 대형은 로그인하지 않아도 쓸 수 있어요.
+      </Text>
+      {providers.map((provider) => (
+        <ProviderButton
+          key={provider}
+          provider={provider}
+          busy={busy === provider}
+          disabled={busy !== null}
+          onPress={() => void start(provider)}
         />
-        <TextInput
-          style={styles.input}
-          placeholder="비밀번호"
-          placeholderTextColor={colors.textMuted}
-          secureTextEntry
-          autoComplete="password"
-          textContentType="password"
-          value={password}
-          onChangeText={setPassword}
-          returnKeyType="go"
-          onSubmitEditing={submit}
-        />
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        <Pressable
-          style={({ pressed }) => [styles.button, (pressed || busy) && { opacity: 0.7 }]}
-          onPress={submit}
-          disabled={busy}
-          accessibilityRole="button"
-        >
-          {busy ? <ActivityIndicator color={colors.bg} /> : <Text style={styles.buttonText}>로그인</Text>}
-        </Pressable>
-        <Text style={styles.note}>카카오로 가입한 계정은 앱에서 아직 로그인할 수 없어요.</Text>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      ))}
+      {error ? (
+        <Text style={styles.error} accessibilityRole="alert">
+          {error}
+        </Text>
+      ) : null}
+      {busy ? <Text style={styles.note}>한동안 쓰지 않은 서버는 깨어나는 데 1분쯤 걸릴 수 있어요.</Text> : null}
+      <Text style={styles.legal} accessibilityRole="link" onPress={() => void openBrowserAsync(PRIVACY_URL)}>
+        개인정보 처리방침
+      </Text>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  wrap: { flex: 1, justifyContent: "center", paddingHorizontal: 24, gap: 12 },
-  brand: { color: colors.text, fontSize: 40, fontWeight: "800", textAlign: "center" },
-  sub: { color: colors.textSub, fontSize: 15, textAlign: "center", marginBottom: 16 },
-  input: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    color: colors.text,
-    fontSize: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  error: { color: colors.danger, fontSize: 14 },
-  button: {
-    backgroundColor: colors.text,
-    borderRadius: radius.md,
-    paddingVertical: 15,
-    alignItems: "center",
-    marginTop: 4,
-  },
-  buttonText: { color: colors.bg, fontSize: 16, fontWeight: "700" },
-  note: { color: colors.textMuted, fontSize: 13, textAlign: "center", marginTop: 8 },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  body: { flexGrow: 1, justifyContent: "center", alignSelf: "center", width: "100%", maxWidth: 440, padding: 24, gap: 12 },
+  sub: { color: colors.text, fontSize: 15, lineHeight: 23, marginBottom: 12 },
+  error: { color: colors.danger, fontSize: 14, lineHeight: 20 },
+  note: { color: colors.textSub, fontSize: 13, lineHeight: 19, marginTop: 4 },
+  legal: { alignSelf: "center", padding: 12, color: colors.textSub, fontSize: 13, textDecorationLine: "underline" },
 });

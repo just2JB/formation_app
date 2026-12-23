@@ -2,64 +2,78 @@ import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import Constants from "expo-constants";
 
 /**
- * 웹 여기?와 같은 서버(Express)를 그대로 쓴다.
- * refresh 토큰은 서버가 httpOnly 쿠키로 주고, iOS·안드로이드의 기본 쿠키 저장소가 앱을 껐다 켜도 들고 있다.
+ * 웹 여기?와 같은 서버(Express)를 그대로 쓴다. 클라우드를 쓸 때만 부른다.
+ * 로그인은 대형 앱 계정(api/auth.ts)이다. refresh 토큰은 서버가 httpOnly 쿠키로 주고, iOS·안드로이드의 기본 쿠키 저장소가 앱을 껐다 켜도 들고 있다.
  * 액세스 토큰(15분)은 메모리에만 둔다.
+ * EXPO_PUBLIC_API_URL: 개발할 때 다른 서버로 바꿔 보기 (.env 또는 명령 앞에)
  */
 export const serverUrl: string = (
-  (Constants.expoConfig?.extra?.apiUrl as string | undefined) ?? "https://manchui-backend.onrender.com"
+  process.env.EXPO_PUBLIC_API_URL ||
+  (Constants.expoConfig?.extra?.apiUrl as string | undefined) ||
+  "https://manchui-backend.onrender.com"
 ).replace(/\/$/, "");
 
+/** 대형 웹의 개인정보 처리방침. 스토어에도 같은 주소를 적는다 */
+export const PRIVACY_URL = "https://www.maaaaaaanchui.com/formation/privacy";
+
+/** 한동안 쓰지 않은 서버는 깨어나는 데 시간이 걸린다 */
+const TIMEOUT_MS = 60000;
+
 let accessToken: string | null = null;
-export const getAccessToken = () => accessToken;
 export const setAccessToken = (token: string | null) => {
   accessToken = token;
 };
 
-export type SessionUser = {
-  _id?: string;
-  id?: string;
-  username?: string;
-  nickname?: string;
-  email?: string;
-  [key: string]: unknown;
+/** 대형 앱 계정. 대형 웹과 같은 계정이다 */
+export type Account = {
+  _id: string;
+  name: string;
+  /** 로그인한 회사가 알려 주지 않으면 null */
+  email: string | null;
+  providers: string[];
+  /** 연동한 동아리 계정. 연동하면 동아리 팀의 대형도 보인다 */
+  linked: { name: string } | null;
 };
 
-type RefreshResponse = { accessToken?: string; token?: string; user?: SessionUser };
+type RefreshResponse = { accessToken?: string; token?: string };
 
-export const api = axios.create({ baseURL: serverUrl, withCredentials: true, timeout: 20000 });
+export const api = axios.create({ baseURL: serverUrl, withCredentials: true, timeout: TIMEOUT_MS });
 
-let refreshPromise: Promise<RefreshResponse> | null = null;
-let onAuthFailure: (() => void) | null = null;
-export const setAuthFailureHandler = (handler: (() => void) | null) => {
-  onAuthFailure = handler;
+let refreshPromise: Promise<void> | null = null;
+let onSignedOut: (() => void) | null = null;
+/** 서버가 로그인을 더 이어 주지 않을 때 (기간이 끝남 · 다른 기기에서 비밀번호를 바꿈) */
+export const setSignedOutHandler = (handler: (() => void) | null) => {
+  onSignedOut = handler;
 };
 
-/** refresh 토큰은 쓸 때마다 바뀌니, 동시에 여러 번 불러도 요청은 하나만 */
-export function refreshSession(): Promise<RefreshResponse> {
-  if (!refreshPromise) {
-    refreshPromise = axios
-      .post<RefreshResponse>(`${serverUrl}/api/auth/refresh`, {}, { withCredentials: true, timeout: 20000 })
-      .then(({ data }) => {
-        const token = data.accessToken || data.token;
-        if (!token) throw new Error("No access token in refresh response");
-        setAccessToken(token);
-        return data;
-      })
-      .finally(() => {
-        refreshPromise = null;
-      });
-  }
+/** 액세스 토큰을 새로 받는다. 동시에 여러 번 불러도 요청은 하나만 */
+function refreshSession(): Promise<void> {
+  refreshPromise ??= axios
+    .post<RefreshResponse>(`${serverUrl}/api/formation-auth/refresh`, {}, { withCredentials: true, timeout: TIMEOUT_MS })
+    .then(({ data }) => {
+      const token = data.accessToken || data.token;
+      if (!token) throw new Error("No access token in refresh response");
+      setAccessToken(token);
+    })
+    .catch((error) => {
+      // 연결이 끊겨 못 받은 것과, 서버가 세션을 거절한 것은 다르다: 거절일 때만 로그아웃
+      if (isSignedOut(error)) {
+        setAccessToken(null);
+        onSignedOut?.();
+      }
+      throw error;
+    })
+    .finally(() => {
+      refreshPromise = null;
+    });
   return refreshPromise;
 }
 
-const AUTH_PATHS = ["/api/auth/refresh", "/api/auth/login", "/api/auth/session", "/api/auth/logout"];
-const isAuthPath = (url = "") => AUTH_PATHS.some((p) => url.includes(p));
+/** 로그인하기 전에 부르는 주소: 토큰 없이 보내고, 401 이어도 세션을 잇지 않는다 */
+const isPublicPath = (url = "") => /\/formation-auth\/(ready|exchange|logout)$/.test(url);
 
 api.interceptors.request.use(async (config) => {
-  if (!accessToken && !isAuthPath(config.url)) {
-    await refreshSession().catch(() => {});
-  }
+  if (!accessToken && !isPublicPath(config.url)) await refreshSession();
   if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
   return config;
 });
@@ -68,28 +82,21 @@ api.interceptors.response.use(
   (res) => res,
   async (error: AxiosError) => {
     const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
-    if (!original || original._retry || error.response?.status !== 401 || isAuthPath(original.url)) {
-      throw error;
-    }
+    if (!original || original._retry || error.response?.status !== 401 || isPublicPath(original.url)) throw error;
     original._retry = true;
-    try {
-      await refreshSession();
-      return api(original);
-    } catch (refreshError) {
-      // 연결이 끊겨 못 받은 것과, 서버가 세션을 거절한 것은 다르다: 거절일 때만 로그아웃
-      if (isRejected(refreshError)) {
-        setAccessToken(null);
-        onAuthFailure?.();
-      }
-      throw refreshError;
-    }
+    await refreshSession();
+    return api(original);
   },
 );
 
-/** 서버가 답을 했고 401·403 이었나 (네트워크 오류는 false) */
-export function isRejected(error: unknown) {
-  const status = (error as AxiosError)?.response?.status;
-  return status === 401 || status === 403;
+/** 서버의 답 번호. 답을 못 받았으면 undefined */
+export function statusOf(error: unknown): number | undefined {
+  return (error as AxiosError)?.response?.status;
+}
+
+/** 서버가 로그인을 받아 주지 않았나 (네트워크 오류는 false) */
+export function isSignedOut(error: unknown) {
+  return statusOf(error) === 401;
 }
 
 export function isNetworkError(error: unknown) {
@@ -97,8 +104,12 @@ export function isNetworkError(error: unknown) {
   return Boolean(e?.isAxiosError && !e.response);
 }
 
+/** 알림에 보일 말: 서버가 준 말, 연결이 끊겼으면 그 말, 우리가 만든 오류면 그 말 */
 export function errorMessage(error: unknown, fallback = "문제가 생겼어요. 잠시 뒤 다시 해 주세요.") {
-  if (isNetworkError(error)) return "인터넷에 연결되지 않았어요.";
-  const data = (error as AxiosError<{ message?: string }>)?.response?.data;
-  return data?.message || fallback;
+  if (isNetworkError(error)) return "서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.";
+  if (axios.isAxiosError<{ message?: string }>(error)) {
+    if (isSignedOut(error) && !isPublicPath(error.config?.url)) return "로그인이 풀렸어요. 다시 로그인해 주세요.";
+    return error.response?.data?.message || fallback;
+  }
+  return (error instanceof Error && error.message) || fallback;
 }

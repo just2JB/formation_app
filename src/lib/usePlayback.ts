@@ -41,6 +41,8 @@ type PlaybackOptions = {
   rate?: number;
   /** 음원이 없을 때 여기까지는 재생한다 (같이 보는 영상의 끝) */
   tailMs?: number;
+  /** 음원이 있는데 파일을 아직 받는 중 (클라우드 대형): 재생을 누르면 받을 때까지 기다린다 */
+  fetching?: boolean;
 };
 
 /** 반복 구간의 가장 짧은 길이 (웹 MIN_LOOP_MS) */
@@ -108,7 +110,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   const [loaded, setLoaded] = useState<{ uri: string; durationMs: number } | null>(null);
   // 오류 소식은 한 번 왔다가 다음 상태에서 바로 지워진다 → 어느 음원이 실패했는지 적어 둔다. 한 번이라도 열린 음원은 실패로 보지 않는다
   const [failed, setFailed] = useState<string | null>(null);
-  const audioState: AudioState = !audioUri ? "none" : loaded?.uri === audioUri ? "ready" : failed === audioUri ? "error" : "loading";
+  const audioState: AudioState = !audioUri ? (options?.fetching ? "loading" : "none") : loaded?.uri === audioUri ? "ready" : failed === audioUri ? "error" : "loading";
 
   // 음원을 바꾸면 플레이어도 새로 생기므로 볼륨을 다시 넣는다
   useEffect(() => {

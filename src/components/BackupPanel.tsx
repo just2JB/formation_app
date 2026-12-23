@@ -1,26 +1,45 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
+import { errorMessage } from "@/api/client";
 import { confirmAsk, tell } from "@/lib/dialogs";
-import { listBackups, type BackupEntry } from "@/lib/localBackups";
-import { deleteVersion, restoreVersion, saveVersion, type Choreography } from "@/lib/localChoreo";
 import { colors } from "@/lib/theme";
 import { BACKUP_LABEL_MAX, formatWhen } from "@/model/backups";
 
-type Props = {
-  choreoId: string;
+export type BackupItem = {
+  id: string;
+  kind: "auto" | "manual";
+  label: string;
+  createdAt: number;
+  dancerCount: number;
+  formationCount: number;
+  /** 남긴 사람 (여럿이 쓰는 클라우드 대형) */
+  by?: string;
+};
+
+/** 백업을 두는 곳: 기기(localChoreo) 또는 클라우드(useCloudDoc) */
+export type BackupSource<T extends BackupItem = BackupItem> = {
+  list: () => Promise<T[]>;
+  /** 지금 저장된 모습을 이름 붙여 남긴다 */
+  save: (label: string) => Promise<void>;
+  remove: (item: T) => Promise<void>;
+  /** 그때로 되돌리고 화면까지 바꾼다 */
+  restore: (item: T) => Promise<void>;
+};
+
+type Props<T extends BackupItem> = {
+  source: BackupSource<T>;
   /** 아직 저장하지 않은 변경까지 저장한다. 다 됐으면 true */
   flushSave: () => Promise<boolean>;
-  onRestored: (item: Choreography) => void;
 };
 
 /**
  * 웹 BackupPanel.jsx 이식: 지금 버전 저장(이름 붙여 보관) · 자동 백업(10분마다, 최근 10개) · 되돌리기.
  * 되돌리기 전에 지금 모습도 자동 백업으로 남으니 되돌린 것도 다시 되돌릴 수 있다.
  */
-export function BackupPanel({ choreoId, flushSave, onRestored }: Props) {
+export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T>) {
   const { width } = useWindowDimensions();
-  const [backups, setBackups] = useState<BackupEntry[] | null>(null);
+  const [backups, setBackups] = useState<T[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [label, setLabel] = useState("");
   const [focused, setFocused] = useState(false);
@@ -35,14 +54,14 @@ export function BackupPanel({ choreoId, flushSave, onRestored }: Props) {
 
   const reload = useCallback(async () => {
     try {
-      const list = await listBackups(choreoId);
+      const list = await source.list();
       if (!alive.current) return;
       setBackups(list);
       setError(null);
-    } catch {
-      if (alive.current) setError("백업 목록을 불러오지 못했어요.");
+    } catch (err) {
+      if (alive.current) setError(errorMessage(err, "백업 목록을 불러오지 못했어요."));
     }
-  }, [choreoId]);
+  }, [source]);
   useEffect(() => {
     void reload();
   }, [reload]);
@@ -54,7 +73,7 @@ export function BackupPanel({ choreoId, flushSave, onRestored }: Props) {
     try {
       await job();
     } catch (err) {
-      tell((err instanceof Error && err.message) || failText);
+      tell(errorMessage(err, failText));
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -69,12 +88,12 @@ export function BackupPanel({ choreoId, flushSave, onRestored }: Props) {
   const save = () =>
     run(async () => {
       if (!(await flushed())) return;
-      await saveVersion(choreoId, label);
+      await source.save(label);
       setLabel("");
       await reload();
     }, "버전을 저장하지 못했어요.");
 
-  const restore = (b: BackupEntry) =>
+  const restore = (b: T) =>
     confirmAsk(
       `'${b.label || formatWhen(b.createdAt)}' 시점으로 되돌릴까요?`,
       "지금 모습은 자동 백업에 남아서 다시 돌아올 수 있어요.",
@@ -82,15 +101,15 @@ export function BackupPanel({ choreoId, flushSave, onRestored }: Props) {
       () =>
         void run(async () => {
           if (!(await flushed())) return;
-          onRestored(await restoreVersion(choreoId, b));
+          await source.restore(b);
           await reload();
         }, "되돌리지 못했어요."),
     );
 
-  const remove = (b: BackupEntry) =>
+  const remove = (b: T) =>
     confirmAsk(`'${b.label || formatWhen(b.createdAt)}' 버전을 지울까요?`, "", "지우기", () =>
       void run(async () => {
-        await deleteVersion(choreoId, b);
+        await source.remove(b);
         await reload();
       }, "지우지 못했어요."),
     );
@@ -99,7 +118,7 @@ export function BackupPanel({ choreoId, flushSave, onRestored }: Props) {
   const auto = (backups ?? []).filter((b) => b.kind === "auto");
   const small = width <= 380;
 
-  const row = (b: BackupEntry) => (
+  const row = (b: T) => (
     <View key={b.id} style={[styles.row, small && { gap: 8 }]}>
       {small ? null : (
         <View style={styles.icon}>
@@ -112,6 +131,7 @@ export function BackupPanel({ choreoId, flushSave, onRestored }: Props) {
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
           {b.label ? `${formatWhen(b.createdAt)} · ` : ""}대형 {b.formationCount} · 인원 {b.dancerCount}
+          {b.by ? ` · ${b.by}` : ""}
         </Text>
       </View>
       <View style={styles.actions}>
