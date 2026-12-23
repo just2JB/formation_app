@@ -21,7 +21,7 @@ import Svg from "react-native-svg";
 import { AddFormationModal } from "@/components/AddFormationModal";
 import { BackupPanel } from "@/components/BackupPanel";
 import { BeatDock } from "@/components/BeatDock";
-import { CountInSettings } from "@/components/CountInSettings";
+import { CountInSettings, countInShown } from "@/components/CountInSettings";
 import { CountInNumber } from "@/components/CountInNumber";
 import { DancerMenu } from "@/components/DancerMenu";
 import { DancerPanelModal } from "@/components/DancerPanelModal";
@@ -82,7 +82,6 @@ import { useStageVideo } from "@/lib/useStageVideo";
 import { useTempoEditor, type TempoChange, type TempoPatch } from "@/lib/useTempoEditor";
 import { BEAT_DISPLAYS, SETTINGS, useSavedFlag, useSavedSetting } from "@/lib/useSavedSetting";
 import {
-  COUNT_5678,
   MARK_COLORS,
   MARK_MAX,
   MARK_SHAPES,
@@ -1674,8 +1673,7 @@ export default function EditorScreen() {
 
   const currentNote = activeFormation.note ?? "";
   const canBeatCount = Boolean(beatEnabled && doc.bpm);
-  const countUnit = canBeatCount && countInBeats ? "박" : "초";
-  const countShown = countUnit === "초" && countdownSec === COUNT_5678 ? 4 : countdownSec;
+  const { unit: countUnit, value: countShown } = countInShown(countdownSec, canBeatCount && countInBeats);
   const loopReady = playback.loop.start != null && playback.loop.end != null && playback.loop.end > playback.loop.start + 100;
   // 웹 editSelShown = stageEditable && !markMode && 고른 사람 1명 이상 && !playing
   const selShown = stageEditable && !markMode && poseIds.length > 0;

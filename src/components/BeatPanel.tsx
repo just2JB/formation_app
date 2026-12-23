@@ -101,11 +101,7 @@ export function BeatPanel({
         onSeek={onSeek}
         onLock={onLock}
       />
-      <Text style={styles.hintCenter}>
-        {bpm
-          ? "구간마다 1박이 따로예요 · 1박에 재생 위치를 두고 '여기를 1박으로', 빨간 1박 선을 끌거나 − + 로 맞춰요 · 보라 선을 끌면 구간 시작이 옮겨져요"
-          : "먼저 위에서 BPM을 정해 주세요"}
-      </Text>
+      {bpm ? null : <Text style={styles.hintCenter}>먼저 위에서 BPM을 정해 주세요</Text>}
       <BeatWave
         audioUri={audioUri}
         grid={grid}
@@ -124,6 +120,13 @@ export function BeatPanel({
         onListen={onListen}
         onPause={onPause}
       />
+      {/* 웹은 파형 위에 두지만, 폰 폭에선 세 줄이 되어 막대와 파형 사이를 벌리므로 맨 아래에 */}
+      {bpm ? (
+        <Text style={[styles.hint, styles.guide]}>
+          구간마다 1박이 따로예요 · 1박에 재생 위치를 두고 '여기를 1박으로', 빨간 1박 선을 끌거나 − + 로 맞춰요 · 보라 선을 끌면 구간 시작이
+          옮겨져요
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -489,6 +492,7 @@ const styles = StyleSheet.create({
   off: { opacity: 0.4 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   hint: { color: colors.textSub, fontSize: 12 },
+  guide: { marginTop: 2, lineHeight: 17 },
   hintCenter: { color: colors.textSub, fontSize: 13, lineHeight: 18, textAlign: "center" },
   message: { color: colors.textSub, fontSize: 13, lineHeight: 18 },
 
@@ -546,12 +550,10 @@ const styles = StyleSheet.create({
     height: 36,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
+    borderRadius: 10,
+    backgroundColor: "rgba(236,236,238,0.08)",
   },
-  tapApply: { backgroundColor: colors.text, borderColor: colors.text },
+  tapApply: { backgroundColor: colors.text },
   tapBtnText: { color: colors.text, fontSize: 13, fontWeight: "600" },
 
   // .fmSecBar
@@ -579,10 +581,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
+    borderRadius: 10,
+    backgroundColor: "rgba(236,236,238,0.08)",
   },
   markText: { color: colors.text, fontSize: 13, fontWeight: "600" },
 });
