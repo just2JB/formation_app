@@ -47,7 +47,3 @@ npm test            # 대형 계산 단위 테스트 (웹과 같은 테스트)
 - **로그아웃**: 폰에 받아 둔 클라우드 대형과 음원을 지웁니다. 로그인이 풀렸을 뿐이면 지우지 않습니다.
 - 다른 서버로 시험: `EXPO_PUBLIC_API_URL=http://localhost:3900 npx expo start`. Expo Go · 웹 빌드에서 로그인하려면 돌아올 주소
   (`exp://<주소>:8081/--/auth`, `http://localhost:8081/auth`)를 그 서버의 `FORMATION_APP_RETURN_URLS` 에 적어야 합니다.
-
-## 지금 웹에만 있는 것
-
-팀 대형 새로 만들기 · 팀으로 복사, 공유 링크, 휴지통 보기 · 되살리기, 대형 댓글.

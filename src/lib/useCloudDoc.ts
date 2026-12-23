@@ -267,8 +267,6 @@ export function useCloudDoc({ id, show, peek, retry }: Options) {
     problem,
     canEdit,
     teamId,
-    /** 지금 서버에서 다른 것(댓글 · 팀원)도 받을 수 있는지 */
-    online: cloud && phase === "ready" && signedIn,
     save,
     keep,
     reopen: open,

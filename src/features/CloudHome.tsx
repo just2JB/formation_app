@@ -152,7 +152,7 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
   const startShare = (item: CloudSummary) =>
     askChoice(
       `'${item.title}' 링크로 공유`,
-      "링크를 받은 사람은 로그인하면 웹에서 이 대형을 보고 댓글을 남길 수 있어요. 고칠 수는 없어요. 영상은 이 기기에서만 보여요.",
+      "링크를 받은 사람은 로그인하면 웹에서 이 대형과 메모를 볼 수 있어요. 고칠 수는 없어요. 영상은 이 기기에서만 보여요.",
       [
         {
           text: "링크 보내기",

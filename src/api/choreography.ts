@@ -107,33 +107,6 @@ export async function purgeChoreography(id: string) {
   await api.delete(`${BASE}/${id}/purge`);
 }
 
-/* ───────── 댓글 ───────── */
-
-export type FormationComment = {
-  _id: string;
-  /** 어느 대형에 남겼는지 (안무 안의 대형 id) */
-  formationId: string;
-  text: string;
-  createdAt: string;
-  authorName: string;
-  mine: boolean;
-  canDelete: boolean;
-};
-
-export async function fetchComments(id: string) {
-  const { data } = await api.get<{ comments: FormationComment[] }>(`${BASE}/${id}/comments`);
-  return data.comments;
-}
-
-export async function addComment(id: string, formationId: string, text: string) {
-  const { data } = await api.post<{ comment: FormationComment }>(`${BASE}/${id}/comments`, { formationId, text });
-  return data.comment;
-}
-
-export async function deleteComment(id: string, commentId: string) {
-  await api.delete(`${BASE}/${id}/comments/${commentId}`);
-}
-
 /* ───────── 백업 ───────── */
 
 export type CloudBackup = {
