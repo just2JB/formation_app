@@ -25,12 +25,34 @@
     },
     "plugins": [
       "expo-router",
-      "expo-audio"
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-asset",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "대형과 같이 볼 영상을 고르려면 필요해요.",
+          "savePhotosPermission": "대형 정리표 이미지를 사진 앱에 저장하려면 필요해요.",
+          "granularPermissions": []
+        }
+      ],
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "대형과 같이 볼 영상을 고르려면 필요해요.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "scheme": "yeogi",
-    "extra": {
-      "apiUrl": "https://manchui-backend.onrender.com"
-    },
     "experiments": {
       "typedRoutes": true
     }

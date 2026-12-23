@@ -1,0 +1,119 @@
+import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useRef, type ReactNode } from "react";
+import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { MODAL_PROPS } from "@/lib/dialogs";
+import { colors } from "@/lib/theme";
+import { landSheetSize, useEditorLayout } from "@/lib/useEditorLayout";
+import { useBarInsets, useKeyboardInset } from "@/lib/useKeyboardInset";
+
+type Props = {
+  title: string;
+  /** 넓은 화면에서 붙는 벽 */
+  side?: "left" | "right";
+  onClose: () => void;
+  children: ReactNode;
+};
+
+/** 웹 EditorSheet.jsx 이식: 폰은 아래에서, 넓은 화면은 왼쪽(side="right" 면 오른쪽) 벽에서 열린다 */
+export function EditorSheet({ title, side = "left", onClose, children }: Props) {
+  const { width, height, wide, land } = useEditorLayout();
+  const insets = useBarInsets();
+  const keyboard = useKeyboardInset();
+  const right = side === "right";
+
+  // 벽 쪽에서 24 만큼 밀려 들어온다 (fmSheetLeft / fmSheetRight 0.2s)
+  const slide = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!wide) return;
+    Animated.timing(slide, {
+      toValue: 1,
+      duration: 200,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: Platform.OS !== "web",
+    }).start();
+  }, [slide, wide]);
+
+  const bottom = keyboard > 0 ? keyboard : insets.bottom;
+  const panelStyle = wide
+    ? [
+        styles.wall,
+        right ? styles.wallRight : styles.wallLeft,
+        // 노치가 있는 벽이면 그만큼 안쪽으로
+        { paddingTop: insets.top, paddingLeft: right ? 0 : insets.left, paddingRight: right ? insets.right : 0 },
+        {
+          opacity: slide,
+          transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [right ? 24 : -24, 0] }) }],
+        },
+      ]
+    : [styles.sheet, { maxHeight: Math.max(height * 0.8, 0) }, width >= 600 && !land && styles.sheetMid, land && { ...landSheetSize(width, height), height: undefined, maxHeight: height - 8 }];
+
+  return (
+    <Modal visible transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
+      <View style={[styles.backdrop, wide ? (right ? styles.toRight : styles.toLeft) : styles.toBottom]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="닫기" />
+        <Animated.View style={[panelStyle, { paddingBottom: bottom }]} accessibilityViewIsModal>
+          {wide ? null : <View style={styles.handle} />}
+          <View style={styles.head}>
+            <Text style={styles.title} accessibilityRole="header">
+              {title}
+            </Text>
+            <Pressable
+              onPress={onClose}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="닫기"
+              style={({ pressed }) => [styles.close, pressed && styles.closePressed]}
+            >
+              <Ionicons name="close" size={20} color={colors.text} />
+            </Pressable>
+          </View>
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+        </Animated.View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)" },
+  toBottom: { justifyContent: "flex-end" },
+  toLeft: { flexDirection: "row", justifyContent: "flex-start" },
+  toRight: { flexDirection: "row", justifyContent: "flex-end" },
+  sheet: {
+    width: "100%",
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    backgroundColor: colors.surface,
+    overflow: "hidden",
+  },
+  // 11-edit-polish.css (600–899px): 가운데 520
+  sheetMid: { alignSelf: "center", maxWidth: 520 },
+  wall: { width: 360, height: "100%", backgroundColor: colors.surface, overflow: "hidden" },
+  wallLeft: { borderTopRightRadius: 22, borderBottomRightRadius: 22 },
+  wallRight: { borderTopLeftRadius: 22, borderBottomLeftRadius: 22 },
+  handle: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    marginTop: 8,
+    borderRadius: 999,
+    backgroundColor: "rgba(236,236,238,0.2)",
+  },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 10,
+    paddingRight: 10,
+    paddingBottom: 4,
+    paddingLeft: 18,
+  },
+  title: { color: colors.text, fontSize: 16, fontWeight: "600" },
+  close: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  closePressed: { backgroundColor: "rgba(236,236,238,0.1)" },
+  // 내용만큼만 커지고, 넘치면 안에서 스크롤
+  scroll: { flexShrink: 1, flexGrow: 0 },
+  body: { gap: 10, paddingTop: 6, paddingHorizontal: 12, paddingBottom: 14 },
+});
