@@ -8,7 +8,8 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.just2jb.yeogi"
+      "bundleIdentifier": "com.just2jb.yeogi",
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {

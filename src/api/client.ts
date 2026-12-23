@@ -13,6 +13,9 @@ export const serverUrl: string = (
   "https://manchui-backend.onrender.com"
 ).replace(/\/$/, "");
 
+/** 대형 웹의 개인정보 처리방침. 스토어에도 같은 주소를 적는다 */
+export const PRIVACY_URL = "https://www.maaaaaaanchui.com/formation/privacy";
+
 /** 한동안 쓰지 않은 서버는 깨어나는 데 시간이 걸린다 */
 const TIMEOUT_MS = 60000;
 
@@ -25,7 +28,7 @@ export const setAccessToken = (token: string | null) => {
 export type Account = {
   _id: string;
   name: string;
-  /** 구글 · 카카오가 알려 주지 않으면 null */
+  /** 로그인한 회사가 알려 주지 않으면 null */
   email: string | null;
   providers: string[];
   /** 연동한 동아리 계정. 연동하면 동아리 팀의 대형도 보인다 */
