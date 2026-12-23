@@ -296,6 +296,8 @@ export class StageScene {
   private width = 1;
   private height = 1;
   private raf = 0;
+  /** 크기를 바꾼 뒤 더 그릴 횟수 */
+  private settle = 0;
   private dead = false;
   private paused = false;
   /** 그린 뒤에 할 일 (설정 창 자리 맞추기) */
@@ -356,6 +358,8 @@ export class StageScene {
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
     this.home();
+    // 안드로이드 GLView 는 그림을 한 번 내보낸 뒤에야 새 크기로 바뀐다: 한 번만 그리면 옛 크기 그림이 늘어난 채 남는다
+    this.settle = 3;
     this.invalidate();
   }
 
@@ -815,7 +819,10 @@ export class StageScene {
     this.renderer.render(this.scene, this.camera);
     this.gl.endFrameEXP?.();
     this.afterFrame?.();
-    if (moving) this.invalidate();
+    if (moving || this.settle > 0) {
+      this.settle = Math.max(0, this.settle - 1);
+      this.invalidate();
+    }
   };
 
   dispose() {
