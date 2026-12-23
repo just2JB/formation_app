@@ -52,8 +52,8 @@ export const dropLinks = (gone: (localId: string, link: CloudLink) => boolean) =
 const fileName = (uri: string | null | undefined) => uri?.split("/").pop() ?? null;
 
 /** 열려 있는 편집 화면: 올리는 사이 그 대형을 열었으면 화면의 문서에 붙인다 (서버에 바로 붙이면 화면의 저장과 부딪힌다) */
-const editors = new Map<string, (audioAssetId: string) => boolean>();
-export function whileEditing(id: string, attach: (audioAssetId: string) => boolean): () => void {
+const editors = new Map<string, (audioAssetId: string) => void>();
+export function whileEditing(id: string, attach: (audioAssetId: string) => void): () => void {
   editors.set(id, attach);
   return () => {
     if (editors.get(id) === attach) editors.delete(id);
@@ -69,7 +69,9 @@ async function welcome(userId: string, created: CloudChoreography): Promise<stri
 
 /** 다 올린 음원을 대형에 붙인다 */
 export async function attachAudio(userId: string, id: string, audioAssetId: string): Promise<void> {
-  if (!editors.get(id)?.(audioAssetId)) await attachInCloud(userId, id, audioAssetId);
+  const attach = editors.get(id);
+  if (attach) attach(audioAssetId);
+  else await attachInCloud(userId, id, audioAssetId);
 }
 
 /** 대형은 옮겼지만 음원은 못 옮겼을 때 알릴 말 */

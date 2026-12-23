@@ -24,7 +24,7 @@ export default function AuthReturnScreen() {
     started.current = true;
     finishReturn(params)
       .catch((error) => tell("로그인하지 못했어요.", errorMessage(error)))
-      .finally(() => router.replace(HOME));
+      .finally(() => router.dismissTo(HOME));
   }, [ready, finishReturn, params, router]);
 
   return <ActivityIndicator style={styles.wait} color={colors.text} />;

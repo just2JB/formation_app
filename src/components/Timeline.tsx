@@ -14,6 +14,7 @@ import {
 import Svg, { Circle, Polygon, Rect } from "react-native-svg";
 import { useTimelineWheel } from "@/lib/pointerInput";
 import { colors, radius } from "@/lib/theme";
+import { useBoxSize } from "@/lib/useBoxSize";
 import { useTicker } from "@/lib/useTicker";
 import type { LoopRange } from "@/model/loop";
 import type { Ticker } from "@/model/ticker";
@@ -409,7 +410,8 @@ export const Timeline = memo(function Timeline({
   onHoldPreviewEnd,
 }: Props) {
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [viewW, setViewW] = useState(0);
+  const { size, box } = useBoxSize();
+  const viewW = size.w;
   const [pxPerMs, setPxPerMs] = useState(PX_PER_MS);
   const [reorder, setReorder] = useState<ReorderState | null>(null);
   const [resizingIndex, setResizingIndex] = useState<number | null>(null);
@@ -599,8 +601,8 @@ export const Timeline = memo(function Timeline({
 
   return (
     <View
+      {...box}
       style={styles.wrap}
-      onLayout={(e) => setViewW(e.nativeEvent.layout.width)}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={(e) => {

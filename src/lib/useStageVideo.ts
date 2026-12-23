@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { tell } from "./dialogs";
-import { getStageVideo, pickStageVideo, saveStageVideo, type StageVideo } from "./localVideo";
+import { getStageVideo, pickStageVideo, saveStageVideo, stageVideos, type StageVideo } from "./localVideo";
 import type { MediaSource } from "./pickMedia";
 
 /** 영상 맞추기 막대를 끄는 동안 계속 쓰지 않게 */
@@ -8,10 +8,11 @@ const SAVE_DELAY_MS = 400;
 
 /** 이 대형에 붙인 영상 */
 export function useStageVideo(choreoId: string) {
-  const [video, setVideo] = useState<StageVideo | null>(null);
+  // 앱을 켤 때 읽어 두므로 (boot) 보통은 처음부터 있다
+  const [video, setVideo] = useState<StageVideo | null>(() => stageVideos.get()?.[choreoId] ?? null);
   /** 고른 영상을 앱에 넣는 중 */
   const [busy, setBusy] = useState(false);
-  const now = useRef<StageVideo | null>(null);
+  const now = useRef(video);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
 

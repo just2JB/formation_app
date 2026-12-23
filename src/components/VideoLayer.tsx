@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { PanResponder, Platform, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from "react-native";
+import { PanResponder, Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import { confirmAsk, tell } from "@/lib/dialogs";
 import type { StageVideo } from "@/lib/localVideo";
 import { colors } from "@/lib/theme";
+import { useBoxSize } from "@/lib/useBoxSize";
 import type { PlaybackClock } from "@/lib/usePlayback";
 import { useVideoView, type VideoSide, type VideoView } from "@/lib/useVideoView";
 import { dragSplit, floatRect, moveFloat, resizeFloat, splitKey, splitRects } from "@/model/stageVideo";
@@ -60,11 +61,8 @@ export const videoSoundOn = (video: StageVideo, hasMusic: boolean) => video.soun
  * 두 방식 모두 같은 자리의 영상 하나를 옮기기만 하므로 바꿔도 끊기지 않는다.
  */
 export function VideoLayer({ video, covered, children, ...rest }: Props) {
-  const [host, setHost] = useState<Host | null>(null);
-  const onLayout = useCallback((e: LayoutChangeEvent) => {
-    const { width: w, height: h } = e.nativeEvent.layout;
-    setHost((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
-  }, []);
+  const { size, box } = useBoxSize();
+  const host = size.w > 0 ? size : null;
   const [view, setView] = useVideoView();
   const open = useMemo(() => host && { w: host.w, h: Math.max(MIN_OPEN, host.h - covered) }, [covered, host]);
   const parts = useMemo(() => {
@@ -76,7 +74,7 @@ export function VideoLayer({ video, covered, children, ...rest }: Props) {
   }, [host, open, video, view]);
 
   return (
-    <View style={styles.fill} onLayout={onLayout}>
+    <View {...box} style={styles.fill}>
       <View style={parts ? [styles.part, parts.stage] : styles.fill}>{children}</View>
       {video && host && open ? <Placed video={video} host={open} short={host.h < SHORT_HOST} view={view} setView={setView} bar={parts?.bar ?? null} spot={parts?.video ?? null} {...rest} /> : null}
     </View>

@@ -30,6 +30,12 @@ function storeOf(userId: string) {
 /** 목록 (아직 없으면 null). 바뀌면 다시 그린다 */
 export const useCloudList = (userId: string): CloudList | null => useSaved(storeOf(userId))?.list ?? null;
 
+/** 목록에 보이던 것 (없거나 아직 읽지 않았으면 null) */
+export function peekCloudSummary(userId: string, id: string): CloudSummary | null {
+  const list = storeOf(userId).get()?.list;
+  return list ? findDoc(list, id) : null;
+}
+
 /** 지난번에 받은 목록을 기기에서 읽는다 */
 export const loadCloudList = async (userId: string): Promise<CloudList | null> => (await storeOf(userId).load()).list;
 

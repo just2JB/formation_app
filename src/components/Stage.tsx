@@ -4,6 +4,7 @@ import Svg, { Circle, G, Polygon, Rect } from "react-native-svg";
 import { placePanel } from "@/lib/placePanel";
 import { useStageView, type StageViewStore } from "@/lib/stageView";
 import { colors } from "@/lib/theme";
+import { useBoxSize } from "@/lib/useBoxSize";
 import { useFlash, useStageFrame, type Flash } from "@/lib/useStageFrame";
 import { DANCER_RADIUS, stageShape } from "@/model/formationModel";
 import type { StageFrames } from "@/model/stageFrames";
@@ -85,7 +86,7 @@ export const Stage = memo(function Stage({
   facingPanel = null,
   ...handlers
 }: Props) {
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const { size, box } = useBoxSize();
   const [panelSize, setPanelSize] = useState<{ w: number; h: number } | null>(null);
 
   const viewState = useStageView(view);
@@ -166,10 +167,6 @@ export const Stage = memo(function Stage({
     handlers,
   );
 
-  const onLayout = (e: LayoutChangeEvent) => {
-    const { width: w, height: h } = e.nativeEvent.layout;
-    setSize((prev) => (Math.abs(prev.w - w) < 0.5 && Math.abs(prev.h - h) < 0.5 ? prev : { w, h }));
-  };
   const onPanelLayout = (e: LayoutChangeEvent) => {
     const { width: w, height: h } = e.nativeEvent.layout;
     setPanelSize((prev) => (prev && Math.abs(prev.w - w) < 0.5 && Math.abs(prev.h - h) < 0.5 ? prev : { w, h }));
@@ -194,7 +191,7 @@ export const Stage = memo(function Stage({
   const sheet = { width: size.w, height: size.h, place };
 
   return (
-    <View style={styles.wrap} onLayout={onLayout}>
+    <View {...box} style={styles.wrap}>
       <View ref={touchRef} style={[StyleSheet.absoluteFill, WEB_NO_SELECT]} {...panHandlers}>
         <Animated.View style={[StyleSheet.absoluteFill, orient]} pointerEvents="none">
           {scale > 0 ? (

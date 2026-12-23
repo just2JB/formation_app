@@ -47,6 +47,9 @@ const readList = () => list;
 /** 기기 대형 목록. 최근에 고친 것부터 (아직 읽지 않았으면 null) */
 export const useDeviceList = () => useSyncExternalStore(subscribe, readList, readList);
 
+/** 목록에 보이던 것 (없거나 아직 읽지 않았으면 null) */
+export const peekSummary = (id: string): ChoreoSummary | null => list?.find((s) => s._id === id) ?? null;
+
 const saveIndex = latestOnly(() => files.write(INDEX_ID, JSON.stringify(list ?? [])));
 
 function show(next: ChoreoSummary[]) {

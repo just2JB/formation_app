@@ -11,6 +11,9 @@ import { colors } from "@/lib/theme";
 
 void SplashScreen.preventAutoHideAsync();
 
+/** 주소로 바로 열어도 아래에 목록이 있다: 뒤로 가면 앱이 꺼지지 않고 목록이 나온다 */
+export const unstable_settings = { anchor: "(tabs)" };
+
 /**
  * 켤 때 읽을 것을 다 읽었는지. 그때까지 시작 화면이 덮고 있어서, 첫 화면은 목록이 채워진 채로 보인다.
  * 웹 빌드는 덮어 둘 시작 화면이 없고 저장소도 바로 읽혀서 기다리지 않는다.

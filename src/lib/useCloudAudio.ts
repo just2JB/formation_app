@@ -5,6 +5,7 @@ import { cloudAudioFile, uploadCloudAudio } from "./cloudAudio";
 import { attachAudio, whileEditing } from "./cloudCopy";
 import { tell } from "./dialogs";
 import { deleteLocalAudioFile } from "./localAudio";
+import { useLatest } from "./useLatest";
 
 type Picked = { uri: string; name: string };
 
@@ -16,8 +17,8 @@ type Options = {
   assetId: string | null;
   /** 연 사람 */
   owner: string | null;
-  /** 음원을 바꾼다 (null 이면 연결 해제). 아직 문서가 없어 못 했으면 false */
-  onAttach: (assetId: string | null) => boolean;
+  /** 음원을 바꾼다 (null 이면 연결 해제) */
+  onAttach: (assetId: string | null) => void;
 };
 
 /**
@@ -29,8 +30,7 @@ export function useCloudAudio({ choreoId, enabled, owner, assetId, onAttach }: O
   const [failedId, setFailedId] = useState<string | null>(null);
   const [sending, setSending] = useState<(Picked & { ratio: number }) | null>(null);
   const [list, setList] = useState<AudioList | null>(null);
-  const attach = useRef(onAttach);
-  attach.current = onAttach;
+  const attachRef = useLatest(onAttach);
   /** 고르거나 영상에서 떼어 앱에 넣어 둔 파일: 화면을 떠날 때 지운다 (올린 것은 cloudAudio 가 한 벌 들고 있다) */
   const temps = useRef(new Set<string>());
   const alive = useRef(true);
@@ -49,7 +49,10 @@ export function useCloudAudio({ choreoId, enabled, owner, assetId, onAttach }: O
   }, [dropTemps]);
 
   // 떠났다가 다시 열어도, 앞의 화면이 올리던 음원이 이 화면의 문서에 붙는다
-  useEffect(() => (enabled ? whileEditing(choreoId, (id) => attach.current(id)) : undefined), [enabled, choreoId]);
+  useEffect(
+    () => (enabled ? whileEditing(choreoId, (id) => attachRef.current(id)) : undefined),
+    [enabled, choreoId, attachRef],
+  );
 
   const fileId = file?.assetId;
   const load = useCallback(async () => {
@@ -89,7 +92,7 @@ export function useCloudAudio({ choreoId, enabled, owner, assetId, onAttach }: O
         if (alive.current) {
           // 지금 틀고 있는 파일 그대로 쓴다 (주소가 바뀌면 재생이 끊긴다)
           setFile({ assetId: id, uri: picked.uri });
-          attach.current(id);
+          attachRef.current(id);
         } else if (owner) {
           // 안 되면 음원 목록에 남아 있어 다시 고를 수 있다
           await attachAudio(owner, choreoId, id).catch(() => {});
@@ -102,20 +105,20 @@ export function useCloudAudio({ choreoId, enabled, owner, assetId, onAttach }: O
         else dropTemps();
       }
     },
-    [choreoId, owner, dropTemps],
+    [choreoId, owner, dropTemps, attachRef],
   );
 
   const remove = useCallback(
     async (id: string) => {
       try {
         await deleteAudio(id);
-        if (id === assetId) attach.current(null);
+        if (id === assetId) attachRef.current(null);
         await refreshList();
       } catch (error) {
         tell(errorMessage(error, "음원을 지우지 못했어요."));
       }
     },
-    [assetId, refreshList],
+    [assetId, refreshList, attachRef],
   );
 
   const ready = assetId != null && fileId === assetId;
