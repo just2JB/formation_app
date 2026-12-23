@@ -1,8 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { StageVideo } from "@/lib/localVideo";
 import { colors } from "@/lib/theme";
+import { useTicker } from "@/lib/useTicker";
 import { formatTime } from "@/model/formationModel";
 import { VIDEO_OFFSET_MAX } from "@/model/stageVideo";
+import type { Ticker } from "@/model/ticker";
 import { Reveal } from "./Reveal";
 import { Slider } from "./Slider";
 
@@ -16,7 +18,7 @@ const STEPS: [number, string][] = [
 type Props = {
   video: StageVideo;
   /** 지금 곡 위치 */
-  timeMs: number;
+  time: Ticker;
   /** 무대가 낮다 (가로로 돌린 폰): 무대를 덜 가리게 한 줄로 */
   short: boolean;
   onOffset: (offsetMs: number) => void;
@@ -24,15 +26,19 @@ type Props = {
 };
 
 /** 영상 맞추기: 곡은 그대로 두고 영상 장면만 옮겨, 지금 곡 위치에 보일 장면을 고른다 (재생하면서도 바꿀 수 있다) */
-export function VideoSyncPanel({ video, timeMs, short, onOffset, onClose }: Props) {
-  const scene = timeMs + video.offsetMs;
+export function VideoSyncPanel({ video, time, short, onOffset, onClose }: Props) {
+  const { offsetMs } = video;
   const end = Math.max(1000, video.durationMs);
-  const set = (offsetMs: number) => onOffset(Math.min(VIDEO_OFFSET_MAX, Math.max(-VIDEO_OFFSET_MAX, Math.round(offsetMs))));
+  const now = useTicker(time, formatTime);
+  const scene = useTicker(time, (t) => (t + offsetMs < 0 ? "시작 전" : formatTime(Math.min(end, t + offsetMs))));
+  /** 슬라이더 자리 (초, 0.05초 단위) */
+  const at = useTicker(time, (t) => Math.round(Math.min(end, Math.max(0, t + offsetMs)) / 50) / 20);
+  const set = (ms: number) => onOffset(Math.min(VIDEO_OFFSET_MAX, Math.max(-VIDEO_OFFSET_MAX, Math.round(ms))));
   const step = ([ms, text]: [number, string]) => (
     <Pressable
       key={ms}
       style={({ pressed }) => [styles.step, short && styles.stepShort, pressed && styles.stepOn]}
-      onPress={() => set(video.offsetMs + ms)}
+      onPress={() => set(offsetMs + ms)}
       accessibilityRole="button"
       accessibilityLabel={`영상 ${text}`}
     >
@@ -42,14 +48,14 @@ export function VideoSyncPanel({ video, timeMs, short, onOffset, onClose }: Prop
   const slider = (
     <Slider
       style={styles.slider}
-      value={Math.min(end, Math.max(0, scene)) / 1000}
+      value={at}
       max={end / 1000}
       step={0.05}
-      onChange={(sec) => set(sec * 1000 - timeMs)}
+      onChange={(sec) => set(sec * 1000 - time.get())}
       label="보일 영상 장면"
     />
   );
-  const sceneText = <Text style={styles.scene}>{scene < 0 ? "시작 전" : formatTime(Math.min(end, scene))}</Text>;
+  const sceneText = <Text style={styles.scene}>{scene}</Text>;
   const done = (
     <Pressable style={styles.done} onPress={onClose} accessibilityRole="button">
       <Text style={styles.doneText}>완료</Text>
@@ -71,7 +77,7 @@ export function VideoSyncPanel({ video, timeMs, short, onOffset, onClose }: Prop
             <View style={styles.head}>
               <View style={styles.titles}>
                 <Text style={styles.title}>영상 맞추기</Text>
-                <Text style={styles.sub}>곡 {formatTime(timeMs)}에 보일 장면을 골라 주세요</Text>
+                <Text style={styles.sub}>곡 {now}에 보일 장면을 골라 주세요</Text>
               </View>
               {done}
             </View>

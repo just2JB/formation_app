@@ -3,7 +3,9 @@ import { memo, useCallback, useEffect, useRef, useState, type ComponentRef, type
 import { PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 import { colors, radius } from "@/lib/theme";
 import type { TempoActions, TempoChange } from "@/lib/useTempoEditor";
+import { useTicker } from "@/lib/useTicker";
 import { cleanBpm, gridSectionAt, tapTempo } from "@/model/formationModel";
+import type { Ticker } from "@/model/ticker";
 import { BeatWave, type TempoGrid } from "./BeatWave";
 
 type Section = { startMs: number; bpm: number; offsetMs: number };
@@ -17,7 +19,8 @@ type Props = {
   grid: TempoGrid | null;
   audioUri: string | null;
   durationMs: number;
-  timeMs: number;
+  /** 재생 위치. 재생 중 프레임마다 바뀌는 막대 · 파형만 구독한다 */
+  time: Ticker;
   playing: boolean;
   onSeek: (ms: number) => void;
   /** 박자 카운트를 켜고 카운트 없이 지금 위치부터 튼다 */
@@ -44,7 +47,7 @@ export function BeatPanel({
   grid,
   audioUri,
   durationMs,
-  timeMs,
+  time,
   playing,
   onSeek,
   onListen,
@@ -54,7 +57,7 @@ export function BeatPanel({
 }: Props) {
   const { actions } = tempo;
   // 고른 구간의 BPM · 1박을 고친다. 재생 위치가 다른 구간으로 넘어가면 그 구간을 고른다
-  const nowSec = grid ? gridSectionAt(timeMs, grid) : 0;
+  const nowSec = useTicker(time, (t) => (grid ? gridSectionAt(t, grid) : 0));
   const [picked, setPicked] = useState(nowSec);
   useEffect(() => setPicked(nowSec), [nowSec]);
   const count = bpm ? tempoChanges.length + 1 : 0;
@@ -96,7 +99,7 @@ export function BeatPanel({
         bpm={bpm}
         tempoChanges={tempoChanges}
         durationMs={durationMs}
-        timeMs={timeMs}
+        time={time}
         sec={sec}
         onSeek={onSeek}
         onLock={onLock}
@@ -105,7 +108,7 @@ export function BeatPanel({
       <BeatWave
         audioUri={audioUri}
         grid={grid}
-        timeMs={timeMs}
+        time={time}
         onSeek={onSeek}
         onShift={onShift}
         onMoveBoundary={onMoveBoundary}
@@ -330,7 +333,7 @@ function SectionBar({
   bpm,
   tempoChanges,
   durationMs,
-  timeMs,
+  time,
   sec,
   onSeek,
   onLock,
@@ -338,7 +341,7 @@ function SectionBar({
   bpm: number | null;
   tempoChanges: TempoChange[];
   durationMs: number;
-  timeMs: number;
+  time: Ticker;
   sec: number;
   onSeek: (ms: number) => void;
   onLock: (locked: boolean) => void;
@@ -351,6 +354,8 @@ function SectionBar({
   };
   const lock = useRef(onLock);
   lock.current = onLock;
+  const clock = useTicker(time, formatClock);
+  const headX = useTicker(time, (t) => Math.round(Math.min(1, Math.max(0, t / total)) * width));
   const startX = useRef(0);
   const [pan] = useState(() =>
     PanResponder.create({
@@ -373,18 +378,18 @@ function SectionBar({
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel="재생 위치"
-      accessibilityValue={{ text: formatClock(timeMs) }}
+      aria-valuetext={clock}
       accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
       onAccessibilityAction={(e) =>
-        onSeek(Math.min(total, Math.max(0, timeMs + (e.nativeEvent.actionName === "increment" ? 5000 : -5000))))
+        onSeek(Math.min(total, Math.max(0, time.get() + (e.nativeEvent.actionName === "increment" ? 5000 : -5000))))
       }
     >
       <View style={[styles.bar, WEB_NO_TOUCH]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} {...pan.panHandlers}>
         <Segments bpm={bpm} tempoChanges={tempoChanges} total={total} sec={sec} />
-        <View style={[styles.barHead, { left: Math.min(1, Math.max(0, timeMs / total)) * width - 1 }]} />
+        <View style={[styles.barHead, { left: headX - 1 }]} />
       </View>
       <View style={styles.times}>
-        <Text style={styles.time}>{formatClock(timeMs)}</Text>
+        <Text style={styles.time}>{clock}</Text>
         <Text style={styles.time}>{formatClock(total)}</Text>
       </View>
     </View>

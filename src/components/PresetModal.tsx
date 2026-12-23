@@ -14,6 +14,7 @@ import {
   spotsSpacingEven,
   spreadSpots,
 } from "@/model/formationModel";
+import { fixedFrames } from "@/model/stageFrames";
 import { Formation3DView } from "./Formation3DView";
 import { Stage, type Dancer, type Point, type StageSpec } from "./Stage";
 import { ZoomValue } from "./ZoomValue";
@@ -161,6 +162,7 @@ export function PresetModal({
       ) => Record<string, Point>)(spots, joined, doc.stage, basePositions, activeCenterId),
     };
   }, [item, joined, left, doc.stage, basePositions, activeCenterId, spacing, gapTarget, onlyIds]);
+  const frames = useMemo(() => fixedFrames(positions), [positions]);
 
   const gapEven = Boolean(item && spotsSpacingEven(item.spots));
   const stepSpacing = (d: number) => {
@@ -235,7 +237,7 @@ export function PresetModal({
                     <Formation3DView
                       stage={doc.stage}
                       dancers={doc.dancers}
-                      positions={positions}
+                      frames={frames}
                       ghost={compare ? basePositions : null}
                       selectedIds={selectedIds}
                       onSelect={pickCenter}
@@ -244,7 +246,7 @@ export function PresetModal({
                     <Stage
                       stage={doc.stage}
                       dancers={doc.dancers}
-                      positions={positions}
+                      frames={frames}
                       ghost={compare ? basePositions : null}
                       curves={null}
                       selectedIds={selectedIds}

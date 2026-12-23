@@ -22,7 +22,6 @@ import { errorMessage } from "@/api/client";
 import { ActionPill } from "@/components/ActionPill";
 import { AddFormationModal } from "@/components/AddFormationModal";
 import { BackupPanel, type BackupSource } from "@/components/BackupPanel";
-import { BeatDock } from "@/components/BeatDock";
 import { CountInSettings, countInShown } from "@/components/CountInSettings";
 import { CountInNumber } from "@/components/CountInNumber";
 import { DancerMenu } from "@/components/DancerMenu";
@@ -65,10 +64,14 @@ import {
 } from "@/components/Stage";
 import { StageSettingsModal } from "@/components/StageSettingsModal";
 import { TextPrompt } from "@/components/TextPrompt";
+import { TimeText } from "@/components/TimeText";
 import { Timeline } from "@/components/Timeline";
 import { TrackDecoder } from "@/components/TrackDecoder";
 import { VideoLayer, videoSoundOn } from "@/components/VideoLayer";
 import { ZoomValue } from "@/components/ZoomValue";
+import { LiveBeat, onFirstBeat } from "@/features/editor/LiveBeat";
+import { RewindButton } from "@/features/editor/RewindButton";
+import { useStageMotion } from "@/features/editor/useStageMotion";
 import { shareFile } from "@/lib/exportFile";
 import { dropKept, type CloudDoc } from "@/lib/cloudChoreo";
 import { deleteInCloud, saveToDevice, trashNote } from "@/lib/cloudCopy";
@@ -97,8 +100,10 @@ import { useEditorLayout } from "@/lib/useEditorLayout";
 import { useLeave } from "@/lib/useLeave";
 import { useBarInsets } from "@/lib/useKeyboardInset";
 import { usePlayback } from "@/lib/usePlayback";
+import type { Flash } from "@/lib/useStageFrame";
 import { useStageVideo } from "@/lib/useStageVideo";
 import { useTempoEditor, type TempoChange, type TempoPatch } from "@/lib/useTempoEditor";
+import { useTicker } from "@/lib/useTicker";
 import { BEAT_DISPLAYS, SETTINGS, useSavedFlag, useSavedSetting } from "@/lib/useSavedSetting";
 import {
   MARK_COLORS,
@@ -113,16 +118,11 @@ import {
   clampToStage,
   countInLabel,
   duplicateFormation,
-  easeInOut,
   formationLabel,
   formationTimes,
   formatRate,
   formatTime,
-  gridCount,
-  gridIndexAt,
-  gridTime,
   insertFormation,
-  interpolatePositions,
   markObject,
   moveFormation,
   pickDoc,
@@ -150,6 +150,7 @@ import {
   updateMark,
 } from "@/model/formationModel";
 import { isCloudId } from "@/model/cloudDraft";
+import { createStageFrames, fixedFrames, spotKey, spotOf } from "@/model/stageFrames";
 import { SoundError } from "@/model/videoSound";
 import useEditorHistory from "@/model/useEditorHistory";
 
@@ -181,10 +182,8 @@ type Prompt =
   | { kind: "addDancer" }
   | null;
 
-const HOLD_STEP_MS = 500;
-const JUMP_ANIM_MS = 350;
-const TWEEN_MS = 380;
 const EMPTY_IDS: string[] = [];
+const NO_FRAMES = fixedFrames({});
 
 /** 영상에서 음원을 떼지 못했을 때. quiet: 영상을 넣으면서 저절로 뗀 것이라, 소리가 없는 영상이면 알리지 않는다 */
 function tellNoSound(error: unknown, quiet = false) {
@@ -352,12 +351,6 @@ const SelDock = React.memo(function SelDock({
   );
 });
 
-type JumpState = {
-  from: Record<string, Point>;
-  t0: number;
-  curves: Record<string, CurveBend> | null;
-};
-
 export default function EditorScreen() {
   const router = useRouter();
   // 웹 NARROW_QUERY: 폰 가로(LAND_QUERY)는 폭이 넓어도 폰 배치 · 고른 사람 칸은 한 줄 띠 (21-landscape.css)
@@ -478,13 +471,13 @@ export default function EditorScreen() {
   /** 문서를 화면에 올린다 (처음 열 때 · 백업으로 되돌릴 때 · 서버에 더 새것이 있을 때). 되돌리기 기록은 비운다 */
   const showDoc = (loaded: Doc, audio = NO_AUDIO, unsaved = false) => {
     playback.pause();
-    setJump(null);
+    stopMotion();
     history.reset(loaded);
     setDeviceAudio(audio);
     setSelectedIndex((i) => Math.min(i, loaded.formations.length - 1));
     setSelectedIds([]);
     autosave.markLoaded(loaded, audio, unsaved);
-    playback.seek(Math.min(timeMs, totalDurationMs(loaded)));
+    playback.seek(Math.min(time.get(), totalDurationMs(loaded)));
   };
   const showSaved = (item: Choreography) =>
     showDoc(pickDoc(item) as Doc, { localAudioUri: item.localAudioUri ?? null, localAudioName: item.localAudioName ?? null });
@@ -525,11 +518,9 @@ export default function EditorScreen() {
     setStageTouching(false);
   }, [landLayout]);
 
-  // 대형 ↔ 대형 클릭 전환 시 경로 따라 이동하는 350ms 점프 애니메이션 (웹 FormationEditor.jsx 그대로)
-  const [jump, setJump] = useState<JumpState | null>(null);
-  const [jumpProgress, setJumpProgress] = useState(1);
-  const [tween, setTween] = useState<{ from: Record<string, Point>; t0: number } | null>(null);
-  const [tweenProgress, setTweenProgress] = useState(1);
+  // 대형 카드를 누르면 지금 보이는 자리에서 새 대형으로, 뒤집기 · 회전 · 붙여넣기는 새 자리로 미끄러진다
+  const { motion, jumpFrom, tweenFrom, stopMotion } = useStageMotion();
+  const jump = motion?.kind === "jump" ? motion : null;
 
   // 마킹 · 사물 편집
   const [markMode, setMarkMode] = useState(false);
@@ -671,77 +662,34 @@ export default function EditorScreen() {
     tailMs: video ? Math.max(0, video.durationMs - video.offsetMs) : 0,
     fetching: cloudAudio.loading,
   });
-  const { playing, counting, waiting, timeMs } = playback;
+  const { playing, counting, waiting, time } = playback;
   useAwake(playing || counting);
   // 재생 함수 중 늘 같은 것만 콜백 의존성으로 (playback 객체는 그릴 때마다 새로 생긴다)
   const { seek: pbSeek, pause: pbPause, scrub: pbScrub, playNow: pbPlayNow } = playback;
   const pauseRef = useRef(pbPause);
   pauseRef.current = pbPause;
 
-  const live = useMemo(() => (doc ? stateAt(doc, timeMs, times) : null), [doc, timeMs, times]);
-  useEffect(() => {
-    if (playing && live && live.index !== selectedIndex) setSelectedIndex(live.index);
-  }, [playing, live, selectedIndex]);
+  // 재생 위치의 대형. 재생 위치는 프레임마다 바뀌지만, 화면은 대형이 바뀌거나 이동이 시작 · 끝날 때만 다시 그린다
+  const liveKey = useTicker(time, (t) => (doc ? spotKey(doc, t, times) : -1));
+  const live = useMemo(() => (liveKey < 0 ? null : spotOf(liveKey)), [liveKey]);
+  if (playing && live && live.index !== selectedIndex) setSelectedIndex(live.index);
 
-  useEffect(() => {
-    if (!jump) return undefined;
-    let raf = 0;
-    const tick = () => {
-      const p = Math.min(1, (Date.now() - jump.t0) / JUMP_ANIM_MS);
-      setJumpProgress(p);
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else setJump(null);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [jump]);
-
-  useEffect(() => {
-    if (!tween) return undefined;
-    let raf = 0;
-    const tick = () => {
-      const p = Math.min(1, (Date.now() - tween.t0) / TWEEN_MS);
-      setTweenProgress(p);
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else setTween(null);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [tween]);
-
-  // 곡이 시작하기 전 박은 세지 않고, 첫 8카운트 앞의 박은 몇 번째인지 비운다 (웹 beatNow)
-  const beatIndex = beatEnabled && grid ? gridIndexAt(timeMs, grid) : null;
-  const count =
-    beatIndex != null && grid && gridTime(beatIndex, grid) >= 0
-      ? (gridCount(beatIndex, grid) as { eight: number; beat: number })
-      : null;
-  const beatFlash = Boolean(flashOne && playing && count?.beat === 1);
+  /** 8카운트 첫 박마다 무대 테두리를 반짝인다 */
+  const flash = useMemo<Flash | null>(
+    () => (flashOne && playing && beatEnabled && grid ? { time, on: (ms) => onFirstBeat(ms, grid) } : null),
+    [flashOne, playing, beatEnabled, grid, time],
+  );
 
   const editMode = mode === "edit";
   const index = doc ? Math.min(selectedIndex, doc.formations.length - 1) : 0;
   const activeIndex = doc ? (playing || !editMode || live?.moving ? (live?.index ?? index) : index) : 0;
 
-  // 타임라인 기준 위치 (재생 중이거나 이동 구간에 멈춰 있으면 휜 동선 보간)
-  const timelinePositions = useMemo<Record<string, Point>>(() => {
-    if (!doc) return {};
-    const cur = doc.formations[activeIndex] ?? doc.formations[0];
-    if (!cur) return {};
-    if (live?.moving && live.fromIndex != null) {
-      const fromPos = doc.formations[live.fromIndex]?.positions;
-      if (fromPos) {
-        return interpolatePositions(fromPos, cur.positions, live.progress, cur.curves) as Record<string, Point>;
-      }
-    }
-    return cur.positions;
-  }, [doc, activeIndex, live?.moving, live?.fromIndex, live?.progress]);
-
-  // 대형 카드 클릭 시 현재 보이는 자리 → 새 대형으로 경로를 따라 350ms 이동
-  // 뒤집기 · 회전 · 붙여넣기는 0.38초 동안 자리 바뀜을 보여 준다 (웹 .fmStage--tween)
-  const positions = useMemo<Record<string, Point>>(() => {
-    if (jump) return interpolatePositions(jump.from, timelinePositions, jumpProgress, jump.curves) as Record<string, Point>;
-    if (tween) return interpolatePositions(tween.from, timelinePositions, tweenProgress, null) as Record<string, Point>;
-    return timelinePositions;
-  }, [jump, jumpProgress, timelinePositions, tween, tweenProgress]);
+  // 무대에 보일 자리 (이동 구간이면 휜 동선 위). 프레임마다 바뀌는 값이라 무대가 직접 구독한다
+  const follow = playing || !editMode;
+  const frames = useMemo(
+    () => (doc ? createStageFrames({ doc, times, time, index, follow, motion }) : NO_FRAMES),
+    [doc, times, time, index, follow, motion],
+  );
 
   // 되돌리기로 사라진 사람은 고른 사람에서도 뺀다 (웹 visibleSelection)
   const dancersList = doc?.dancers;
@@ -765,12 +713,11 @@ export default function EditorScreen() {
     dragBefore,
     live,
     jump,
-    positions,
+    frames,
     selectedIds,
     poseIds,
     copiedPositions,
     selectedMarkId,
-    timeMs,
     view3d,
   });
   ctxRef.current = {
@@ -785,21 +732,18 @@ export default function EditorScreen() {
     dragBefore,
     live,
     jump,
-    positions,
+    frames,
     selectedIds,
     poseIds,
     copiedPositions,
     selectedMarkId,
-    timeMs,
     view3d,
   };
 
   /** 다음에 바뀌는 자리는 지금 보이는 곳에서 부드럽게 옮겨 간다 (웹 animateNext) */
   const animateNext = useCallback(() => {
-    if (ctxRef.current.playing) return;
-    setTween({ from: ctxRef.current.positions, t0: Date.now() });
-    setTweenProgress(0);
-  }, []);
+    if (!ctxRef.current.playing) tweenFrom(ctxRef.current.frames.get().positions);
+  }, [tweenFrom]);
 
   const selectFormation = useCallback(
     (targetRaw: number) => {
@@ -807,8 +751,8 @@ export default function EditorScreen() {
       if (!C.doc) return;
       const target = Math.min(Math.max(0, targetRaw), C.doc.formations.length - 1);
       if (target === C.activeIndex && !C.live?.moving && !C.jump) return;
-      setTween(null);
-      if (!C.playing) {
+      if (C.playing) stopMotion();
+      else {
         // 바로 옆 대형으로 넘어갈 때는 저장된 휜 동선을 그대로 따라간다 (웹 FormationEditor.jsx 그대로)
         const settled = !C.live?.moving && !C.jump;
         const curves =
@@ -817,11 +761,20 @@ export default function EditorScreen() {
             : settled && target === C.activeIndex - 1
               ? (C.doc.formations[C.activeIndex]?.curves ?? null)
               : null;
-        setJump({ from: C.positions, t0: Date.now(), curves });
-        setJumpProgress(0);
+        jumpFrom(C.frames.get().positions, curves);
       }
       setSelectedIndex(target);
       pbSeek(C.times[target]?.arrive ?? 0);
+    },
+    [jumpFrom, pbSeek, stopMotion],
+  );
+
+  /** 대형을 넣고 빼고 옮긴 뒤 그 대형으로 간다. 다 도착한 때로 가야 그 대형 모습이 보인다 (웹 goToFormation) */
+  const goToFormation = useCallback(
+    (next: Doc, targetRaw: number) => {
+      const target = Math.min(Math.max(0, targetRaw), next.formations.length - 1);
+      setSelectedIndex(target);
+      pbSeek(formationTimes(next)[target].arrive);
     },
     [pbSeek],
   );
@@ -830,11 +783,11 @@ export default function EditorScreen() {
   const scrubByUser = useCallback(
     (ms: number) => {
       const C = ctxRef.current;
-      setJump(null);
+      stopMotion();
       pbScrub(ms);
       if (C.doc && !C.playing) setSelectedIndex(stateAt(C.doc, ms, C.times).index);
     },
-    [pbScrub],
+    [pbScrub, stopMotion],
   );
 
   // 박자 창: 템포 · 구간 편집 (웹 beatProps). 늦게 끝나는 분석도 있어 늘 최신 문서에 넣는다
@@ -844,7 +797,7 @@ export default function EditorScreen() {
       const d = ctxRef.current.doc;
       if (d) hist.commit({ ...d, ...patch });
     },
-    getTimeMs: () => ctxRef.current.timeMs,
+    getTimeMs: time.get,
     endMs: playback.endMs,
     audioUri: localAudioUri,
   });
@@ -1101,11 +1054,9 @@ export default function EditorScreen() {
       if (!d || from === to) return;
       const next = moveFormation(d, from, to) as Doc;
       hist.commit(next);
-      setSelectedIndex(to);
-      const nextTimes = formationTimes(next);
-      pbSeek(nextTimes[to]?.arrive ?? 0);
+      goToFormation(next, to);
     },
-    [hist, pbSeek],
+    [goToFormation, hist],
   );
 
   const duplicateAt = useCallback(
@@ -1114,13 +1065,10 @@ export default function EditorScreen() {
       if (!d) return;
       const next = duplicateFormation(d, srcIndex) as Doc;
       if (next === d) return tell("대형을 더 넣을 수 없어요");
-      const target = srcIndex + 1;
       hist.commit(next);
-      setSelectedIndex(target);
-      const nextTimes = formationTimes(next);
-      pbSeek(nextTimes[target]?.arrive ?? 0);
+      goToFormation(next, srcIndex + 1);
     },
-    [hist, pbSeek],
+    [goToFormation, hist],
   );
 
   const deleteAt = useCallback(
@@ -1129,11 +1077,12 @@ export default function EditorScreen() {
       if (!d || d.formations.length <= 1) return;
       const f = d.formations[targetIndex];
       confirmAsk(`${formationLabel(f, targetIndex)} 삭제`, "", "삭제", () => {
-        hist.commit(removeFormation(d, targetIndex) as Doc);
-        setSelectedIndex(Math.max(0, targetIndex - 1));
+        const next = removeFormation(d, targetIndex) as Doc;
+        hist.commit(next);
+        goToFormation(next, targetIndex - 1);
       });
     },
-    [hist],
+    [goToFormation, hist],
   );
 
   const openCardMenu = useCallback(
@@ -1153,8 +1102,9 @@ export default function EditorScreen() {
     if (!cur?.formations[i]) return;
     const d = name == null ? cur : (renameFormation(cur, i, name) as Doc);
     const move = (to: number) => {
-      hist.commit(moveFormation(d, i, to) as Doc);
-      setSelectedIndex(to);
+      const next = moveFormation(d, i, to) as Doc;
+      hist.commit(next);
+      goToFormation(next, to);
     };
     if (action === "copy") return duplicateAt(i, d);
     if (action === "prev") return move(i - 1);
@@ -1240,14 +1190,14 @@ export default function EditorScreen() {
   const switchMode = useCallback(
     (nextMode: "edit" | "play") => {
       if (!tall || mirrored) stageView.reset();
-      setJump(null);
+      stopMotion();
       setMarkMode(false);
       setSelectedIds(EMPTY_IDS);
       setDancerMenu(null);
       setPoseKey(null);
       setMode(nextMode);
     },
-    [stageView, tall, mirrored],
+    [stageView, stopMotion, tall, mirrored],
   );
 
   /* 웹 fmBar: 제목 · 재생/편집 전환 · 되돌리기/다시 하기. 메모: 재생 · 끄는 프레임마다 헤더를 다시 설정하지 않게 */
@@ -1594,7 +1544,7 @@ export default function EditorScreen() {
   const ghost = !showGhost ? null : jump ? jump.from : !live?.moving && prevFormation ? prevFormation.positions : null;
 
   // 웹 FormationEditor.jsx nextPath 그대로:
-  // 이동 중이면 출발 → 도착 전체 동선 중 지나간 앞부분(easeInOut(progress))을 잘라내어 남은 경로를 표시
+  // 이동 중이면 출발 → 도착 전체 동선 중 지나간 앞부분(frames 의 passed)을 잘라내어 남은 경로를 표시
   const movingFrom = live?.moving && !jump && live.fromIndex != null ? doc.formations[live.fromIndex]?.positions ?? null : null;
   const nextGhost =
     !showNext || jump
@@ -1603,7 +1553,6 @@ export default function EditorScreen() {
         ? activeFormation.positions
         : nextFormation?.positions ?? null;
   const nextFrom = !showNext || jump ? null : movingFrom;
-  const nextStart = movingFrom ? easeInOut(live?.progress ?? 0) : 0;
   const nextCurves =
     !showNext || jump
       ? null
@@ -1841,11 +1790,8 @@ export default function EditorScreen() {
     selectFormation,
   };
 
-  // 다음 대형으로 움직이기 시작할 때까지 남은 초. 이동 중이거나 마지막 대형이면 없음
-  const secondsToNext =
-    focusMode && !live?.moving && activeIndex < doc.formations.length - 1 && times[activeIndex]
-      ? Math.max(0, Math.ceil((times[activeIndex].end - timeMs) / 1000))
-      : null;
+  /** 다음 대형으로 움직이기 시작하는 때. 이동 중이거나 마지막 대형이면 없음 */
+  const leaveMs = !live?.moving && activeIndex < doc.formations.length - 1 ? (times[activeIndex]?.end ?? null) : null;
 
   const currentNote = activeFormation.note ?? "";
   /** 보기만 하는 사람에게는 메모가 있을 때만 */
@@ -1961,7 +1907,7 @@ export default function EditorScreen() {
         video={video && !video.hidden ? video : null}
         covered={stageCovered}
         clock={playback.clock}
-        timeMs={timeMs}
+        time={time}
         rate={rate}
         volume={volume}
         hasMusic={Boolean(localAudioUri)}
@@ -1977,7 +1923,7 @@ export default function EditorScreen() {
           <Formation3DView
             stage={doc.stage}
             dancers={doc.dancers}
-            positions={positions}
+            frames={frames}
             ghost={ghost}
             curves={jump ? null : activeFormation.curves ?? null}
             nextGhost={nextGhost}
@@ -1993,18 +1939,17 @@ export default function EditorScreen() {
             onCurveLongPress={onCurveLongPress}
             facingRing={facingRing}
             facingPanel={poseDocked ? null : posePanel}
-            beatFlash={beatFlash}
+            flash={flash}
           />
         ) : (
           <Stage
             stage={doc.stage}
             dancers={doc.dancers}
-            positions={positions}
+            frames={frames}
             ghost={ghost}
             curves={jump ? null : activeFormation.curves ?? null}
             nextGhost={nextGhost}
             nextFrom={nextFrom}
-            nextStart={nextStart}
             nextCurves={nextCurves}
             selectedIds={poseIds}
             view={stageView}
@@ -2014,7 +1959,7 @@ export default function EditorScreen() {
             multiSelectMode={editMode && multiSelectMode}
             markMode={markMode}
             selectedMarkId={selectedMarkId}
-            beatFlash={beatFlash}
+            flash={flash}
             onSelectionChange={onSelectionChange}
             onDragMove={onDragMove}
             onDragEnd={onDragEnd}
@@ -2033,9 +1978,9 @@ export default function EditorScreen() {
         )}
 
         {/* 웹 .fmStageWrap 안: 전체 보기 · 마킹 중에도 보인다 */}
-        <BeatDock
-          eight={count && count.eight >= 1 ? count.eight : null}
-          beat={count?.beat ?? null}
+        <LiveBeat
+          time={time}
+          grid={beatEnabled ? grid : null}
           display={BEAT_DISPLAYS[beatDisplay][0]}
           enabled={beatEnabled}
           bpm={doc.bpm}
@@ -2051,7 +1996,8 @@ export default function EditorScreen() {
               label={formationLabel(activeFormation, activeIndex)}
               note={currentNote}
               moving={Boolean(live?.moving)}
-              secondsToNext={secondsToNext}
+              time={time}
+              leaveMs={leaveMs}
               narrow={width < 600}
             />
             <FocusPlay
@@ -2061,7 +2007,7 @@ export default function EditorScreen() {
               playing={playing}
               counting={counting}
               waiting={waiting}
-              timeMs={timeMs}
+              time={time}
               endMs={playback.endMs}
               tight={width <= 420}
               onPrev={() => selectFormation(activeIndex - 1)}
@@ -2242,7 +2188,7 @@ export default function EditorScreen() {
       formations={timelineDoc!.formations}
       times={timelineTimes}
       endMs={playback.endMs}
-      timeMs={timeMs}
+      time={time}
       playing={playing}
       selectedIndex={activeIndex}
       canEdit={editMode && !playing && !markMode}
@@ -2276,20 +2222,12 @@ export default function EditorScreen() {
 
   const phoneAudioDockEl = (
     <View style={[styles.audioDock, land && styles.audioDockLand]}>
-      <Text style={styles.audioTime}>
-        {formatTime(timeMs)} <Text style={styles.audioTimeTotal}>/ {formatTime(playback.endMs)}</Text>
-      </Text>
+      <TimeText time={time} style={styles.audioTime}>
+        <Text style={styles.audioTimeTotal}> / {formatTime(playback.endMs)}</Text>
+      </TimeText>
 
       <View style={styles.audioControls}>
-        <Pressable
-          style={[styles.rewindBtn, timeMs <= 0 && !playing && !counting && { opacity: 0.3 }]}
-          disabled={timeMs <= 0 && !playing && !counting}
-          onPress={rewind}
-          accessibilityRole="button"
-          accessibilityLabel="처음으로"
-        >
-          <Ionicons name="play-skip-back" size={16} color={colors.text} />
-        </Pressable>
+        <RewindButton time={time} busy={playing || counting} style={styles.rewindBtn} onPress={rewind} />
         <Pressable
           style={styles.audioPlayBtn}
           onPress={togglePlayOrCount}
@@ -2324,7 +2262,7 @@ export default function EditorScreen() {
       formations={timelineDoc!.formations}
       times={timelineTimes}
       endMs={playback.endMs}
-      timeMs={timeMs}
+      time={time}
       playing={playing}
       selectedIndex={activeIndex}
       canEdit={false}
@@ -2350,19 +2288,17 @@ export default function EditorScreen() {
   // 폰 세로는 편집 모드와 같은 재생 줄(phoneAudioDockEl)을 쓴다
   const playTransportEl = (
     <View style={[styles.playerTransport, land && styles.playerTransportLand]}>
-      <Text style={[styles.playerTime, land && styles.playerTimeLand]}>{formatTime(timeMs)}</Text>
+      <TimeText time={time} style={[styles.playerTime, land && styles.playerTimeLand]} />
       <View style={styles.playerButtons}>
         <RateQuickButton rate={rate} onOpen={openQuick} />
         <LoopQuickButton on={playback.loop.on} onOpen={openQuick} />
-        <Pressable
-          style={[styles.sideBtn, land && styles.sideBtnLand, timeMs <= 0 && !playing && !counting && { opacity: 0.35 }]}
-          disabled={timeMs <= 0 && !playing && !counting}
+        <RewindButton
+          time={time}
+          busy={playing || counting}
+          size={land ? 16 : 18}
+          style={[styles.sideBtn, land && styles.sideBtnLand]}
           onPress={rewind}
-          accessibilityRole="button"
-          accessibilityLabel="처음으로"
-        >
-          <Ionicons name="play-skip-back" size={land ? 16 : 18} color={colors.text} />
-        </Pressable>
+        />
         <Pressable
           style={[styles.bigPlayBtn, land && styles.bigPlayBtnLand]}
           onPress={togglePlayOrCount}
@@ -2528,21 +2464,13 @@ export default function EditorScreen() {
                   {actionsDeckEl}
 
                   <View style={[styles.audioDock, styles.audioDockWide]}>
-                    <Text style={styles.audioTime}>
-                      {formatTime(timeMs)} <Text style={styles.audioTimeTotal}>/ {formatTime(playback.endMs)}</Text>
-                    </Text>
+                    <TimeText time={time} style={styles.audioTime}>
+                      <Text style={styles.audioTimeTotal}> / {formatTime(playback.endMs)}</Text>
+                    </TimeText>
 
                     <View style={styles.audioControls}>
                       <LoopQuickButton on={playback.loop.on} onOpen={openQuick} />
-                      <Pressable
-                        style={[styles.rewindBtn, timeMs <= 0 && !playing && !counting && { opacity: 0.3 }]}
-                        disabled={timeMs <= 0 && !playing && !counting}
-                        onPress={rewind}
-                        accessibilityRole="button"
-                        accessibilityLabel="처음으로"
-                      >
-                        <Ionicons name="play-skip-back" size={16} color={colors.text} />
-                      </Pressable>
+                      <RewindButton time={time} busy={playing || counting} style={styles.rewindBtn} onPress={rewind} />
                       <Pressable
                         style={styles.audioPlayBtn}
                         onPress={togglePlayOrCount}
@@ -2575,7 +2503,7 @@ export default function EditorScreen() {
                     formations={timelineDoc!.formations}
                     times={timelineTimes}
                     endMs={playback.endMs}
-                    timeMs={timeMs}
+                    time={time}
                     playing={playing}
                     selectedIndex={activeIndex}
                     canEdit={!playing && !markMode}
@@ -2771,11 +2699,8 @@ export default function EditorScreen() {
               const lastIdx = doc.formations.length - 1;
               const next = insertFormation(doc, lastIdx, nextPositions, doc.formations[lastIdx].holdMs) as Doc;
               if (next === doc) return tell("대형을 더 넣을 수 없어요");
-              const target = lastIdx + 1;
               commit(next);
-              setSelectedIndex(target);
-              const nextTimes = formationTimes(next);
-              playback.seek(nextTimes[target]?.arrive ?? 0);
+              goToFormation(next, lastIdx + 1);
             }
           }}
           onClose={() => setPresetTarget(null)}
@@ -2926,7 +2851,7 @@ export default function EditorScreen() {
           grid={grid}
           audioUri={localAudioUri}
           durationMs={playback.endMs}
-          timeMs={timeMs}
+          time={time}
           playing={playing}
           onSeek={scrubByUser}
           onListen={listenBeat}

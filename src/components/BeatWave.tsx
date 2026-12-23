@@ -3,7 +3,9 @@ import { PanResponder, Platform, StyleSheet, Text, View, type ViewStyle } from "
 import Svg, { G, Path, Rect, Text as SvgText } from "react-native-svg";
 import { colors } from "@/lib/theme";
 import { useTrack } from "@/lib/trackAnalysis";
+import { useTicker } from "@/lib/useTicker";
 import { gridCount, gridIndexAt, gridSectionAt, gridTime } from "@/model/formationModel";
+import type { Ticker } from "@/model/ticker";
 import { PEAKS_PER_SEC } from "@/model/trackDecoder";
 
 const HEIGHT = 112;
@@ -119,7 +121,8 @@ type Props = {
   audioUri: string | null;
   /** tempoGrid() 결과 (템포 구간 포함, 없으면 null) */
   grid: TempoGrid | null;
-  timeMs: number;
+  /** 재생 위치. 파형이 따라 흐르므로 이 칸만 프레임마다 다시 그린다 */
+  time: Ticker;
   onSeek: (ms: number) => void;
   onShift: (sec: number, deltaMs: number) => void;
   onMoveBoundary: (sec: number, atMs: number) => void;
@@ -134,7 +137,8 @@ type Props = {
  * - 그 밖을 끌기: 파형을 밀어 재생 위치 이동 · 짧게 누르기: 그 자리로 이동
  * 보이는 범위는 재생 위치를 따라간다 (재생 위치가 왼쪽 1/3).
  */
-export function BeatWave({ audioUri, grid, timeMs, onSeek, onShift, onMoveBoundary, onLock }: Props) {
+export function BeatWave({ audioUri, grid, time, onSeek, onShift, onMoveBoundary, onLock }: Props) {
+  const timeMs = useTicker(time, Math.round);
   const { status, track } = useTrack(audioUri);
   const [width, setWidth] = useState(0);
   // 1박 선 끌기 중: 그 구간 박만 delta 만큼 밀어 그린다

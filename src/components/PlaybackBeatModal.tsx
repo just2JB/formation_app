@@ -6,7 +6,9 @@ import { colors } from "@/lib/theme";
 import { landSheetSize, useEditorLayout } from "@/lib/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/useKeyboardInset";
 import type { TempoActions, TempoChange } from "@/lib/useTempoEditor";
+import { useTicker } from "@/lib/useTicker";
 import { formatTime, gridSectionAt } from "@/model/formationModel";
+import type { Ticker } from "@/model/ticker";
 import { BeatDisplayPanel, type BeatDisplayProps } from "./BeatDisplayPanel";
 import { BeatPanel } from "./BeatPanel";
 import type { TempoGrid } from "./BeatWave";
@@ -30,7 +32,8 @@ type Props = Omit<PlaybackCardsProps, "bpmNow" | "onOpenBeat"> &
     grid: TempoGrid | null;
     audioUri: string | null;
     durationMs: number;
-    timeMs: number;
+    /** 재생 위치 */
+    time: Ticker;
     playing: boolean;
     onSeek: (ms: number) => void;
     onListen: () => void;
@@ -46,7 +49,7 @@ type BeatTab = "sync" | "display";
  * 웹은 박자 카운트를 시트 위에 따로 띄우지만, 앱은 같은 시트 안에서 넘어갔다가 뒤로 돌아온다.
  */
 export function PlaybackBeatModal(p: Props) {
-  const { visible, initialTab, onClose, beatEnabled, bpm, grid, timeMs } = p;
+  const { visible, initialTab, onClose, beatEnabled, bpm, grid, time } = p;
   // 폰 가로(21-landscape.css .fmOptSheet)는 폭이 넓어도 아래 창 · 가운데 좁게 · 손잡이 없음
   const { width, height, wide, land } = useEditorLayout();
   const [view, setView] = useState(initialTab);
@@ -87,7 +90,7 @@ export function PlaybackBeatModal(p: Props) {
   // 탭을 오갈 때 시트 높이가 달라져 탭 단추가 움직이지 않게, 짧은 탭도 박 맞추기만큼 차지한다
   const [syncH, setSyncH] = useState(0);
 
-  const bpmNow = grid ? grid[gridSectionAt(timeMs, grid)].bpm : bpm;
+  const bpmNow = useTicker(time, (t) => (grid ? grid[gridSectionAt(t, grid)].bpm : bpm));
 
   return (
     <Modal
@@ -162,7 +165,7 @@ export function PlaybackBeatModal(p: Props) {
                         grid={grid}
                         audioUri={p.audioUri}
                         durationMs={p.durationMs}
-                        timeMs={timeMs}
+                        time={time}
                         playing={p.playing}
                         onSeek={p.onSeek}
                         onListen={p.onListen}

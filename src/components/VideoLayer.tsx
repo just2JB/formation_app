@@ -6,6 +6,7 @@ import { colors } from "@/lib/theme";
 import type { PlaybackClock } from "@/lib/usePlayback";
 import { useVideoView, type VideoSide, type VideoView } from "@/lib/useVideoView";
 import { dragSplit, floatRect, moveFloat, resizeFloat, splitKey, splitRects } from "@/model/stageVideo";
+import type { Ticker } from "@/model/ticker";
 import { PopMenu, type PopMenuItem } from "./PopMenu";
 import { VideoLayoutGlyph } from "./VideoLayoutGlyph";
 import { VideoSyncPanel } from "./VideoSyncPanel";
@@ -17,7 +18,8 @@ type Props = {
   /** 무대 아래쪽이 다른 것(폰 가로의 타임라인)에 덮인 높이. 영상은 덮이지 않은 곳에만 놓는다 */
   covered: number;
   clock: PlaybackClock;
-  timeMs: number;
+  /** 재생 위치 (영상 맞추기 창) */
+  time: Ticker;
   rate: number;
   volume: number;
   /** 연결한 음원이 있다 */
@@ -94,7 +96,7 @@ type PlacedProps = Omit<Props, "children" | "video" | "covered"> & {
 };
 
 function Placed(props: PlacedProps) {
-  const { video, host, view, bar, spot, clock, timeMs, rate, volume, hasMusic, musicOff, syncing, onSyncing } = props;
+  const { video, host, view, bar, spot, clock, time, rate, volume, hasMusic, musicOff, syncing, onSyncing } = props;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const live = useRef(props);
   live.current = props;
@@ -220,7 +222,7 @@ function Placed(props: PlacedProps) {
       {syncing ? (
         <VideoSyncPanel
           video={video}
-          timeMs={timeMs}
+          time={time}
           short={props.short}
           onOffset={(offsetMs) => props.onPatch({ offsetMs })}
           onClose={() => onSyncing(false)}
@@ -266,7 +268,9 @@ function SplitBar({ host, view, bar, setView }: { host: Host; view: VideoView; b
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel="영상과 무대 비율"
-      accessibilityValue={{ min: 20, max: 80, now: Math.round((ratio ?? split.ratio) * 100) }}
+      aria-valuemin={20}
+      aria-valuemax={80}
+      aria-valuenow={Math.round((ratio ?? split.ratio) * 100)}
       accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
       onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === "increment" ? 0.05 : -0.05)}
       {...pan.panHandlers}

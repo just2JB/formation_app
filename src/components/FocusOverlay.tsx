@@ -2,11 +2,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "@/lib/theme";
+import { useTicker } from "@/lib/useTicker";
 import { formatTime } from "@/model/formationModel";
+import type { Ticker } from "@/model/ticker";
 import { MovingTag } from "./MovingTag";
 import { PlayIcon } from "./PlayIcon";
 import { Reveal } from "./Reveal";
 import { Slider } from "./Slider";
+import { TimeText } from "./TimeText";
 
 /** 재생 조절 알약이 차지하는 높이: 줌 알약 · 고른 사람 막대는 이 위로 올린다 (웹 bottom: 96px) */
 export const FOCUS_LIFT = 96;
@@ -17,14 +20,25 @@ type NameProps = {
   label: string;
   note: string;
   moving: boolean;
-  /** 다음 대형으로 움직이기 시작할 때까지 남은 초 (없으면 null) */
-  secondsToNext: number | null;
+  time: Ticker;
+  /** 다음 대형으로 움직이기 시작하는 때. 이동 중이거나 마지막 대형이면 null */
+  leaveMs: number | null;
   /** 좁은 화면(< 600): 오른쪽 위 박자 카운트와 안 겹치게 이름을 왼쪽 위로 */
   narrow: boolean;
 };
 
+/** 다음 대형으로 움직이기까지 남은 초 */
+function SecondsLeft({ time, leaveMs }: { time: Ticker; leaveMs: number }) {
+  const sec = useTicker(time, (t) => Math.max(0, Math.ceil((leaveMs - t) / 1000)));
+  return (
+    <View style={styles.left}>
+      <Text style={styles.leftText}>{sec}초</Text>
+    </View>
+  );
+}
+
 /** 웹 FocusOverlay.jsx 위쪽: 무대 위에 떠 있는 대형 이름 · 메모. 이름이 바뀔 때만 다시 그린다 */
-export const FocusName = memo(function FocusName({ index, count, label, note, moving, secondsToNext, narrow }: NameProps) {
+export const FocusName = memo(function FocusName({ index, count, label, note, moving, time, leaveMs, narrow }: NameProps) {
   return (
     <>
       <View style={[styles.nameWrap, narrow && styles.nameWrapNarrow]} pointerEvents="none">
@@ -37,11 +51,7 @@ export const FocusName = memo(function FocusName({ index, count, label, note, mo
             {label}
           </Text>
           {moving ? <MovingTag /> : null}
-          {secondsToNext != null ? (
-            <View style={styles.left}>
-              <Text style={styles.leftText}>{secondsToNext}초</Text>
-            </View>
-          ) : null}
+          {leaveMs != null ? <SecondsLeft time={time} leaveMs={leaveMs} /> : null}
         </Reveal>
       </View>
       {note ? (
@@ -62,7 +72,8 @@ type PlayProps = {
   playing: boolean;
   counting: boolean;
   waiting: boolean;
-  timeMs: number;
+  /** 재생 위치 */
+  time: Ticker;
   endMs: number;
   /** 화면 폭 420 이하: 전체 길이를 숨긴다 */
   tight: boolean;
@@ -72,6 +83,12 @@ type PlayProps = {
   onScrub: (ms: number) => void;
 };
 
+/** 재생 위치 막대. 0.1초마다만 다시 그린다 */
+function FocusSeek({ time, endMs, onScrub }: Pick<PlayProps, "time" | "endMs" | "onScrub">) {
+  const at = useTicker(time, (t) => Math.round(Math.min(t, endMs) / 100) * 100);
+  return <Slider value={at} onChange={onScrub} max={Math.max(1, endMs)} step={10} label="재생 위치" style={styles.seek} />;
+}
+
 /** 웹 FocusOverlay.jsx 아래쪽: 무대 위 재생 조절 알약 */
 export function FocusPlay({
   index,
@@ -80,7 +97,7 @@ export function FocusPlay({
   playing,
   counting,
   waiting,
-  timeMs,
+  time,
   endMs,
   tight,
   onPrev,
@@ -120,12 +137,11 @@ export function FocusPlay({
           >
             <Ionicons name="chevron-forward" size={17} color={colors.text} />
           </Pressable>
-          <Text style={styles.time}>
-            {formatTime(timeMs)}
+          <TimeText time={time} style={styles.time}>
             {tight ? null : <Text style={styles.timeTotal}> / {formatTime(endMs)}</Text>}
-          </Text>
+          </TimeText>
         </View>
-        <Slider value={Math.min(timeMs, endMs)} onChange={onScrub} max={Math.max(1, endMs)} step={10} label="재생 위치" style={styles.seek} />
+        <FocusSeek time={time} endMs={endMs} onScrub={onScrub} />
       </Reveal>
     </View>
   );

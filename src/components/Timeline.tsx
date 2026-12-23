@@ -14,7 +14,9 @@ import {
 import Svg, { Circle, Polygon, Rect } from "react-native-svg";
 import { useTimelineWheel } from "@/lib/pointerInput";
 import { colors, radius } from "@/lib/theme";
+import { useTicker } from "@/lib/useTicker";
 import type { LoopRange } from "@/model/loop";
+import type { Ticker } from "@/model/ticker";
 import {
   MIN_HOLD_MS,
   formationLabel,
@@ -67,7 +69,8 @@ type Props = {
   formations: FormationItem[];
   times: { start: number; arrive: number; end: number }[];
   endMs: number;
-  timeMs: number;
+  /** 재생 위치. 타임라인을 다시 그리지 않고 스크롤만 옮기도록 직접 구독한다 */
+  time: Ticker;
   playing?: boolean;
   selectedIndex: number;
   canEdit: boolean;
@@ -388,7 +391,7 @@ export const Timeline = memo(function Timeline({
   formations,
   times,
   endMs,
-  timeMs,
+  time,
   playing = false,
   selectedIndex,
   canEdit,
@@ -450,19 +453,24 @@ export const Timeline = memo(function Timeline({
     onHoldPreviewEnd,
   };
 
-  // timeMs가 바깥(재생·선택·줌 변경)에서 바뀌면 스크롤 위치를 가운데 선에 맞춤
+  // 재생 위치가 바깥(재생·선택·줌 변경)에서 바뀌면 스크롤 위치를 가운데 선에 맞춤
   useEffect(() => {
-    if (draggingScrollRef.current || reorder || resizingIndex != null || viewW <= 0) return;
-    const targetX = Math.max(0, timeMs * pxPerMs);
-    if (Math.abs(targetX - lastScrollXRef.current) < 2) return;
-    const now = Date.now();
-    if (playing && now - lastScrollAtRef.current < 32) return;
-    lastScrollXRef.current = targetX;
-    lastScrollAtRef.current = now;
-    scrollXRef.current = targetX;
-    programmaticXRef.current = targetX;
-    scrollRef.current?.scrollTo({ x: targetX, animated: false });
-  }, [timeMs, viewW, pxPerMs, playing, reorder, resizingIndex]);
+    if (reorder || resizingIndex != null || viewW <= 0) return undefined;
+    const sync = () => {
+      if (draggingScrollRef.current) return;
+      const targetX = Math.max(0, time.get() * pxPerMs);
+      if (Math.abs(targetX - lastScrollXRef.current) < 2) return;
+      const now = Date.now();
+      if (playing && now - lastScrollAtRef.current < 32) return;
+      lastScrollXRef.current = targetX;
+      lastScrollAtRef.current = now;
+      scrollXRef.current = targetX;
+      programmaticXRef.current = targetX;
+      scrollRef.current?.scrollTo({ x: targetX, animated: false });
+    };
+    sync();
+    return time.subscribe(sync);
+  }, [time, viewW, pxPerMs, playing, reorder, resizingIndex]);
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = e.nativeEvent.contentOffset.x;
@@ -586,7 +594,7 @@ export const Timeline = memo(function Timeline({
   }, [reorder, stage, dancers, formations]);
 
   const trackTotalW = Math.max(contentWidth, lastEndMs * pxPerMs + (canEdit ? 76 : 0));
-  const atEnd = times.length === 0 || timeMs >= lastEndMs - 1;
+  const atEnd = useTicker(time, (t) => t >= lastEndMs - 1) || times.length === 0;
   const scrollLocked = Boolean(reorder) || resizingIndex != null;
 
   return (

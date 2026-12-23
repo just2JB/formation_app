@@ -1,11 +1,14 @@
-import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { setAudioModeAsync, useAudioPlayer, type AudioPlayer } from "expo-audio";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "react-native";
 import type { TempoGrid } from "@/components/BeatWave";
 import { planCountIn } from "@/model/clickTrack";
 import { COUNT_5678, countInLength, countInNumber, gridCount, gridIndexAt } from "@/model/formationModel";
 import { NO_LOOP, activeLoop, loopStartPoint, withLoopOn, withLoopPoint, type LoopRange } from "@/model/loop";
+import { createSongClock } from "@/model/songClock";
+import { createTicker } from "@/model/ticker";
 import { untilReady, useClickPlayer, type CountInPlan } from "./useClickPlayer";
+import { useLatest } from "./useLatest";
 
 export type AudioState = "none" | "loading" | "ready" | "error";
 /** 재생 프레임마다 다시 그리지 않고 지금 곡 위치를 볼 때 (영상이 따라가기) */
@@ -47,9 +50,20 @@ const SCRUB_RESUME_MS = 180;
 /** 음원이 열렸는지 재생기에 묻는 간격 */
 const OPEN_LOOK_MS = 100;
 
+/** 재생기 값 바꾸기. 화면을 떠나 정리된 재생기는 값을 넣으면 오류를 낸다 */
+function tune(player: AudioPlayer, part: Partial<Pick<AudioPlayer, "volume" | "muted" | "shouldCorrectPitch">>) {
+  try {
+    Object.assign(player, part);
+  } catch {
+    /* ignore */
+  }
+}
+
 /**
  * 재생 시계. 로컬 음원 URI가 있으면 음원 위치가 시계, 없으면 앱 안 시계.
  * 배속(피치 유지) · 구간 반복(A-B) · 메트로놈 · 재생 전 카운트인(초 / 박자 · 4/8/5·6·7·8) 지원.
+ *
+ * 재생 위치는 프레임마다 바뀌므로 상태(state)가 아니라 time 으로 준다: 필요한 곳만 구독한다 (useTicker).
  */
 export function usePlayback(audioUri: string | null, formationsEndMs: number, options?: PlaybackOptions) {
   const grid = options?.grid ?? null;
@@ -63,18 +77,14 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
 
   const player = useAudioPlayer(audioUri ? { uri: audioUri } : null, { updateInterval: 100 });
 
-  const [timeMs, setTimeMs] = useState(0);
+  const [time] = useState(() => createTicker(0));
   const [playing, setPlaying] = useState(false);
   const [loop, setLoop] = useState<LoopRange>(NO_LOOP);
   const [countInDisplay, setCountInDisplay] = useState<number | null>(null);
 
-  const timeRef = useRef(0);
-  const rateRef = useRef(rate);
-  rateRef.current = rate;
-  const countdownRef = useRef(countdownSec);
-  countdownRef.current = countdownSec;
-  const loopRef = useRef(loop);
-  loopRef.current = loop;
+  const rateRef = useLatest(rate);
+  const countdownRef = useLatest(countdownSec);
+  const loopRef = useLatest(loop);
   const frame = useRef<number | null>(null);
   const clockStart = useRef({ wall: 0, at: 0 });
   const countTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -107,8 +117,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
 
   // 음원을 바꾸면 플레이어도 새로 생기므로 볼륨을 다시 넣는다
   useEffect(() => {
-    player.volume = volume;
-    player.muted = musicOff;
+    tune(player, { volume, muted: musicOff });
   }, [player, volume, musicOff]);
 
   useEffect(() => {
@@ -149,43 +158,43 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   const audioReady = audioState === "ready";
   const audioDurationMs = audioReady && loaded ? loaded.durationMs : 0;
   const endMs = Math.max(formationsEndMs, audioDurationMs, audioUri ? 0 : (options?.tailMs ?? 0));
-  const endRef = useRef(endMs);
-  endRef.current = endMs;
+  const endRef = useLatest(endMs);
   /** 음원 끝 (음원이 없거나 길이를 모르면 Infinity) */
-  const audioEndRef = useRef(Infinity);
-  audioEndRef.current = audioDurationMs > 0 ? audioDurationMs : Infinity;
+  const audioEndRef = useLatest(audioDurationMs > 0 ? audioDurationMs : Infinity);
 
   const clicks = useClickPlayer({ grid, metronome, rate, endMs, level: clickVolume });
-  const beat = useRef({ grid, metronome, countInBeats, rate });
-  beat.current = { grid, metronome, countInBeats, rate };
+  const beatRef = useLatest({ grid, metronome, countInBeats, rate });
   /** 박자로 세는 중이면 그 계획 */
   const countIn = useRef<CountInPlan | null>(null);
   const lastCount = useRef<number | null>(null);
   /** 재생기들이 틀 준비를 하는 중 (그동안 시계는 멈춰 둔다) */
   const holding = useRef(false);
 
+  /** 앱 안 시계의 곡 시각 */
+  const innerNow = useCallback(() => clockStart.current.at + (Date.now() - clockStart.current.wall) * rateRef.current, [rateRef]);
+  /** 재생기가 말하는 지금 곡 시각. 박 소리를 맞출 때처럼 정확해야 할 때만 쓴다 (안드로이드는 물을 때마다 잠깐 멈춘다) */
+  const heardNow = useCallback(() => (audioReady ? player.currentTime * 1000 : innerNow()), [audioReady, innerNow, player]);
+  const songClock = useMemo(() => createSongClock(() => player.currentTime * 1000), [player]);
   /** 지금 곡 시각 (재생 중) */
   const songNow = useCallback(
-    () => (audioReady ? player.currentTime * 1000 : clockStart.current.at + (Date.now() - clockStart.current.wall) * rateRef.current),
-    [audioReady, player],
+    () => (audioReady ? songClock.read(rateRef.current) : innerNow()),
+    [audioReady, innerNow, rateRef, songClock],
   );
 
-  const songNowRef = useRef(songNow);
-  songNowRef.current = songNow;
-  const audioReadyRef = useRef(audioReady);
-  audioReadyRef.current = audioReady;
+  const songNowRef = useLatest(songNow);
+  const audioReadyRef = useLatest(audioReady);
   const clock = useMemo<PlaybackClock>(() => {
     const running = () => frame.current != null && !holding.current && !moving.current;
     return {
       running,
-      now: () => (running() ? songNowRef.current() : timeRef.current),
+      now: () => (running() ? songNowRef.current() : time.get()),
       nudge: (ms) => {
-        if (!running() || audioReadyRef.current || beat.current.metronome || countIn.current) return false;
+        if (!running() || audioReadyRef.current || beatRef.current.metronome || countIn.current) return false;
         clockStart.current.at += ms;
         return true;
       },
     };
-  }, []);
+  }, [audioReadyRef, beatRef, songNowRef, time]);
 
   /** 앱 안 시계를 조금 옮긴다 */
   const nudgeClock = useCallback((ms: number) => {
@@ -194,9 +203,9 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
 
   /** 재생 중에 박 소리 설정이 바뀌었을 때: 새 박 소리로 끼어들거나 끈다 */
   const rejoinClicks = useCallback(() => {
-    if (beat.current.metronome || countIn.current) clicks.join(songNow, countIn.current).catch(() => {});
+    if (beatRef.current.metronome || countIn.current) clicks.join(heardNow, countIn.current).catch(() => {});
     else clicks.stop();
-  }, [clicks, songNow]);
+  }, [beatRef, clicks, heardNow]);
 
   const stopFrame = useCallback(() => {
     startNo.current += 1;
@@ -240,30 +249,34 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
         if (moving.current !== no) return;
         moving.current = 0;
         parked.current = ms;
+        songClock.reset();
       };
       // 허용 오차 0: iOS 는 주지 않으면 가까운 자리로 대충 옮겨 박이 어긋난다
       return player.seekTo(ms / 1000, 0, 0).then(done, done);
     },
-    [player],
+    [player, songClock],
   );
+  const playAudio = useCallback(() => {
+    songClock.reset();
+    player.play();
+  }, [player, songClock]);
 
+  /** 위치만 옮긴다. 대형을 막 늘렸으면 endMs 는 아직 옛 길이라 여기서 끝을 자르지 않는다 */
   const seek = useCallback(
     (ms: number) => {
-      const t = Math.min(Math.max(0, ms), endRef.current);
-      timeRef.current = t;
-      setTimeMs(t);
+      const t = Math.max(0, ms);
+      time.set(t);
       clockStart.current = { wall: Date.now(), at: t };
       if (audioReady) void moveAudio(t);
     },
-    [audioReady, moveAudio],
+    [audioReady, moveAudio, time],
   );
 
   /** 재생기를 모두 그 위치에 준비시킨 뒤 한꺼번에 튼다 */
   const tickRef = useRef(() => {});
   const startAt = useCallback(
     async (start: number, plan: CountInPlan | null) => {
-      timeRef.current = start;
-      setTimeMs(start);
+      time.set(start);
       stopFrame();
       const no = startNo.current;
       holding.current = true;
@@ -273,7 +286,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
       setPlaying(true);
       frame.current = requestAnimationFrame(tickRef.current);
 
-      const before = beat.current;
+      const before = beatRef.current;
       const withClicks = before.metronome || plan != null;
       const ready: Promise<unknown>[] = [];
       if (audioReady) {
@@ -288,7 +301,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
       if (startNo.current !== no) return;
       parked.current = null;
       if (withClicks) clicks.start();
-      if (audioReady) player.play();
+      if (audioReady) playAudio();
       let from = start;
       if (withClicks && !audioReady) {
         from = Math.max(start, await clicks.sounding().catch(() => start));
@@ -300,10 +313,10 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
       slowTimer.current = null;
       setWaiting(false);
       // 준비하는 사이 설정이 바뀌었다 (들어보기는 메트로놈을 켜면서 바로 튼다)
-      const after = beat.current;
+      const after = beatRef.current;
       if (after.grid !== before.grid || after.metronome !== before.metronome || after.rate !== before.rate) rejoinClicks();
     },
-    [audioReady, clicks, moveAudio, player, rejoinClicks, stopFrame],
+    [audioReady, beatRef, clicks, moveAudio, playAudio, player, rateRef, rejoinClicks, stopFrame, time],
   );
 
   /** 초로 세는 시작 카운트: 멈춘 채 세고 끝나면 start 부터 (웹 countBySeconds) */
@@ -324,7 +337,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
       const sounded = await clicks.startCount(total).catch(() => 0);
       if (startNo.current !== no || !countTimer.current) return;
       const t0 = Date.now() - sounded;
-      if (beat.current.metronome) clicks.prepare(start, null).catch(() => {});
+      if (beatRef.current.metronome) clicks.prepare(start, null).catch(() => {});
       let k = 0;
       const next = () => {
         k += 1;
@@ -339,33 +352,33 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
       };
       countTimer.current = setTimeout(next, t0 + 1000 - Date.now());
     },
-    [audioReady, clicks, player, seek, startAt, stopFrame],
+    [audioReady, beatRef, clicks, countdownRef, player, seek, startAt, stopFrame],
   );
 
   /** start 부터 시작 카운트를 세고 튼다. 안 세면 false */
   const startCounted = useCallback(
     (start: number) => {
       if (countdownRef.current <= 0) return false;
-      const { grid: g, countInBeats: byBeat } = beat.current;
+      const { grid: g, countInBeats: byBeat } = beatRef.current;
       const plan = byBeat ? planCountIn({ grid: g, startAt: start, endMs: endRef.current, option: countdownRef.current }) : null;
       if (plan) void startAt(plan.from, plan.countIn);
       else void countBySeconds(start);
       return true;
     },
-    [countBySeconds, startAt],
+    [beatRef, countBySeconds, countdownRef, endRef, startAt],
   );
 
   const tick = useCallback(() => {
     if (holding.current || (audioReady && moving.current)) {
-      frame.current = requestAnimationFrame(tick);
+      frame.current = requestAnimationFrame(tickRef.current);
       return;
     }
-    let t = songNow();
+    let t = Math.min(songNow(), audioReady ? audioEndRef.current : Infinity);
 
     // 박자로 세는 중: 실제 재생 시각으로 센다
     const plan = countIn.current;
     if (plan) {
-      const g = beat.current.grid;
+      const g = beatRef.current.grid;
       if (!g || t >= plan.until - 15) {
         countIn.current = null;
         setCountInDisplay(null);
@@ -379,7 +392,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
         }
       }
     }
-    clicks.follow(songNow, audioReady ? undefined : nudgeClock);
+    clicks.follow(heardNow, audioReady ? undefined : nudgeClock);
 
     // 옮기기 전에 끝난 소식이 늦게 오기도 해서 위치도 같이 본다
     const audioEnded = audioReady && ended.current && (audioEndRef.current === Infinity || t >= audioEndRef.current - 1000);
@@ -387,48 +400,65 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
     if (L && (t >= L.end || t >= endRef.current || audioEnded)) {
       // 시작 카운트를 켜 뒀으면 되돌 때도 센다
       if (startCounted(L.start)) return;
-      if (beat.current.metronome) {
+      if (beatRef.current.metronome) {
         void startAt(L.start, null);
         return;
       }
-      timeRef.current = L.start;
-      setTimeMs(L.start);
+      time.set(L.start);
       if (audioReady) {
         const no = startNo.current;
         // 끝까지 나온 음원은 멈춰 있으니 옮긴 뒤 다시 튼다
         void moveAudio(L.start).then(() => {
           if (startNo.current !== no) return;
           parked.current = null;
-          player.play();
+          playAudio();
         });
       } else {
         clockStart.current = { wall: Date.now(), at: L.start };
       }
-      frame.current = requestAnimationFrame(tick);
+      frame.current = requestAnimationFrame(tickRef.current);
       return;
     }
 
     // 음원이 대형보다 짧아도 음원이 끝나면 멈춘다 (웹과 같게)
     if (t >= endRef.current || audioEnded) {
+      if (audioEnded && audioEndRef.current < Infinity) t = audioEndRef.current;
       t = Math.min(t, endRef.current);
-      timeRef.current = t;
-      setTimeMs(t);
+      time.set(t);
       stopFrame();
       if (audioReady) player.pause();
       setPlaying(false);
       return;
     }
-    timeRef.current = t;
-    setTimeMs(t);
-    frame.current = requestAnimationFrame(tick);
-  }, [audioReady, clicks, moveAudio, nudgeClock, player, songNow, startAt, startCounted, stopFrame]);
-  tickRef.current = tick;
+    time.set(t);
+    frame.current = requestAnimationFrame(tickRef.current);
+  }, [
+    audioEndRef,
+    audioReady,
+    beatRef,
+    clicks,
+    endRef,
+    heardNow,
+    loopRef,
+    moveAudio,
+    nudgeClock,
+    playAudio,
+    player,
+    songNow,
+    startAt,
+    startCounted,
+    stopFrame,
+    time,
+  ]);
+  useLayoutEffect(() => {
+    tickRef.current = tick;
+  });
 
   /** 재생 버튼을 눌렀을 때 시작할 자리: 끝이면 처음, 반복 구간 밖이면 반복 시작 */
   const startPoint = useCallback(() => {
-    const t = timeRef.current;
+    const t = time.get();
     return loopStartPoint(t >= audioEndRef.current - 50 ? 0 : t, loopRef.current, endRef.current);
-  }, []);
+  }, [audioEndRef, endRef, loopRef, time]);
 
   const audioLoading = audioState === "loading";
   const play = useCallback(() => {
@@ -497,31 +527,31 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
         scrubTimer.current = setTimeout(() => {
           scrubTimer.current = null;
           // 웹처럼 놓은 자리에서 그대로 (반복 구간을 따지지 않는다)
-          if (timeRef.current >= Math.min(endRef.current, audioEndRef.current)) setPlaying(false);
-          else void startAt(timeRef.current, null);
+          if (time.get() >= Math.min(endRef.current, audioEndRef.current)) setPlaying(false);
+          else void startAt(time.get(), null);
         }, SCRUB_RESUME_MS);
       }
-      seek(ms);
+      seek(Math.min(ms, endRef.current));
     },
-    [audioReady, cancelCountIn, player, seek, startAt, stopFrame],
+    [audioEndRef, audioReady, cancelCountIn, endRef, player, seek, startAt, stopFrame, time],
   );
 
   // 배속을 바꾸면 앱 안 시계는 지금 위치에서 다시 재고, 음원은 속도만 바꾼다 (음원을 바꿨을 때도 다시 넣는다)
   useEffect(() => {
-    clockStart.current = { wall: Date.now(), at: timeRef.current };
+    clockStart.current = { wall: Date.now(), at: time.get() };
     if (!audioReady) return;
-    try {
-      player.shouldCorrectPitch = true;
-    } catch {
-      /* ignore */
-    }
+    tune(player, { shouldCorrectPitch: true });
     player.setPlaybackRate(rate, "high");
-  }, [audioReady, player, rate]);
+    if (frame.current != null) songClock.read(rate);
+  }, [audioReady, player, rate, songClock, time]);
 
-  const setLoopPoint = useCallback((which: "start" | "end") => {
-    const at = timeRef.current;
-    setLoop((prev) => withLoopPoint(prev, which, at));
-  }, []);
+  const setLoopPoint = useCallback(
+    (which: "start" | "end") => {
+      const at = time.get();
+      setLoop((prev) => withLoopPoint(prev, which, at));
+    },
+    [time],
+  );
   const setLoopOn = useCallback((on: boolean) => setLoop((prev) => withLoopOn(prev, on)), []);
   const clearLoop = useCallback(() => setLoop(NO_LOOP), []);
 
@@ -544,7 +574,8 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   );
 
   return {
-    timeMs,
+    /** 재생 위치 (ms) */
+    time,
     clock,
     playing,
     counting: countInDisplay != null,

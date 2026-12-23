@@ -15,8 +15,11 @@ import {
 import type { Texture } from "three";
 import { placePanel } from "@/lib/placePanel";
 import { colors } from "@/lib/theme";
+import { useLatest } from "@/lib/useLatest";
+import { useFlash, type Flash } from "@/lib/useStageFrame";
 import { isTwoPointCurve } from "@/model/formationModel";
 import { snapFacing } from "@/model/stage3d";
+import type { StageFrames } from "@/model/stageFrames";
 import { GLSurface } from "./scene3d/GLSurface";
 import { TextAtlas } from "./scene3d/TextAtlas";
 import type { AtlasMap } from "./scene3d/crowd";
@@ -30,7 +33,8 @@ import type { CurveBend, CurveWhich, Dancer, FacingRing, Point, StageSpec } from
 export type Formation3DProps = {
   stage: StageSpec;
   dancers: Dancer[];
-  positions: Record<string, Point>;
+  /** 보일 자리. 재생 · 이동 중에는 화면을 다시 그리지 않고 장면에 바로 넣는다 */
+  frames: StageFrames;
   selectedIds: string[];
   /** 사람(또는 빈 곳 = null)을 눌렀을 때. additive: 더하기 · 빼기 */
   onSelect: (id: string | null, additive: boolean) => void;
@@ -51,7 +55,7 @@ export type Formation3DProps = {
   onCurveEnd?: () => void;
   onCurveLongPress?: (which: CurveWhich, dancerId: string, isTwoPoint: boolean) => void;
   /** 1박 테두리 깜빡임 */
-  beatFlash?: boolean;
+  flash?: Flash | null;
 };
 
 type XY = { x: number; y: number };
@@ -92,11 +96,15 @@ function drop(scene: StageScene | null) {
   }
 }
 
+function FlashBorder({ flash }: { flash: Flash }) {
+  return useFlash(flash) ? <View style={styles.flash} pointerEvents="none" /> : null;
+}
+
 const Formation3D = memo(function Formation3D(props: Formation3DProps) {
   const {
     stage,
     dancers,
-    positions,
+    frames,
     selectedIds,
     ghost = null,
     curves = null,
@@ -105,11 +113,10 @@ const Formation3D = memo(function Formation3D(props: Formation3DProps) {
     nextCurves = null,
     facingRing = null,
     facingPanel = null,
-    beatFlash = false,
+    flash = null,
     onCurveMove,
   } = props;
-  const latest = useRef(props);
-  latest.current = props;
+  const latest = useLatest(props);
 
   const sceneRef = useRef<StageScene | null>(null);
   const sizeRef = useRef({ w: 0, h: 0 });
@@ -120,13 +127,13 @@ const Formation3D = memo(function Formation3D(props: Formation3DProps) {
 
   const applyPeople = useCallback(() => {
     const p = latest.current;
-    sceneRef.current?.setPeople(p.dancers, p.positions, p.selectedIds);
-  }, []);
+    sceneRef.current?.setPeople(p.dancers, p.frames.get().positions, p.selectedIds);
+  }, [latest]);
   const applyTrails = useCallback(() => {
     const p = latest.current;
     sceneRef.current?.setTrails({
       dancers: p.dancers,
-      positions: p.positions,
+      positions: p.frames.get().positions,
       ghost: p.ghost ?? null,
       curves: p.curves ?? null,
       nextGhost: p.nextGhost ?? null,
@@ -134,11 +141,11 @@ const Formation3D = memo(function Formation3D(props: Formation3DProps) {
       nextCurves: p.nextCurves ?? null,
       handles: Boolean(p.onCurveMove),
     });
-  }, []);
+  }, [latest]);
   const applyRing = useCallback(() => {
     const p = latest.current;
-    sceneRef.current?.setRing(p.facingRing?.ids ?? null, p.facingRing?.facing ?? null, p.positions);
-  }, []);
+    sceneRef.current?.setRing(p.facingRing?.ids ?? null, p.facingRing?.facing ?? null, p.frames.get().positions);
+  }, [latest]);
   const applySize = useCallback(() => {
     const { w, h } = sizeRef.current;
     const ratio = Platform.OS === "web" ? Math.min(2, PixelRatio.get()) : PixelRatio.get();
@@ -149,12 +156,12 @@ const Formation3D = memo(function Formation3D(props: Formation3DProps) {
   const stageKey = useMemo(() => JSON.stringify(stage), [stage]);
   useLayoutEffect(() => {
     sceneRef.current?.setStage(latest.current.stage);
-  }, [stageKey]);
-  useLayoutEffect(applyPeople, [applyPeople, dancers, positions, selectedIds, stageKey]);
+  }, [latest, stageKey]);
+  useLayoutEffect(applyPeople, [applyPeople, dancers, frames, selectedIds, stageKey]);
   useLayoutEffect(applyTrails, [
     applyTrails,
     dancers,
-    positions,
+    frames,
     ghost,
     curves,
     nextGhost,
@@ -165,9 +172,23 @@ const Formation3D = memo(function Formation3D(props: Formation3DProps) {
   ]);
   const ringIds = facingRing?.ids ?? NO_IDS;
   const ringFacing = facingRing?.facing ?? null;
-  useLayoutEffect(applyRing, [applyRing, ringIds, ringFacing, positions, stageKey]);
+  useLayoutEffect(applyRing, [applyRing, ringIds, ringFacing, frames, stageKey]);
   // 위에서 넣은 값을 한 번에 그린다 (바뀐 게 없으면 아무 일도 안 한다)
   useLayoutEffect(() => sceneRef.current?.flush());
+  useLayoutEffect(() => {
+    let shown = frames.get().positions;
+    return frames.subscribe(() => {
+      const { positions } = frames.get();
+      if (positions === shown) return;
+      shown = positions;
+      applyPeople();
+      applyRing();
+      // 지금 자리에서 시작하거나 끝나는 동선만 (이동 중 동선은 출발 → 도착이라 그대로)
+      const p = latest.current;
+      if (p.ghost || (p.nextGhost && !p.nextFrom)) applyTrails();
+      sceneRef.current?.flush();
+    });
+  }, [applyPeople, applyRing, applyTrails, frames, latest]);
 
   /* ───────── 글자 그림판: 이름 · 인원수 · 무대 숫자가 바뀔 때만 다시 ───────── */
 
@@ -208,7 +229,7 @@ const Formation3D = memo(function Formation3D(props: Formation3DProps) {
       applyRing();
       setSurface((n) => n + 1);
     },
-    [applySize, applyPeople, applyTrails, applyRing],
+    [applySize, applyPeople, applyTrails, applyRing, latest],
   );
   const onFail = useCallback(() => setFailed(true), []);
   useEffect(() => {
@@ -345,8 +366,9 @@ const Formation3D = memo(function Formation3D(props: Formation3DProps) {
       const start = id ? scene.floorAt(p, y) : null;
       if (id && start) {
         const ids = P.selectedIds.includes(id) ? P.selectedIds : [id];
+        const { positions } = P.frames.get();
         const places: Record<string, Point> = {};
-        for (const k of ids) if (P.positions[k]) places[k] = P.positions[k];
+        for (const k of ids) if (positions[k]) places[k] = positions[k];
         gesture.current = { kind: "dancer", id, ids, y, start, places, from: p, moved: false, additive };
         return;
       }
@@ -552,7 +574,7 @@ const Formation3D = memo(function Formation3D(props: Formation3DProps) {
           {facingPanel}
         </RingPanel>
       ) : null}
-      {beatFlash ? <View style={styles.flash} pointerEvents="none" /> : null}
+      {flash ? <FlashBorder flash={flash} /> : null}
     </View>
   );
 });
