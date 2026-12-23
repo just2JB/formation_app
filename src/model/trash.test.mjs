@@ -6,10 +6,10 @@ const now = new Date("2026-12-23T12:00:00+09:00").getTime();
 const after = (hours) => new Date(now + hours * 3600_000).toISOString();
 
 test("완전히 지워질 때까지 남은 날", () => {
-  assert.equal(leftText(after(30 * 24), now), "30일 뒤 완전히 지워져요");
-  assert.equal(leftText(after(25), now), "2일 뒤 완전히 지워져요");
-  assert.equal(leftText(after(24), now), "곧 완전히 지워져요");
-  assert.equal(leftText(after(-1), now), "곧 완전히 지워져요");
+  assert.equal(leftText(after(30 * 24), now), "30일 남음");
+  assert.equal(leftText(after(25), now), "2일 남음");
+  assert.equal(leftText(after(24), now), "곧 완전히 지워짐");
+  assert.equal(leftText(after(-1), now), "곧 완전히 지워짐");
   assert.equal(leftText("", now), "");
 });
 

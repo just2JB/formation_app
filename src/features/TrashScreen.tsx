@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fetchTrash, purgeChoreography, restoreChoreography, setTrashDays, type Trash, type TrashedItem } from "@/api/choreography";
 import { errorMessage } from "@/api/client";
+import { ListNotice } from "@/components/ListNotice";
 import { PopMenu } from "@/components/PopMenu";
 import { useAuth } from "@/lib/AuthContext";
 import { confirmAsk } from "@/lib/dialogs";
@@ -103,12 +104,11 @@ export function TrashScreen() {
         }
       >
         {ready && !signedIn ? (
-          <Notice text="로그인하면 클라우드에서 지운 대형을 볼 수 있어요." button="로그인" onPress={() => router.push("/login")} />
+          <ListNotice icon="person-circle-outline" text="로그인이 필요해요" button="로그인" onPress={() => router.push("/login")} />
         ) : (
           <>
-            <Text style={styles.hint}>클라우드에서 지운 대형은 보관 기간 동안 여기에 있다가 자동으로 완전히 지워져요.</Text>
             {problem ? (
-              <Notice
+              <ListNotice
                 text={problem}
                 button="다시 시도"
                 onPress={() => {
@@ -131,27 +131,41 @@ export function TrashScreen() {
                     onPress={(e) => setDaysMenu({ section, x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
                   />
                 </View>
-                {section.items.length === 0 ? (
-                  <View style={styles.emptyBox}>
-                    <Text style={styles.empty}>비어 있어요</Text>
-                  </View>
-                ) : (
-                  section.items.map((item) => (
-                    <View key={item._id} style={styles.card}>
-                      <Text style={styles.name} numberOfLines={1}>
-                        {item.title || "제목 없음"}
-                      </Text>
-                      <Text style={styles.meta}>
-                        대형 {item.formationCount}개 · {deletedText(item.deletedAt, item.deletedByName)}
-                      </Text>
-                      <View style={styles.foot}>
-                        <Text style={styles.left}>{leftText(item.purgeAt)}</Text>
-                        <TextButton text="되살리기" label={`${item.title} 되살리기`} disabled={busy} onPress={() => void restore(item)} />
-                        <TextButton danger text="완전 삭제" label={`${item.title} 완전 삭제`} disabled={busy} onPress={() => purge(item)} />
+                <View style={styles.group}>
+                  {section.items.length === 0 ? <Text style={styles.empty}>비어 있어요</Text> : null}
+                  {section.items.map((item, i) => (
+                    <View key={item._id} style={[styles.item, i > 0 && styles.line]}>
+                      <View style={styles.body}>
+                        <Text style={styles.name} numberOfLines={1}>
+                          {item.title || "제목 없음"}
+                        </Text>
+                        <Text style={styles.meta} numberOfLines={2}>
+                          {[leftText(item.purgeAt), deletedText(item.deletedAt, item.deletedByName)].filter(Boolean).join(" · ")}
+                        </Text>
                       </View>
+                      <Pressable
+                        style={({ pressed }) => [styles.restore, (pressed || busy) && styles.dim]}
+                        onPress={() => void restore(item)}
+                        disabled={busy}
+                        hitSlop={6}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${item.title} 되살리기`}
+                      >
+                        <Text style={styles.restoreText}>되살리기</Text>
+                      </Pressable>
+                      <Pressable
+                        style={({ pressed }) => [styles.purge, (pressed || busy) && styles.dim]}
+                        onPress={() => purge(item)}
+                        disabled={busy}
+                        hitSlop={4}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${item.title} 완전 삭제`}
+                      >
+                        <Ionicons name="trash-outline" size={18} color={colors.danger} />
+                      </Pressable>
                     </View>
-                  ))
-                )}
+                  ))}
+                </View>
               </View>
             ))}
           </>
@@ -186,7 +200,7 @@ function DaysButton({ section, disabled, onPress }: { section: Section; disabled
   if (!section.canSetDays) return <Text style={[styles.days, styles.daysText]}>보관 {section.days}일</Text>;
   return (
     <Pressable
-      style={({ pressed }) => [styles.days, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.days, pressed && styles.dim]}
       onPress={onPress}
       disabled={disabled}
       hitSlop={10}
@@ -199,66 +213,26 @@ function DaysButton({ section, disabled, onPress }: { section: Section; disabled
   );
 }
 
-function TextButton({ text, label, danger = false, disabled, onPress }: { text: string; label: string; danger?: boolean; disabled: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.button, (pressed || disabled) && styles.pressed]}
-      onPress={onPress}
-      disabled={disabled}
-      hitSlop={4}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <Text style={[styles.buttonText, danger && { color: colors.danger }]}>{text}</Text>
-    </Pressable>
-  );
-}
-
-function Notice({ text, button, onPress }: { text: string; button: string; onPress: () => void }) {
-  return (
-    <View style={styles.notice}>
-      <Text style={styles.noticeText} accessibilityRole="alert">
-        {text}
-      </Text>
-      <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button">
-        <Text style={styles.noticeButton}>{button}</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 const PAD = 16;
 
 const styles = StyleSheet.create({
-  page: { width: "100%", maxWidth: 720, alignSelf: "center", padding: PAD },
-  pressed: { opacity: 0.5 },
-  hint: { color: colors.textSub, fontSize: 13, lineHeight: 19 },
+  page: { width: "100%", maxWidth: 720, alignSelf: "center", paddingTop: 4 },
+  dim: { opacity: 0.5 },
   loading: { marginTop: 48 },
-  section: { marginTop: 22, gap: 10 },
-  head: { flexDirection: "row", alignItems: "center", gap: 8 },
-  dot: { width: 9, height: 9, borderRadius: 5 },
+  section: { marginBottom: 24, gap: 8 },
+  head: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   title: { flexShrink: 1, color: colors.text, fontSize: 16, fontWeight: "700" },
   days: { flexShrink: 0, marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: 4 },
   daysText: { color: colors.textSub, fontSize: 13 },
-  emptyBox: { paddingVertical: 24, borderRadius: radius.lg, alignItems: "center", backgroundColor: "rgba(236,236,238,0.04)" },
-  empty: { color: colors.textSub, fontSize: 14 },
-  card: { gap: 4, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: colors.surface },
+  group: { borderRadius: radius.lg, backgroundColor: colors.surface },
+  empty: { paddingVertical: 24, color: colors.textSub, fontSize: 14, textAlign: "center" },
+  item: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 64, paddingVertical: 10, paddingLeft: 16, paddingRight: 8 },
+  line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderSub },
+  body: { flex: 1, minWidth: 0, gap: 3, marginRight: 8 },
   name: { color: colors.text, fontSize: 15, fontWeight: "600" },
-  meta: { color: colors.textSub, fontSize: 12 },
-  foot: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 },
-  left: { flex: 1, color: colors.textSub, fontSize: 12 },
-  button: { height: 32, paddingHorizontal: 12, borderRadius: radius.pill, justifyContent: "center", backgroundColor: "rgba(236,236,238,0.08)" },
-  buttonText: { color: colors.text, fontSize: 13, fontWeight: "600" },
-  notice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginTop: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  noticeText: { flex: 1, color: colors.text, fontSize: 13, lineHeight: 19 },
-  noticeButton: { color: colors.text, fontSize: 13, fontWeight: "700", textDecorationLine: "underline" },
+  meta: { color: colors.textSub, fontSize: 12, lineHeight: 17 },
+  restore: { height: 32, paddingHorizontal: 12, borderRadius: radius.pill, justifyContent: "center", backgroundColor: colors.surface2 },
+  restoreText: { color: colors.text, fontSize: 13, fontWeight: "600" },
+  purge: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
 });

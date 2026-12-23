@@ -32,7 +32,7 @@ export function useUpload(run: RunJob, onDone: () => Promise<void>) {
             over ? "클라우드 대형을 바꿨어요." : "클라우드에 올렸어요.",
             [
               audioProblem && `음원은 올리지 못했어요. ${audioProblem}`,
-              hasVideo && "영상은 올리지 않아요. 이 기기에서만 볼 수 있어요.",
+              hasVideo && "영상은 이 기기에만 있어요.",
             ]
               .filter(Boolean)
               .join("\n") || undefined,
@@ -45,7 +45,7 @@ export function useUpload(run: RunJob, onDone: () => Promise<void>) {
     if (link?.userId !== userId) return send();
     askChoice(
       `'${item.title}'은(는) 이미 올린 대형이에요`,
-      "올려 둔 대형을 지금 기기의 내용으로 바꾸거나, 새 대형으로 하나 더 올릴 수 있어요. 바꾸기 전 모습은 클라우드 백업에 남아요.",
+      "바꾸기 전 모습은 클라우드 백업에 남아요.",
       [
         { text: "올린 대형 바꾸기", onPress: () => void send(link) },
         { text: "새로 올리기", onPress: () => void send() },

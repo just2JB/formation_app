@@ -186,6 +186,4 @@ export async function deleteInCloud(userId: string, cloudId: string): Promise<vo
 
 /** 휴지통으로 옮기기 전에 알릴 말 */
 export const trashNote = (hasVideo: boolean) =>
-  `클라우드의 휴지통으로 옮겨요. 휴지통에서 되살릴 수 있고, 보관 기간이 지나면 완전히 지워져요.${
-    hasVideo ? " 이 기기에서 넣은 영상은 되살려도 돌아오지 않아요." : ""
-  }`;
+  `휴지통으로 옮겨요.${hasVideo ? " 이 기기에서 넣은 영상은 되살려도 돌아오지 않아요." : ""}`;

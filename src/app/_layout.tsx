@@ -4,6 +4,7 @@ import { Dimensions, useWindowDimensions } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "@/lib/AuthContext";
+import { APP_NAME } from "@/lib/brand";
 import { colors } from "@/lib/theme";
 
 /** 폰 가로 화면인지. 상태 막대를 감추면 바뀌는 window 높이 대신 화면 전체 높이로 봐야 감췄다 보였다를 되풀이하지 않는다 */
@@ -31,7 +32,7 @@ export default function RootLayout() {
               contentStyle: { backgroundColor: colors.bg },
             }}
           >
-            <Stack.Screen name="index" options={{ title: "여기?" }} />
+            <Stack.Screen name="index" options={{ title: APP_NAME, headerShown: false }} />
             <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: "목록" }} />
             <Stack.Screen name="trash" options={{ title: "휴지통", headerBackTitle: "목록" }} />
             <Stack.Screen name="login" options={{ title: "로그인", headerBackTitle: "뒤로" }} />

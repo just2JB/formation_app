@@ -1,12 +1,13 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { errorMessage, type Account } from "@/api/client";
 import { shareChoreography, type CloudSummary, type TeamSummary } from "@/api/choreography";
-import { ChoreoList, type CardTag, type ChoreoSection } from "@/components/ChoreoList";
-import { HomeHeader, type HomeTabs } from "@/components/HomeHeader";
+import { ChoreoList, ListSkeleton, type ChoreoSection } from "@/components/ChoreoList";
+import { HeaderButton, HeaderIcon, HomeHeader, type HomeTabs } from "@/components/HomeHeader";
+import { ListNotice } from "@/components/ListNotice";
 import { PopMenu, type PopMenuItem } from "@/components/PopMenu";
+import type { CardTag } from "@/components/StageCard";
 import { useAuth } from "@/lib/AuthContext";
 import { dropKept, fetchCloudList, readCloudList, readKept, sendUnsent, unsentIds, type CloudList } from "@/lib/cloudChoreo";
 import { copyInCloud, createTeamChoreography, deleteInCloud, saveToDevice, trashNote } from "@/lib/cloudCopy";
@@ -14,42 +15,27 @@ import { askChoice, confirmAsk, tell } from "@/lib/dialogs";
 import { listChoreographies, summarize, type ChoreoSummary } from "@/lib/localChoreo";
 import { getStageVideo } from "@/lib/localVideo";
 import { sendLink } from "@/lib/shareLink";
-import { colors, radius } from "@/lib/theme";
+import { colors } from "@/lib/theme";
 import { SETTINGS, useSavedFlag } from "@/lib/useSavedSetting";
 import { copyTitle, uniqueTitle } from "@/lib/uniqueTitle";
 import { useJob } from "@/lib/useJob";
+import { useSlow, WAKING } from "@/lib/useSlow";
+import { SignInPanel } from "./auth/SignInPanel";
 import { useAccountMenu } from "./useAccountMenu";
 import { useUpload } from "./useUpload";
 
-const UNSENT: CardTag = { icon: "cloud-offline-outline", text: "저장 대기" };
+const UNSENT: CardTag = { icon: "cloud-offline-outline", text: "저장 대기", strong: true };
 const SHARED: CardTag = { icon: "link-outline", text: "링크 공유 중" };
 
 /** 클라우드에 올린 대형. 여기를 열 때만 로그인과 인터넷이 필요하다 */
 export function CloudHome(tabs: HomeTabs) {
   const { user, ready } = useAuth();
-  if (!ready) return <ActivityIndicator style={styles.loading} color={colors.text} />;
-  return user ? <SignedIn key={user._id} user={user} {...tabs} /> : <SignedOut {...tabs} />;
-}
-
-function SignedOut(tabs: HomeTabs) {
-  const router = useRouter();
+  if (user) return <SignedIn key={user._id} user={user} {...tabs} />;
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <>
       <HomeHeader {...tabs} />
-      <View style={styles.intro}>
-        <Text style={styles.introTitle}>클라우드에 올려 두고 이어서 편집하세요</Text>
-        <Text style={styles.introText}>
-          기기에서 만든 대형을 올리면 다른 기기에서도 편집하고 재생할 수 있어요. 영상은 올라가지 않고 이 기기에만 남아요.
-        </Text>
-        <Pressable
-          style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
-          onPress={() => router.push("/login")}
-          accessibilityRole="button"
-        >
-          <Text style={styles.primaryText}>로그인</Text>
-        </Pressable>
-      </View>
-    </ScrollView>
+      {ready ? <SignInPanel /> : null}
+    </>
   );
 }
 
@@ -121,7 +107,12 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
   );
 
   const upload = useUpload(run, load);
-  const open = (id: string, mode: "edit" | "play") => router.push({ pathname: "/choreo/[id]", params: { id, mode } });
+  const open = useCallback(
+    (id: string, mode: "edit" | "play") => router.push({ pathname: "/choreo/[id]", params: { id, mode } }),
+    [router],
+  );
+  const openCard = useCallback((item: CloudSummary, mode: "edit" | "play") => open(item._id, mode), [open]);
+  const openMenu = useCallback((item: CloudSummary, x: number, y: number) => setMenu({ kind: "card", item, x, y }), []);
 
   const { items: accountItems, linkClub } = useAccountMenu(user, run, load);
 
@@ -152,7 +143,7 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
   const startShare = (item: CloudSummary) =>
     askChoice(
       `'${item.title}' 링크로 공유`,
-      "링크를 받은 사람은 로그인하면 웹에서 이 대형과 메모를 볼 수 있어요. 고칠 수는 없어요. 영상은 이 기기에서만 보여요.",
+      "받은 사람은 로그인한 뒤 웹에서 대형과 메모를 볼 수 있어요. 편집은 할 수 없어요.",
       [
         {
           text: "링크 보내기",
@@ -168,7 +159,7 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
       ],
     );
   const stopShare = (item: CloudSummary) =>
-    confirmAsk(`'${item.title}' 링크 공유 끄기`, "보낸 링크로는 더 볼 수 없어요. 다시 공유하면 새 링크가 만들어져요.", "공유 끄기", () =>
+    confirmAsk(`'${item.title}' 링크 공유 끄기`, "이미 보낸 링크도 더는 열리지 않아요.", "공유 끄기", () =>
       void run(async () => {
         await shareChoreography(item._id, false);
         await load();
@@ -272,7 +263,11 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
   const menuProps = (now: Menu): { label: string; title: string; items: PopMenuItem[] } => {
     switch (now.kind) {
       case "account":
-        return { label: "계정 메뉴", title: user.email || user.name, items: accountItems };
+        return {
+          label: "계정 메뉴",
+          title: `${user.name}${user.linked ? " · 동아리 계정 연동됨" : ""}`,
+          items: accountItems,
+        };
       case "upload":
         return {
           label: "올릴 대형 고르기",
@@ -313,92 +308,63 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
       ]
     : [];
 
+  const waiting = !list && !problem;
+  const slow = useSlow(waiting);
+  const notice = problem ? (
+    <ListNotice text={problem} button="다시 시도" onPress={() => void load()} />
+  ) : !user.linked && !hintOff ? (
+    <ListNotice
+      icon="link-outline"
+      text="동아리 팀 대형도 여기에서 보기"
+      button="연동하기"
+      disabled={busy}
+      onPress={() => void linkClub()}
+      onClose={() => setHintOff(true)}
+    />
+  ) : null;
+
   return (
     <>
-      <ChoreoList
-        sections={sections}
-        header={
-          <HomeHeader
-            tab={tab}
-            onTab={onTab}
-            busy={busy}
-            doing={doing}
-            action={{
-              icon: "cloud-upload-outline",
-              text: "올리기",
-              label: "기기 대형을 클라우드에 올리기",
-              onPress: (e) => void openUploads(e.nativeEvent.pageX, e.nativeEvent.pageY),
-            }}
-          >
-            <View style={styles.account}>
-              <Pressable
-                style={({ pressed }) => [styles.accountButton, pressed && styles.pressed]}
-                onPress={(e) => setMenu({ kind: "account", x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
-                disabled={busy}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel={`${user.name} 계정 메뉴`}
-              >
-                <Ionicons name="person-circle-outline" size={18} color={colors.textSub} />
-                <Text style={styles.accountName} numberOfLines={1}>
-                  {user.linked ? `${user.name} · 동아리 계정 연동됨` : user.name}
-                </Text>
-                <Ionicons name="chevron-down" size={14} color={colors.textSub} />
-              </Pressable>
-              <Pressable
-                style={({ pressed }) => [styles.trash, pressed && styles.pressed]}
-                onPress={() => router.push("/trash")}
-                hitSlop={10}
-                accessibilityRole="button"
-              >
-                <Ionicons name="trash-outline" size={15} color={colors.textSub} />
-                <Text style={styles.trashText}>휴지통</Text>
-              </Pressable>
-            </View>
-            {!user.linked && !hintOff ? (
-              <View style={styles.hint}>
-                <Text style={styles.hintText}>
-                  동아리 계정이 있나요? 연동하면 동아리 팀의 대형도 여기에서 볼 수 있어요.
-                </Text>
-                <View style={styles.hintButtons}>
-                  <Pressable onPress={() => setHintOff(true)} hitSlop={10} accessibilityRole="button">
-                    <Text style={styles.later}>나중에</Text>
-                  </Pressable>
-                  <Pressable onPress={() => void linkClub()} disabled={busy} hitSlop={10} accessibilityRole="button">
-                    <Text style={styles.retry}>연동하기</Text>
-                  </Pressable>
-                </View>
-              </View>
-            ) : null}
-            {problem ? (
-              <View style={styles.problem}>
-                <Text style={styles.problemText} accessibilityRole="alert">
-                  {problem}
-                  {list ? " 지난번에 받은 목록을 보여 드려요." : ""}
-                </Text>
-                <Pressable onPress={() => void load()} hitSlop={10} accessibilityRole="button">
-                  <Text style={styles.retry}>다시 시도</Text>
-                </Pressable>
-              </View>
-            ) : null}
-            {!list && !problem ? (
-              <View style={styles.waiting}>
-                <ActivityIndicator color={colors.text} />
-                <Text style={styles.waitingText}>한동안 쓰지 않은 서버는 깨어나는 데 1분쯤 걸릴 수 있어요.</Text>
-              </View>
-            ) : null}
-          </HomeHeader>
-        }
-        refreshing={refreshing}
-        onRefresh={() => {
-          setRefreshing(true);
-          void load();
-        }}
-        onOpen={(item, mode) => open(item._id, mode)}
-        onMenu={(item, x, y) => setMenu({ kind: "card", item, x, y })}
-        tag={(item) => (unsent.includes(item._id) ? UNSENT : item.shareUrl ? SHARED : null)}
-        busy={busy}
-      />
+      <HomeHeader tab={tab} onTab={onTab} doing={doing}>
+        <HeaderIcon
+          icon="person-circle-outline"
+          label={`${user.name} 계정 메뉴`}
+          disabled={busy}
+          onPress={(e) => setMenu({ kind: "account", x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
+        />
+        <HeaderIcon icon="trash-outline" label="휴지통" onPress={() => router.push("/trash")} />
+        <HeaderButton
+          icon="cloud-upload-outline"
+          text="올리기"
+          label="기기 대형을 클라우드에 올리기"
+          busy={busy}
+          onPress={(e) => void openUploads(e.nativeEvent.pageX, e.nativeEvent.pageY)}
+        />
+      </HomeHeader>
+      {waiting ? (
+        <>
+          {slow ? (
+            <Text style={styles.waking} accessibilityLiveRegion="polite">
+              {WAKING}
+            </Text>
+          ) : null}
+          <ListSkeleton />
+        </>
+      ) : (
+        <ChoreoList
+          sections={sections}
+          notice={notice}
+          refreshing={refreshing}
+          onRefresh={() => {
+            setRefreshing(true);
+            void load();
+          }}
+          onOpen={openCard}
+          onMenu={openMenu}
+          tag={(item) => (unsent.includes(item._id) ? UNSENT : item.shareUrl ? SHARED : null)}
+          busy={busy}
+        />
+      )}
 
       {menu ? (
         <PopMenu
@@ -415,35 +381,5 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: 48 },
-  page: { width: "100%", maxWidth: 960, alignSelf: "center", padding: 16 },
-  pressed: { opacity: 0.7 },
-  intro: { alignItems: "center", gap: 10, paddingVertical: 32, paddingHorizontal: 20, borderRadius: radius.lg, backgroundColor: "rgba(236,236,238,0.04)" },
-  introTitle: { color: colors.text, fontSize: 17, fontWeight: "700", textAlign: "center" },
-  introText: { maxWidth: 420, color: colors.textSub, fontSize: 14, lineHeight: 21, textAlign: "center" },
-  primary: { marginTop: 8, minWidth: 140, height: 44, paddingHorizontal: 24, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.text },
-  primaryText: { color: colors.bg, fontSize: 15, fontWeight: "700" },
-  account: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 },
-  accountButton: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 6 },
-  accountName: { flexShrink: 1, color: colors.textSub, fontSize: 13 },
-  trash: { flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 5 },
-  trashText: { color: colors.textSub, fontSize: 13 },
-  hint: { gap: 10, marginTop: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: colors.surface },
-  hintText: { color: colors.text, fontSize: 13, lineHeight: 19 },
-  hintButtons: { flexDirection: "row", justifyContent: "flex-end", gap: 20 },
-  later: { color: colors.textSub, fontSize: 13 },
-  problem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginTop: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  problemText: { flex: 1, color: colors.text, fontSize: 13, lineHeight: 19 },
-  retry: { color: colors.text, fontSize: 13, fontWeight: "700", textDecorationLine: "underline" },
-  waiting: { alignItems: "center", gap: 12, marginTop: 40 },
-  waitingText: { color: colors.textSub, fontSize: 13, textAlign: "center" },
+  waking: { paddingVertical: 8, color: colors.textSub, fontSize: 13, textAlign: "center" },
 });

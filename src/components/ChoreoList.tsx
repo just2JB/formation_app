@@ -3,9 +3,9 @@ import type { ReactElement } from "react";
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ChoreoSummary } from "@/lib/localChoreo";
-import { colors, radius } from "@/lib/theme";
-import { timeAgo } from "@/lib/timeAgo";
-import { StagePreview } from "./StagePreview";
+import { colors, PAGE, radius } from "@/lib/theme";
+import { StageCard, type CardTag } from "./StageCard";
+import { PREVIEW_ASPECT } from "./StagePreview";
 
 export type ChoreoSection<T extends ChoreoSummary> = {
   key: string;
@@ -18,15 +18,14 @@ export type ChoreoSection<T extends ChoreoSummary> = {
   /** 제목 줄 오른쪽 끝의 새 대형 버튼 */
   onAdd?: () => void;
   items: T[];
-  /** 비었을 때 보일 말 */
+  /** 비었을 때 보일 말. 빈 글이면 아무것도 두지 않는다 */
   empty: string;
 };
 
-export type CardTag = { icon: keyof typeof Ionicons.glyphMap; text: string };
-
 type Props<T extends ChoreoSummary> = {
   sections: ChoreoSection<T>[];
-  header: ReactElement;
+  /** 목록 위에 끼울 알림 */
+  notice?: ReactElement | null;
   refreshing: boolean;
   onRefresh: () => void;
   onOpen: (item: T, mode: "edit" | "play") => void;
@@ -37,12 +36,27 @@ type Props<T extends ChoreoSummary> = {
   busy?: boolean;
 };
 
-/** 대형 카드 목록 (웹 PersonalFormations.jsx + FormationApp.css: 720px 부터 2열). 기기 · 클라우드가 같이 쓴다 */
-export function ChoreoList<T extends ChoreoSummary>({ sections, header, refreshing, onRefresh, onOpen, onMenu, tag, busy = false }: Props<T>) {
-  const { width } = useWindowDimensions();
-  const cols = width >= 720 ? 2 : 1;
-  // 폰 가로에서 노치가 카드 왼쪽 · 오른쪽을 가리지 않게
+const GAP = 14;
+const LIST_BOTTOM = 48;
+/** 이보다 넓은 카드에는 고친 때도 적는다 */
+const ROOMY = 210;
+/** 어림 카드 폭. 낮은 화면(폰 가로)에서는 한 줄이 화면을 다 채우지 않게 더 작게 */
+const CARD = 260;
+const CARD_LOW = 200;
+
+/** 한 줄에 놓을 카드 수와 카드 폭 */
+function useGrid() {
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const room = Math.min(width, PAGE.max) - PAGE.pad * 2 - insets.left - insets.right;
+  const cols = Math.max(2, Math.round(room / (height <= 500 ? CARD_LOW : CARD)));
+  return { cols, card: (room - GAP * (cols - 1)) / cols, insets };
+}
+
+/** 대형 카드 목록. 기기 · 클라우드가 같이 쓴다 (웹 PersonalFormations.jsx) */
+export function ChoreoList<T extends ChoreoSummary>({ sections, notice, refreshing, onRefresh, onOpen, onMenu, tag, busy = false }: Props<T>) {
+  // 폰 가로에서 노치가 카드 왼쪽 · 오른쪽을 가리지 않게
+  const { cols, card, insets } = useGrid();
 
   return (
     <SectionList
@@ -51,10 +65,10 @@ export function ChoreoList<T extends ChoreoSummary>({ sections, header, refreshi
       stickySectionHeadersEnabled={false}
       contentContainerStyle={[
         styles.list,
-        { paddingLeft: LIST_PAD + insets.left, paddingRight: LIST_PAD + insets.right, paddingBottom: LIST_BOTTOM + insets.bottom },
+        { paddingLeft: PAGE.pad + insets.left, paddingRight: PAGE.pad + insets.right, paddingBottom: LIST_BOTTOM + insets.bottom },
       ]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.text} />}
-      ListHeaderComponent={header}
+      ListHeaderComponent={notice ?? undefined}
       renderSectionHeader={({ section }) =>
         section.title ? (
           <View style={styles.sectionHead}>
@@ -72,15 +86,14 @@ export function ChoreoList<T extends ChoreoSummary>({ sections, header, refreshi
                 accessibilityRole="button"
                 accessibilityLabel={`${section.title} 새 대형`}
               >
-                <Ionicons name="add" size={14} color={colors.text} />
-                <Text style={styles.addText}>새 대형</Text>
+                <Ionicons name="add" size={20} color={colors.text} />
               </Pressable>
             ) : null}
           </View>
         ) : null
       }
       renderSectionFooter={({ section }) =>
-        section.data.length === 0 ? (
+        section.data.length === 0 && section.empty ? (
           <View style={styles.emptyBox}>
             <Text style={styles.empty}>{section.empty}</Text>
           </View>
@@ -89,15 +102,40 @@ export function ChoreoList<T extends ChoreoSummary>({ sections, header, refreshi
       renderItem={({ item: row }) => (
         <View style={styles.row}>
           {row.map((item) => (
-            <View key={item._id} style={styles.cell}>
-              <Card item={item} tag={tag?.(item) ?? null} onOpen={onOpen} onMenu={onMenu} />
-            </View>
+            <StageCard key={item._id} item={item} tag={tag?.(item) ?? null} roomy={card >= ROOMY} onOpen={onOpen} onMenu={onMenu} />
           ))}
           {/* 마지막 줄이 덜 차도 카드 폭이 같게 */}
-          {row.length < cols ? <View style={styles.cell} /> : null}
+          {Array.from({ length: cols - row.length }, (_, i) => (
+            <View key={`blank${i}`} style={styles.blank} />
+          ))}
         </View>
       )}
     />
+  );
+}
+
+/** 목록을 받는 동안 카드가 놓일 자리 */
+export function ListSkeleton({ rows = 2, title = true }: { rows?: number; title?: boolean }) {
+  const { cols, insets } = useGrid();
+  return (
+    <View
+      style={[styles.list, { paddingLeft: PAGE.pad + insets.left, paddingRight: PAGE.pad + insets.right }]}
+      accessibilityLabel="목록을 받는 중"
+      accessibilityState={{ busy: true }}
+    >
+      {title ? <View style={[styles.bone, styles.boneHead]} /> : null}
+      {Array.from({ length: rows }, (_, r) => (
+        <View key={r} style={styles.row}>
+          {Array.from({ length: cols }, (_c, c) => (
+            <View key={c} style={styles.blank}>
+              <View style={styles.boneStage} />
+              <View style={[styles.bone, { width: "70%", marginTop: 13 }]} />
+              <View style={[styles.bone, { width: "45%", marginTop: 12 }]} />
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -107,110 +145,18 @@ function inRows<T>(items: T[], cols: number): T[][] {
   return rows;
 }
 
-type CardProps<T extends ChoreoSummary> = Pick<Props<T>, "onOpen" | "onMenu"> & { item: T; tag: CardTag | null };
-
-function Card<T extends ChoreoSummary>({ item, tag, onOpen, onMenu }: CardProps<T>) {
-  return (
-    <View style={styles.card}>
-      <Pressable
-        style={({ pressed }) => [styles.cardOpen, pressed && { opacity: 0.7 }]}
-        onPress={() => onOpen(item, "edit")}
-        onLongPress={(e) => onMenu(item, e.nativeEvent.pageX, e.nativeEvent.pageY)}
-      >
-        <View style={styles.thumb}>
-          <StagePreview preview={item.preview} />
-        </View>
-        <View style={styles.cardBody}>
-          <View style={styles.titleRow}>
-            <Text style={styles.cardTitle} numberOfLines={1}>
-              {item.title}
-            </Text>
-            {tag ? (
-              <View style={styles.tag}>
-                <Ionicons name={tag.icon} size={12} color={colors.textSub} />
-                <Text style={styles.tagText}>{tag.text}</Text>
-              </View>
-            ) : null}
-          </View>
-          <Text style={styles.cardMeta} numberOfLines={1}>
-            인원 {item.dancerCount} · 대형 {item.formationCount}
-            {item.updatedAt ? ` · ${timeAgo(item.updatedAt)}` : ""}
-          </Text>
-        </View>
-      </Pressable>
-      <Pressable
-        style={styles.cardActionBtn}
-        onPress={() => onOpen(item, "play")}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={`${item.title} 재생`}
-      >
-        <Ionicons name="play" size={15} color={colors.text} />
-      </Pressable>
-      <Pressable
-        style={styles.cardActionBtn}
-        onPress={(e) => onMenu(item, e.nativeEvent.pageX, e.nativeEvent.pageY)}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={`${item.title} 메뉴`}
-      >
-        <Ionicons name="ellipsis-horizontal" size={16} color={colors.textSub} />
-      </Pressable>
-    </View>
-  );
-}
-
-const LIST_PAD = 16;
-const LIST_BOTTOM = 48;
-
 const styles = StyleSheet.create({
-  list: { width: "100%", maxWidth: 960, alignSelf: "center", padding: LIST_PAD },
-  sectionHead: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28, marginTop: 14, marginBottom: 10 },
-  dot: { width: 9, height: 9, borderRadius: 5 },
+  list: { width: "100%", maxWidth: PAGE.max, alignSelf: "center", paddingTop: 4 },
+  sectionHead: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32, marginTop: 12, marginBottom: 8 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   sectionTitle: { flexShrink: 1, color: colors.text, fontSize: 16, fontWeight: "700" },
   sectionNote: { color: colors.textSub, fontSize: 12 },
-  add: {
-    marginLeft: "auto",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    height: 28,
-    paddingLeft: 8,
-    paddingRight: 11,
-    borderRadius: radius.pill,
-    backgroundColor: "rgba(236,236,238,0.1)",
-  },
-  addText: { color: colors.text, fontSize: 12, fontWeight: "700" },
-  emptyBox: {
-    backgroundColor: "rgba(236,236,238,0.04)",
-    borderRadius: radius.lg,
-    paddingVertical: 28,
-    paddingHorizontal: 16,
-    alignItems: "center",
-  },
+  add: { marginLeft: "auto", width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2 },
+  emptyBox: { marginBottom: 12, paddingVertical: 24, paddingHorizontal: 16, borderRadius: radius.lg, alignItems: "center", backgroundColor: colors.surface },
   empty: { color: colors.textSub, fontSize: 14, textAlign: "center" },
-  row: { flexDirection: "row", gap: 10 },
-  cell: { flex: 1, minWidth: 0 },
-  card: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.surface2,
-    paddingVertical: 10,
-    paddingLeft: 12,
-    paddingRight: 6,
-    marginBottom: 10,
-  },
-  cardOpen: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 },
-  thumb: { width: 64, alignItems: "center" },
-  cardBody: { flex: 1, minWidth: 0, gap: 4 },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  cardTitle: { flexShrink: 1, color: colors.text, fontSize: 15, fontWeight: "600" },
-  tag: { flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 3 },
-  tagText: { color: colors.textSub, fontSize: 11, fontWeight: "600" },
-  cardMeta: { color: colors.textSub, fontSize: 12 },
-  cardActionBtn: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", gap: GAP, marginBottom: 20 },
+  blank: { flex: 1, minWidth: 0 },
+  bone: { height: 12, borderRadius: 6, backgroundColor: colors.surface2 },
+  boneHead: { width: 88, height: 14, marginTop: 21, marginBottom: 17 },
+  boneStage: { aspectRatio: PREVIEW_ASPECT, borderRadius: radius.lg, backgroundColor: colors.surface },
 });

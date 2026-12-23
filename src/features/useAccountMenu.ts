@@ -15,13 +15,13 @@ export function useAccountMenu(user: Account, run: RunJob, reload: () => Promise
     run(async () => {
       if (!(await link())) return;
       await reload();
-      tell("동아리 계정과 연동했어요.", "동아리 팀의 대형도 여기에서 볼 수 있어요.");
+      tell("동아리 계정과 연동했어요.");
     }, "동아리 계정과 연동하지 못했어요.");
 
   const unlinkClub = () =>
     confirmAsk(
       "동아리 계정 연동 풀기",
-      "동아리 팀의 대형과 동아리 계정으로 만든 내 대형이 보이지 않아요. 이 계정으로 만든 대형은 그대로 있어요.",
+      "동아리 팀 대형과 동아리 계정으로 만든 대형이 목록에서 빠져요.",
       "연동 풀기",
       () =>
         void run(async () => {
@@ -36,7 +36,7 @@ export function useAccountMenu(user: Account, run: RunJob, reload: () => Promise
       "로그아웃",
       waiting.length
         ? `클라우드에 저장하지 못한 변경이 있는 대형이 ${waiting.length}개예요. 로그아웃하면 그 변경은 사라져요.`
-        : "이 기기에 받아 둔 클라우드 대형을 지워요. 클라우드와 기기 탭의 대형은 그대로 있어요.",
+        : "클라우드와 기기에 저장한 대형은 그대로 있어요.",
       "로그아웃",
       () => void run(logout, "로그아웃하지 못했어요."),
     );
@@ -45,7 +45,7 @@ export function useAccountMenu(user: Account, run: RunJob, reload: () => Promise
   const removeAccount = () =>
     confirmAsk(
       "계정 삭제",
-      "이 계정으로 클라우드에 만든 내 대형과 음원이 모두 지워지고 되살릴 수 없어요. 기기 탭의 대형과 연동한 동아리 계정은 그대로 있어요.",
+      "클라우드에 만든 내 대형과 음원이 모두 지워지고 되살릴 수 없어요. 기기에 저장한 대형은 남아요.",
       "계정 삭제",
       () =>
         void run(async () => {

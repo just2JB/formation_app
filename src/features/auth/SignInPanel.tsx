@@ -1,0 +1,96 @@
+import { openBrowserAsync } from "expo-web-browser";
+import { useEffect, useState } from "react";
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { wakeServer, type Provider } from "@/api/auth";
+import { errorMessage, PRIVACY_URL } from "@/api/client";
+import { ProviderButton } from "./ProviderButton";
+import { useAuth } from "@/lib/AuthContext";
+import { colors, radius } from "@/lib/theme";
+import { useBarInsets } from "@/lib/useKeyboardInset";
+import { useSlow, WAKING } from "@/lib/useSlow";
+import { DancingStage } from "./DancingStage";
+
+/** 로그인 버튼들과 무대. 로그인 화면과, 로그인하지 않은 클라우드 탭이 같이 쓴다 */
+export function SignInPanel({ onDone }: { onDone?: () => void }) {
+  const { signIn } = useAuth();
+  const bars = useBarInsets();
+  const { width, height } = useWindowDimensions();
+  /** 넓은 화면 · 폰 가로: 무대와 버튼을 나란히 */
+  const split = width >= 700;
+  const [busy, setBusy] = useState<Provider | null>(null);
+  const slow = useSlow(busy !== null);
+  const [error, setError] = useState<string | null>(null);
+  /** iOS 에서는 늘 둔다 (App Store 심사 지침 4.8). 다른 곳에서는 서버에 키를 넣은 뒤에만 */
+  const [apple, setApple] = useState(Platform.OS === "ios");
+  const providers: Provider[] = apple ? ["kakao", "google", "apple"] : ["kakao", "google"];
+
+  useEffect(() => {
+    // 버튼을 누르기 전에 잠든 서버도 깨워 둔다
+    wakeServer().then(
+      (ready) => ready.includes("apple") && setApple(true),
+      () => {},
+    );
+  }, []);
+
+  const start = async (provider: Provider) => {
+    setBusy(provider);
+    setError(null);
+    let done = false;
+    try {
+      done = await signIn(provider);
+    } catch (e) {
+      setError(errorMessage(e, "로그인하지 못했어요."));
+    }
+    setBusy(null);
+    if (done) onDone?.();
+  };
+
+  const stage = <DancingStage style={split ? styles.stageSide : [styles.stageTop, { height: Math.min(300, Math.max(160, height * 0.3)) }]} />;
+  return (
+    <View style={[styles.page, split && styles.pageSplit, { paddingLeft: 16 + bars.left, paddingRight: 16 + bars.right, paddingBottom: bars.bottom }]}>
+      {split ? stage : null}
+      <ScrollView style={split ? styles.columnSide : styles.column} contentContainerStyle={styles.body} alwaysBounceVertical={false}>
+        {split ? null : stage}
+        <Text style={styles.title} accessibilityRole="header">
+          기기와 웹에서 이어서 편집
+        </Text>
+        {providers.map((provider) => (
+          <ProviderButton
+            key={provider}
+            provider={provider}
+            busy={busy === provider}
+            disabled={busy !== null}
+            onPress={() => void start(provider)}
+          />
+        ))}
+        {error ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            {error}
+          </Text>
+        ) : null}
+        {slow ? (
+          <Text style={styles.note} accessibilityLiveRegion="polite">
+            {WAKING}
+          </Text>
+        ) : null}
+        <Text style={styles.legal} accessibilityRole="link" onPress={() => void openBrowserAsync(PRIVACY_URL)}>
+          개인정보 처리방침
+        </Text>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.bg },
+  pageSplit: { flexDirection: "row", alignItems: "stretch", gap: 16 },
+  stageSide: { flex: 1, marginBottom: 16, borderRadius: radius.lg },
+  stageTop: { width: "100%", marginBottom: 16, borderRadius: radius.lg },
+  column: { flex: 1 },
+  columnSide: { flex: 1, maxWidth: 440 },
+  body: { flexGrow: 1, justifyContent: "center", alignSelf: "center", width: "100%", maxWidth: 440, paddingVertical: 8, gap: 12 },
+  title: { marginBottom: 8, color: colors.text, fontSize: 20, lineHeight: 28, fontWeight: "700", textAlign: "center" },
+  error: { color: colors.danger, fontSize: 14, lineHeight: 20, textAlign: "center" },
+  note: { color: colors.textSub, fontSize: 13, textAlign: "center" },
+  legal: { alignSelf: "center", padding: 12, color: colors.textSub, fontSize: 13 },
+});

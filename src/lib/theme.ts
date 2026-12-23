@@ -26,3 +26,6 @@ export const colors = {
 };
 
 export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };
+
+/** 목록 화면의 좌우 여백과 가장 넓을 때의 폭 */
+export const PAGE = { pad: 16, max: 1200 };

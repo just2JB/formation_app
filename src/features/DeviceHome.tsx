@@ -1,9 +1,10 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text } from "react-native";
-import { ChoreoList, type CardTag } from "@/components/ChoreoList";
-import { HomeHeader, type HomeTabs } from "@/components/HomeHeader";
+import { ChoreoList, ListSkeleton } from "@/components/ChoreoList";
+import { HeaderButton, HomeHeader, type HomeTabs } from "@/components/HomeHeader";
+import { ListNotice } from "@/components/ListNotice";
 import { PopMenu } from "@/components/PopMenu";
+import type { CardTag } from "@/components/StageCard";
 import { useAuth } from "@/lib/AuthContext";
 import { dropLinks, readLinks } from "@/lib/cloudCopy";
 import { confirmAsk } from "@/lib/dialogs";
@@ -15,14 +16,14 @@ import {
   type ChoreoSummary,
 } from "@/lib/localChoreo";
 import { pickShareFile } from "@/lib/pickShareFile";
-import { colors } from "@/lib/theme";
 import { copyTitle, uniqueTitle } from "@/lib/uniqueTitle";
 import { useJob } from "@/lib/useJob";
 import { createInitialDoc } from "@/model/formationModel";
 import { parseShareFile } from "@/model/formationShare";
+import { EmptyHome } from "./EmptyHome";
 import { useUpload } from "./useUpload";
 
-const UPLOADED: CardTag = { icon: "cloud-done-outline", text: "올림" };
+const UPLOADED: CardTag = { icon: "cloud-done-outline", text: "클라우드에 올림" };
 
 /** 기기에 저장한 대형. 로그인과 인터넷 없이 쓴다 (웹 PersonalFormations.jsx 이식) */
 export function DeviceHome({ tab, onTab }: HomeTabs) {
@@ -61,7 +62,12 @@ export function DeviceHome({ tab, onTab }: HomeTabs) {
   );
 
   const upload = useUpload(run, load);
-  const open = (id: string, mode: "edit" | "play") => router.push({ pathname: "/choreo/[id]", params: { id, mode } });
+  const open = useCallback(
+    (id: string, mode: "edit" | "play") => router.push({ pathname: "/choreo/[id]", params: { id, mode } }),
+    [router],
+  );
+  const openCard = useCallback((item: ChoreoSummary, mode: "edit" | "play") => open(item._id, mode), [open]);
+  const openMenu = useCallback((item: ChoreoSummary, x: number, y: number) => setCardMenu({ item, x, y }), []);
 
   const create = () =>
     run(async () => {
@@ -89,7 +95,7 @@ export function DeviceHome({ tab, onTab }: HomeTabs) {
   const remove = (item: ChoreoSummary) =>
     confirmAsk(
       `'${item.title}' 삭제`,
-      `기기에서 바로 삭제돼요. 저장한 버전도 함께 지워져요.${uploaded.has(item._id) ? " 클라우드에 올린 대형은 그대로 있어요." : ""}`,
+      `저장한 버전까지 모두 지워지고 되살릴 수 없어요.${uploaded.has(item._id) ? " 클라우드에 올린 대형은 남아 있어요." : ""}`,
       "삭제",
       () =>
         void run(async () => {
@@ -99,36 +105,38 @@ export function DeviceHome({ tab, onTab }: HomeTabs) {
         }, "대형을 지우지 못했어요."),
     );
 
-  if (loading) return <ActivityIndicator style={styles.loading} color={colors.text} />;
+  const empty = !loading && !loadError && items.length === 0;
   return (
     <>
-      <ChoreoList
-        sections={[{ key: "device", items, empty: "아직 대형이 없어요" }]}
-        header={
-          <HomeHeader
-            tab={tab}
-            onTab={onTab}
+      <HomeHeader tab={tab} onTab={onTab} doing={doing}>
+        {empty ? null : (
+          <HeaderButton
+            icon="add"
+            text="새 대형"
+            label="새 대형 추가"
             busy={busy}
-            doing={doing}
-            action={{
-              icon: "add",
-              text: "새 대형",
-              label: "새 대형 추가",
-              onPress: (e) => setAddMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }),
-            }}
-          >
-            {loadError ? <Text style={styles.error}>{loadError}</Text> : null}
-          </HomeHeader>
-        }
-        refreshing={refreshing}
-        onRefresh={() => {
-          setRefreshing(true);
-          void load();
-        }}
-        onOpen={(item, mode) => open(item._id, mode)}
-        onMenu={(item, x, y) => setCardMenu({ item, x, y })}
-        tag={(item) => (uploaded.has(item._id) ? UPLOADED : null)}
-      />
+            onPress={(e) => setAddMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
+          />
+        )}
+      </HomeHeader>
+      {loading ? (
+        <ListSkeleton title={false} />
+      ) : empty ? (
+        <EmptyHome busy={busy} onCreate={() => void create()} onImport={() => void importFile()} />
+      ) : (
+        <ChoreoList
+          sections={[{ key: "device", items, empty: "" }]}
+          notice={loadError ? <ListNotice text={loadError} button="다시 시도" onPress={() => void load()} /> : null}
+          refreshing={refreshing}
+          onRefresh={() => {
+            setRefreshing(true);
+            void load();
+          }}
+          onOpen={openCard}
+          onMenu={openMenu}
+          tag={(item) => (uploaded.has(item._id) ? UPLOADED : null)}
+        />
+      )}
 
       {addMenu ? (
         <PopMenu
@@ -159,8 +167,3 @@ export function DeviceHome({ tab, onTab }: HomeTabs) {
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  loading: { marginTop: 48 },
-  error: { color: colors.danger, marginBottom: 12 },
-});

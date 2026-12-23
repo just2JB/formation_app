@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BEFORE_RESTORE_LABEL, autoBackupDue, canSaveVersion, cleanBackupLabel, unusedAudio } from "@/model/backups";
-import { makeId, pickDoc } from "@/model/formationModel";
+import { makeId, pickDoc, totalDurationMs } from "@/model/formationModel";
 import { doneIds, oldDocToItem, oldDocsToCopy } from "@/model/oldStore";
 import { copyLocalAudio, deleteLocalAudioFile, localAudioFileUri } from "./localAudio";
 import { copyStageVideo, saveStageVideo } from "./localVideo";
@@ -12,10 +12,12 @@ const OLD_INDEX_KEY = "yeogi.local.index.v1";
 const oldDocKey = (id: string) => `yeogi.local.doc.v1.${id}`;
 const OLD_DONE_KEY = "yeogi.local.oldCopied.v1";
 
+export type Spot = { x: number; y: number };
 export type Preview = {
   w: number;
   h: number;
-  dots: { x: number; y: number; c: string | null }[];
+  /** to: 다음 대형에서 설 자리 */
+  dots: (Spot & { c: string | null; to?: Spot | null })[];
 };
 
 export type ChoreoSummary = {
@@ -23,6 +25,8 @@ export type ChoreoSummary = {
   title: string;
   dancerCount: number;
   formationCount: number;
+  /** 처음부터 끝까지 재생하는 데 걸리는 시간. 클라우드의 옛 서버는 알려 주지 않는다 */
+  durationMs?: number;
   updatedAt: string;
   preview: Preview;
 };
@@ -63,15 +67,12 @@ export type Choreography = {
 function buildPreview(item: Pick<Choreography, "stage" | "dancers" | "formations">): Preview {
   const w = item.stage?.width || 10;
   const h = item.stage?.depth || 8;
-  const first = item.formations?.[0];
+  const [first, next] = item.formations ?? [];
   const colorById = new Map(item.dancers.map((d) => [d.id, d.color]));
-  const dots = first
-    ? Object.entries(first.positions).map(([id, p]) => ({
-        x: p.x,
-        y: p.y,
-        c: colorById.get(id) ?? null,
-      }))
-    : [];
+  const dots = Object.entries(first?.positions ?? {}).map(([id, p]) => {
+    const to = next?.positions[id];
+    return { x: p.x, y: p.y, c: colorById.get(id) ?? null, to: to ? { x: to.x, y: to.y } : null };
+  });
   return { w, h, dots };
 }
 
@@ -136,6 +137,7 @@ export function summarize(item: Pick<Choreography, "_id" | "title" | "stage" | "
     title: item.title,
     dancerCount: item.dancers.length,
     formationCount: item.formations.length,
+    durationMs: totalDurationMs(item),
     updatedAt: item.updatedAt,
     preview: buildPreview(item),
   };

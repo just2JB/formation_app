@@ -115,6 +115,7 @@ export function PopMenu({ x, y, label, title, items, onClose, children }: Props)
               <Pressable
                 key={item.key}
                 role="menuitem"
+                accessibilityLabel={item.label}
                 aria-checked={item.checked}
                 disabled={item.disabled}
                 onPress={() => (Platform.OS === "ios" ? setChosen(item) : finish(item))}
