@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "@/lib/theme";
 import { MODAL_PROPS } from "@/lib/dialogs";
+import { useBarInsets } from "@/lib/useKeyboardInset";
 
 type Props = {
   /** 누른 + 버튼 자리 (화면 기준) */
@@ -30,12 +31,14 @@ export function AddFormationModal({
   onClose,
 }: Props) {
   const [host, setHost] = useState<{ w: number; h: number } | null>(null);
-  const width = host ? Math.min(MENU_WIDTH, host.w - 16) : MENU_WIDTH;
+  // 안드로이드 가로 화면은 조작 막대가 옆에 온다
+  const bars = useBarInsets();
+  const width = host ? Math.min(MENU_WIDTH, host.w - bars.left - bars.right - 16) : MENU_WIDTH;
   const place = host
     ? {
         width,
-        left: Math.min(Math.max(8, anchor.left + anchor.width / 2 - width / 2), host.w - width - 8),
-        bottom: Math.max(8, host.h - anchor.top + 8),
+        left: Math.min(Math.max(8 + bars.left, anchor.left + anchor.width / 2 - width / 2), host.w - width - 8 - bars.right),
+        bottom: Math.max(8 + bars.bottom, host.h - anchor.top + 8),
       }
     : { opacity: 0 };
   const options: {

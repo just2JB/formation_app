@@ -130,7 +130,10 @@ export default function HomeScreen() {
           data={items}
           numColumns={cols}
           keyExtractor={(item) => item._id}
-          contentContainerStyle={[styles.list, { paddingLeft: LIST_PAD + insets.left, paddingRight: LIST_PAD + insets.right }]}
+          contentContainerStyle={[
+            styles.list,
+            { paddingLeft: LIST_PAD + insets.left, paddingRight: LIST_PAD + insets.right, paddingBottom: LIST_BOTTOM + insets.bottom },
+          ]}
           columnWrapperStyle={cols > 1 ? styles.colWrap : undefined}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={colors.text} />}
           ListHeaderComponent={
@@ -236,6 +239,7 @@ export default function HomeScreen() {
 }
 
 const LIST_PAD = 16;
+const LIST_BOTTOM = 48;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
@@ -244,7 +248,6 @@ const styles = StyleSheet.create({
     maxWidth: 960,
     alignSelf: "center",
     padding: LIST_PAD,
-    paddingBottom: 48,
   },
   colWrap: { gap: 10 },
   error: { color: colors.danger, marginBottom: 12 },

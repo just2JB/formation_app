@@ -56,7 +56,8 @@ export function OptionSheet({ title, onClose, dropTop, above, children }: Props)
       ]
     : [
         styles.sheet,
-        { maxHeight: land ? height - 8 : height * 0.86 },
+        // 아래 시스템 막대는 스크롤 밖에서 비킨다: 안(contentContainer)에 두면 넘칠 때 버튼이 막대 뒤로 지나간다
+        { paddingBottom: insets.bottom, maxHeight: land ? height - 8 : height * 0.86 + insets.bottom },
         (width >= 600 || land) && { width: land ? Math.min(560, width - 24) : 460 },
       ];
 
@@ -71,7 +72,7 @@ export function OptionSheet({ title, onClose, dropTop, above, children }: Props)
           {pop || land ? null : <View style={styles.handle} />}
           <ScrollView
             style={styles.scroll}
-            contentContainerStyle={pop ? styles.popBody : [styles.body, { paddingBottom: 12 + insets.bottom }]}
+            contentContainerStyle={pop ? styles.popBody : styles.body}
             keyboardShouldPersistTaps="handled"
           >
             {children}
@@ -143,7 +144,7 @@ const styles = StyleSheet.create({
   },
   handle: { alignSelf: "center", width: 40, height: 4, marginBottom: 12, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.45)" },
   scroll: { flexGrow: 0, flexShrink: 1 },
-  body: { gap: 10, paddingHorizontal: 10 },
+  body: { gap: 10, paddingHorizontal: 10, paddingBottom: 12 },
   popBody: { paddingVertical: 4, paddingHorizontal: 6 },
   card: { paddingTop: 14, paddingHorizontal: 14, paddingBottom: 16 },
   cardSheet: { borderRadius: 16, backgroundColor: ink(0.04) },
