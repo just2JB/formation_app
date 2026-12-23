@@ -17,3 +17,12 @@ function trim(n) {
   const fixed = n.toFixed(1);
   return fixed.endsWith(".0") ? fixed.slice(0, -2) : fixed;
 }
+
+/** 재생 시간: 65000 → "1:05", 한 시간이 넘으면 "1:02:05" */
+export function formatClock(ms) {
+  const sec = Math.max(0, Math.floor((Number.isFinite(ms) ? ms : 0) / 1000));
+  const hour = Math.floor(sec / 3600);
+  const min = Math.floor(sec / 60) % 60;
+  const two = (n) => String(n).padStart(2, "0");
+  return hour > 0 ? `${hour}:${two(min)}:${two(sec % 60)}` : `${min}:${two(sec % 60)}`;
+}

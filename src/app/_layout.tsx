@@ -34,6 +34,7 @@ export default function RootLayout() {
           >
             <Stack.Screen name="(tabs)" options={{ title: APP_NAME, headerShown: false }} />
             <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: "목록" }} />
+            <Stack.Screen name="play/[id]" options={{ headerShown: false }} />
             <Stack.Screen name="trash" options={{ title: "휴지통", headerBackTitle: "목록" }} />
             <Stack.Screen name="login" options={{ title: "로그인", headerBackTitle: "뒤로" }} />
             <Stack.Screen name="licenses" options={{ title: "오픈소스 라이선스", headerBackTitle: "설정" }} />

@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import type { TempoGrid } from "@/components/BeatWave";
 import { planCountIn } from "@/model/clickTrack";
 import { COUNT_5678, countInLength, countInNumber, gridCount, gridIndexAt } from "@/model/formationModel";
+import { NO_LOOP, activeLoop, loopStartPoint, withLoopOn, withLoopPoint, type LoopRange } from "@/model/loop";
 import { untilReady, useClickPlayer, type CountInPlan } from "./useClickPlayer";
 
 export type AudioState = "none" | "loading" | "ready" | "error";
@@ -16,12 +17,6 @@ export type PlaybackClock = {
   /** 앱 안 시계로 가는 중이면 ms 만큼 옮기고 참. 음원이나 박 소리가 시계를 정하는 중이면 거짓 */
   nudge: (ms: number) => boolean;
 };
-export type LoopRange = { start: number | null; end: number | null; on: boolean };
-
-/** 켜져 있고 두 점이 다 있으며 곡 안에서 시작하는 반복 (웹 isLoopActive) */
-function activeLoop(loop: LoopRange, endMs: number): { start: number; end: number } | null {
-  return loop.on && loop.start != null && loop.end != null && loop.start < endMs ? { start: loop.start, end: loop.end } : null;
-}
 
 type PlaybackOptions = {
   /** 박 계산표 (박자 카운트를 껐거나 템포가 없으면 null) */
@@ -45,8 +40,6 @@ type PlaybackOptions = {
   fetching?: boolean;
 };
 
-/** 반복 구간의 가장 짧은 길이 (웹 MIN_LOOP_MS) */
-const MIN_LOOP_MS = 500;
 /** 재생기를 준비하는 데 이보다 오래 걸리면 버튼에 준비 중 표시 (금방 끝나면 깜빡이지 않게) */
 const SLOW_START_MS = 250;
 /** 끌어 옮기던 손이 이만큼 멈추면 다시 튼다 (웹과 같게) */
@@ -72,7 +65,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
 
   const [timeMs, setTimeMs] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [loop, setLoop] = useState<LoopRange>({ start: null, end: null, on: false });
+  const [loop, setLoop] = useState<LoopRange>(NO_LOOP);
   const [countInDisplay, setCountInDisplay] = useState<number | null>(null);
 
   const timeRef = useRef(0);
@@ -434,9 +427,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   /** 재생 버튼을 눌렀을 때 시작할 자리: 끝이면 처음, 반복 구간 밖이면 반복 시작 */
   const startPoint = useCallback(() => {
     const t = timeRef.current;
-    const start = t >= Math.min(endRef.current, audioEndRef.current) - 50 ? 0 : t;
-    const L = activeLoop(loopRef.current, endRef.current);
-    return L && (start < L.start || start >= L.end) ? L.start : start;
+    return loopStartPoint(t >= audioEndRef.current - 50 ? 0 : t, loopRef.current, endRef.current);
   }, []);
 
   const audioLoading = audioState === "loading";
@@ -528,32 +519,11 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   }, [audioReady, player, rate]);
 
   const setLoopPoint = useCallback((which: "start" | "end") => {
-    const point = Math.round(timeRef.current);
-    // 웹 setLoopPoint: 너무 가깝거나 뒤바뀌면 반대쪽 점을 지운다
-    setLoop((prev) => {
-      let { start, end } = prev;
-      if (which === "start") {
-        start = point;
-        if (end != null && end < point + MIN_LOOP_MS) end = null;
-      } else {
-        end = point;
-        if (start != null && start > point - MIN_LOOP_MS) start = null;
-        if (end < MIN_LOOP_MS) end = null;
-      }
-      const ready = start != null && end != null;
-      const wasReady = prev.start != null && prev.end != null;
-      // 두 점이 처음 다 찍히면 바로 반복을 켠다
-      return { start, end, on: ready && (prev.on || !wasReady) };
-    });
+    const at = timeRef.current;
+    setLoop((prev) => withLoopPoint(prev, which, at));
   }, []);
-
-  const setLoopOn = useCallback((on: boolean) => {
-    setLoop((prev) => ({ ...prev, on: on && prev.start != null && prev.end != null }));
-  }, []);
-
-  const clearLoop = useCallback(() => {
-    setLoop({ start: null, end: null, on: false });
-  }, []);
+  const setLoopOn = useCallback((on: boolean) => setLoop((prev) => withLoopOn(prev, on)), []);
+  const clearLoop = useCallback(() => setLoop(NO_LOOP), []);
 
   useEffect(
     () => () => {

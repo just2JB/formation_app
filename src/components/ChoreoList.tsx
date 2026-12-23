@@ -3,8 +3,9 @@ import type { ReactElement } from "react";
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import type { ChoreoSummary } from "@/lib/localChoreo";
 import { colors, PAGE, radius } from "@/lib/theme";
-import { usePageLayout } from "@/lib/usePageLayout";
-import { StageCard, type CardTag } from "./StageCard";
+import { CARD_GAP, useCardGrid } from "@/lib/useCardGrid";
+import type { CardTag } from "./CardTitle";
+import { StageCard } from "./StageCard";
 import { PREVIEW_ASPECT } from "./StagePreview";
 
 export type ChoreoSection<T extends ChoreoSummary> = {
@@ -36,36 +37,19 @@ type Props<T extends ChoreoSummary> = {
   busy?: boolean;
 };
 
-const GAP = 14;
-const LIST_BOTTOM = 48;
 /** 이보다 넓은 카드에는 고친 때도 적는다 */
 const ROOMY = 210;
-/** 어림 카드 폭. 낮은 화면(폰 가로)에서는 한 줄이 화면을 다 채우지 않게 더 작게 */
-const CARD = 260;
-const CARD_LOW = 200;
-
-/** 한 줄에 놓을 카드 수와 카드 폭 */
-function useGrid() {
-  const { width, height, insets } = usePageLayout();
-  const room = Math.min(width, PAGE.max) - PAGE.pad * 2 - insets.left - insets.right;
-  const cols = Math.max(2, Math.round(room / (height <= 500 ? CARD_LOW : CARD)));
-  return { cols, card: (room - GAP * (cols - 1)) / cols, insets };
-}
 
 /** 대형 카드 목록. 기기 · 클라우드가 같이 쓴다 (웹 PersonalFormations.jsx) */
 export function ChoreoList<T extends ChoreoSummary>({ sections, notice, refreshing, onRefresh, onOpen, onMenu, tag, busy = false }: Props<T>) {
-  // 폰 가로에서 노치가 카드 왼쪽 · 오른쪽을 가리지 않게
-  const { cols, card, insets } = useGrid();
+  const { cols, card, pad, bottom } = useCardGrid();
 
   return (
     <SectionList
       sections={sections.map((section) => ({ ...section, data: inRows(section.items, cols) }))}
       keyExtractor={(row) => row[0]._id}
       stickySectionHeadersEnabled={false}
-      contentContainerStyle={[
-        styles.list,
-        { paddingLeft: PAGE.pad + insets.left, paddingRight: PAGE.pad + insets.right, paddingBottom: LIST_BOTTOM + insets.bottom },
-      ]}
+      contentContainerStyle={[styles.list, pad, { paddingBottom: bottom }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.text} />}
       ListHeaderComponent={notice ?? undefined}
       renderSectionHeader={({ section }) =>
@@ -115,10 +99,10 @@ export function ChoreoList<T extends ChoreoSummary>({ sections, notice, refreshi
 
 /** 목록을 받는 동안 카드가 놓일 자리 */
 export function ListSkeleton({ rows = 2, title = true }: { rows?: number; title?: boolean }) {
-  const { cols, insets } = useGrid();
+  const { cols, pad } = useCardGrid();
   return (
     <View
-      style={[styles.list, { paddingLeft: PAGE.pad + insets.left, paddingRight: PAGE.pad + insets.right }]}
+      style={[styles.list, pad]}
       accessibilityLabel="목록을 받는 중"
       accessibilityState={{ busy: true }}
     >
@@ -153,7 +137,7 @@ const styles = StyleSheet.create({
   add: { marginLeft: "auto", width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2 },
   emptyBox: { marginBottom: 12, paddingVertical: 24, paddingHorizontal: 16, borderRadius: radius.lg, alignItems: "center", backgroundColor: colors.surface },
   empty: { color: colors.textSub, fontSize: 14, textAlign: "center" },
-  row: { flexDirection: "row", gap: GAP, marginBottom: 20 },
+  row: { flexDirection: "row", gap: CARD_GAP, marginBottom: 20 },
   blank: { flex: 1, minWidth: 0 },
   bone: { height: 12, borderRadius: 6, backgroundColor: colors.surface2 },
   boneHead: { width: 88, height: 14, marginTop: 21, marginBottom: 17 },

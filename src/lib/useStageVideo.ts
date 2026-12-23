@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { tell } from "./dialogs";
-import { getStageVideo, pickStageVideo, saveStageVideo, type StageVideo, type VideoSource } from "./localVideo";
+import { getStageVideo, pickStageVideo, saveStageVideo, type StageVideo } from "./localVideo";
+import type { MediaSource } from "./pickMedia";
 
 /** 영상 맞추기 막대를 끄는 동안 계속 쓰지 않게 */
 const SAVE_DELAY_MS = 400;
@@ -49,7 +50,7 @@ export function useStageVideo(choreoId: string) {
 
   /** 새로 골라 넣은 영상 (고르지 않았거나 못 넣었으면 null) */
   const pick = useCallback(
-    async (from: VideoSource) => {
+    async (from: MediaSource) => {
       try {
         const picked = await pickStageVideo(from, () => setBusy(true));
         if (!picked) return null;

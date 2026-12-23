@@ -14,7 +14,7 @@ import {
 import Svg, { Circle, Polygon, Rect } from "react-native-svg";
 import { useTimelineWheel } from "@/lib/pointerInput";
 import { colors, radius } from "@/lib/theme";
-import type { LoopRange } from "@/lib/usePlayback";
+import type { LoopRange } from "@/model/loop";
 import {
   MIN_HOLD_MS,
   formationLabel,

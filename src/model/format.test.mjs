@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatBytes } from "./bytes.js";
+import { formatBytes, formatClock } from "./format.js";
 
 const MB = 1024 * 1024;
 
@@ -21,4 +21,12 @@ test("1GB 부터는 GB 로 적는다", () => {
   assert.equal(formatBytes(1023.9 * MB), "1GB");
   assert.equal(formatBytes(1024 * MB), "1GB");
   assert.equal(formatBytes(1.26 * 1024 * MB), "1.3GB");
+});
+
+test("재생 시간은 분과 초로 적고, 한 시간이 넘으면 시간도 적는다", () => {
+  assert.equal(formatClock(0), "0:00");
+  assert.equal(formatClock(65999), "1:05");
+  assert.equal(formatClock(3725000), "1:02:05");
+  assert.equal(formatClock(NaN), "0:00");
+  assert.equal(formatClock(-5), "0:00");
 });

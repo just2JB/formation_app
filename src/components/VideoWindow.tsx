@@ -1,11 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useVideoPlayer, VideoView } from "expo-video";
 import { memo, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, PanResponder, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import type { StageVideo } from "@/lib/localVideo";
 import { colors } from "@/lib/theme";
 import type { PlaybackClock } from "@/lib/usePlayback";
+import { useVideoFile } from "@/lib/useVideoFile";
 import { useVideoFollow } from "@/lib/useVideoFollow";
+import { VideoPicture, type VideoPictureRef } from "./VideoPicture";
 
 export type Rect = { left: number; top: number; width: number; height: number };
 /** 창을 끌거나 두 손가락으로 벌리는 동안. scale 은 처음 두 손가락 거리와의 비율 */
@@ -35,8 +36,6 @@ type Props = {
   onDragEnd: () => void;
 };
 
-/** 안드로이드는 그릴 면보다 해독이 먼저 시작되면 (화면을 막 열거나 돌렸을 때) 끝까지 검게 나올 수 있어, 면이 생긴 뒤에 연다 */
-const LATE_OPEN = Platform.OS === "android";
 /** 버튼을 보여 주는 시간 */
 const CONTROLS_MS = 3500;
 /** 이만큼 움직이기 전까지는 누르기로 본다 (px) */
@@ -51,7 +50,7 @@ const spread = (touches: readonly { pageX: number; pageY: number }[]) =>
 /** 무대에 같이 띄우는 영상. 곡 시계만 보고 스스로 따라가므로 재생 프레임마다 다시 그리지 않는다 */
 export const VideoWindow = memo(function VideoWindow(props: Props) {
   const { video, rect, floating, clock, rate, muted, volume, withMusic, switchGlyph, onSwitch, onSound, onHide, onMenu, onKnown } = props;
-  const player = useVideoPlayer(LATE_OPEN ? null : { uri: video.uri }, (p) => {
+  const { player, onPlaced } = useVideoFile(video.uri, true, (p) => {
     p.loop = false;
     p.muted = true;
     p.audioMixingMode = "mixWithOthers";
@@ -59,19 +58,7 @@ export const VideoWindow = memo(function VideoWindow(props: Props) {
     p.preservesPitch = true;
   });
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  const viewRef = useRef<ComponentRef<typeof VideoView>>(null);
-  const [placed, setPlaced] = useState(!LATE_OPEN);
-  const onPlaced = useCallback(() => setPlaced(true), []);
-  useEffect(() => {
-    if (!LATE_OPEN || !placed) return;
-    // 자리를 잡고 한 번 그려져야 영상을 그릴 면이 생긴다
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        player.replaceAsync({ uri: video.uri }).catch(() => {});
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [player, placed, video.uri]);
+  const viewRef = useRef<VideoPictureRef>(null);
 
   // 틀 때 소리 켜기와 겹쳐 다른 앱 소리를 잘못 끊지 않게 섞는 방법을 먼저 정한다
   useEffect(() => {
@@ -188,7 +175,7 @@ export const VideoWindow = memo(function VideoWindow(props: Props) {
   return (
     <View style={[styles.window, floating && styles.floating, rect, floating && WEB_GRAB]} {...body.panHandlers}>
       <View style={[StyleSheet.absoluteFill, video.mirror && styles.mirror, where !== "in" && styles.dim]} pointerEvents="none">
-        <Picture player={player} viewRef={viewRef} onPlaced={onPlaced} onFirstFrame={onFirstFrame} />
+        <VideoPicture ref={viewRef} player={player} onPlaced={onPlaced} onFirstFrame={onFirstFrame} />
       </View>
       {state === "loading" ? <ActivityIndicator style={StyleSheet.absoluteFill} color={colors.text} /> : null}
       {note ? (
@@ -227,35 +214,6 @@ export const VideoWindow = memo(function VideoWindow(props: Props) {
   );
 });
 
-/** 창을 끄는 동안에도 영상 자체는 다시 그리지 않는다 */
-const Picture = memo(function Picture({
-  player,
-  viewRef,
-  onPlaced,
-  onFirstFrame,
-}: {
-  player: ReturnType<typeof useVideoPlayer>;
-  viewRef: React.RefObject<ComponentRef<typeof VideoView> | null>;
-  onPlaced: () => void;
-  onFirstFrame: () => void;
-}) {
-  return (
-    <VideoView
-      ref={viewRef}
-      player={player}
-      style={styles.picture}
-      contentFit="contain"
-      nativeControls={false}
-      allowsVideoFrameAnalysis={false}
-      // 무대 위에 겹치고 모서리를 둥글게 자르려면 안드로이드는 textureView 여야 한다
-      surfaceType="textureView"
-      playsInline
-      onLayout={onPlaced}
-      onFirstFrameRender={onFirstFrame}
-    />
-  );
-});
-
 function RoundButton({ label, onPress, children }: { label: string; onPress: (x: number, y: number) => void; children: ReactNode }) {
   const ref = useRef<ComponentRef<typeof View>>(null);
   return (
@@ -275,8 +233,6 @@ function RoundButton({ label, onPress, children }: { label: string; onPress: (x:
 const styles = StyleSheet.create({
   window: { position: "absolute", overflow: "hidden", backgroundColor: "#000", zIndex: 6 },
   floating: { borderRadius: 14, boxShadow: "0px 0px 0px 1px rgba(236,236,238,0.16), 0px 12px 32px -10px rgba(0,0,0,0.7)" },
-  // 웹의 video 는 네 변을 0 으로 두어도 영상 원래 크기로 나온다 → 크기를 적어 준다
-  picture: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
   mirror: { transform: [{ scaleX: -1 }] },
   dim: { opacity: 0.35 },
   fill: { flex: 1 },

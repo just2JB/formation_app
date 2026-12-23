@@ -8,7 +8,7 @@ import { HomeHeader, type HomeTabs } from "@/components/HomeHeader";
 import { ListNotice } from "@/components/ListNotice";
 import { HeaderButton, HeaderIcon } from "@/components/PageHeader";
 import { PopMenu, type PopMenuItem } from "@/components/PopMenu";
-import type { CardTag } from "@/components/StageCard";
+import type { CardTag } from "@/components/CardTitle";
 import { useAuth } from "@/lib/AuthContext";
 import { dropKept, fetchCloudList, readCloudList, readKept, sendUnsent, unsentIds, type CloudList } from "@/lib/cloudChoreo";
 import { copyInCloud, createTeamChoreography, deleteInCloud, saveToDevice, trashNote } from "@/lib/cloudCopy";

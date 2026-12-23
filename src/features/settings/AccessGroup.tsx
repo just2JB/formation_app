@@ -25,7 +25,7 @@ export function AccessGroup() {
       {ASKS_PHOTOS ? (
         <SettingsRow
           label="사진 보관함"
-          sub="대형과 같이 볼 영상 고르기"
+          sub="영상 고르기"
           value={access.photos ? PHOTOS[access.photos] : undefined}
           to="screen"
           onPress={() => void change(access.photos, askPhotoAccess)}

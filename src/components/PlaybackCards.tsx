@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "@/lib/theme";
-import type { LoopRange } from "@/lib/usePlayback";
+import type { LoopRange } from "@/model/loop";
 import { RATE_MAX, RATE_MIN, RATE_PRESETS, RATE_STEP, clampRate, countInLabel, formatRate, formatTime } from "@/model/formationModel";
 import { CloudAudioCard, type CloudAudioProps } from "./CloudAudioCard";
 import { CountInSettings, countInShown } from "./CountInSettings";

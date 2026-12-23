@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { memo, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, BackHandler, Easing, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { colors, radius } from "@/lib/theme";
-import type { LoopRange } from "@/lib/usePlayback";
+import type { LoopRange } from "@/model/loop";
 import { RATE_MAX, RATE_MIN, clampRate, formatRate, formatTime } from "@/model/formationModel";
 import { ActionPill } from "./ActionPill";
 import { Slider } from "./Slider";

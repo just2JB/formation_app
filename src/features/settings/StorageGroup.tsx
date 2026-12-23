@@ -6,22 +6,25 @@ import { cloudAudioBytes, emptyCloudAudio } from "@/lib/cloudAudio";
 import { tell } from "@/lib/dialogs";
 import { localAudioBytes } from "@/lib/localAudio";
 import { stageVideoBytes } from "@/lib/localVideo";
+import { playerBytes } from "@/lib/playerShelf";
 import { colors, radius } from "@/lib/theme";
-import { formatBytes } from "@/model/bytes";
+import { formatBytes } from "@/model/format";
 import { DANCER_COLORS } from "@/model/formationModel";
 import { SettingsGroup, SettingsRow } from "./SettingsGroup";
 
-type Use = { audio: number; video: number; cloud: number; free: number };
+type Use = { audio: number; video: number; player: number; cloud: number; free: number };
 
 const PARTS = [
-  { key: "video", label: "영상", color: DANCER_COLORS[6] },
-  { key: "audio", label: "음원", color: DANCER_COLORS[2] },
+  { key: "video", label: "대형의 영상", color: DANCER_COLORS[6] },
+  { key: "audio", label: "대형의 음원", color: DANCER_COLORS[2] },
+  { key: "player", label: "플레이어", color: DANCER_COLORS[8] },
   { key: "cloud", label: "받아 둔 클라우드 음원", color: DANCER_COLORS[4] },
 ] as const;
 
 const readUse = (): Use => ({
   audio: localAudioBytes(),
   video: stageVideoBytes(),
+  player: playerBytes(),
   cloud: cloudAudioBytes(),
   free: Paths.availableDiskSpace,
 });
@@ -45,7 +48,7 @@ export function StorageGroup() {
     }
     read();
   };
-  const total = use ? use.audio + use.video + use.cloud : 0;
+  const total = use ? use.audio + use.video + use.player + use.cloud : 0;
   return (
     <SettingsGroup title="저장 공간" aside={use ? `남은 공간 ${formatBytes(use.free)}` : undefined}>
       <View style={styles.barBox}>

@@ -90,6 +90,7 @@ import { STAGE_ZOOM_STEP, createStageView } from "@/lib/stageView";
 import { colors, radius } from "@/lib/theme";
 import type { SaveFailure } from "@/lib/saveError";
 import { SAVE_LABEL, isStuck, useAutosave, type SaveState } from "@/lib/useAutosave";
+import { useAwake } from "@/lib/useAwake";
 import { useCloudAudio } from "@/lib/useCloudAudio";
 import { useCloudDoc } from "@/lib/useCloudDoc";
 import { useEditorLayout } from "@/lib/useEditorLayout";
@@ -671,6 +672,7 @@ export default function EditorScreen() {
     fetching: cloudAudio.loading,
   });
   const { playing, counting, waiting, timeMs } = playback;
+  useAwake(playing || counting);
   // 재생 함수 중 늘 같은 것만 콜백 의존성으로 (playback 객체는 그릴 때마다 새로 생긴다)
   const { seek: pbSeek, pause: pbPause, scrub: pbScrub, playNow: pbPlayNow } = playback;
   const pauseRef = useRef(pbPause);

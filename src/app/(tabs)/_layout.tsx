@@ -23,7 +23,8 @@ export default function TabsLayout() {
         tabBarPosition: rail ? "left" : "bottom",
         tabBarVariant: rail ? "material" : "uikit",
         tabBarLabelPosition: "below-icon",
-        tabBarStyle: [styles.bar, rail ? { width: RAIL_W + insets.left } : { height: BAR_H + insets.bottom }],
+        // 옆에 세우면 기본 여백이 넓어 '플레이어'가 잘린다
+        tabBarStyle: [styles.bar, rail ? { width: RAIL_W + insets.left, paddingStart: insets.left, paddingEnd: 0 } : { height: BAR_H + insets.bottom }],
         tabBarLabelStyle: styles.label,
         tabBarActiveTintColor: tint(true),
         tabBarInactiveTintColor: tint(false),
@@ -35,6 +36,13 @@ export default function TabsLayout() {
         options={{
           ...named("대형"),
           tabBarIcon: ({ focused }) => <FormationGlyph size={ICON} color={tint(focused)} />,
+        }}
+      />
+      <Tabs.Screen
+        name="player"
+        options={{
+          ...named("플레이어"),
+          tabBarIcon: ({ focused }) => <Ionicons name={focused ? "play-circle" : "play-circle-outline"} size={ICON + 2} color={tint(focused)} />,
         }}
       />
       <Tabs.Screen

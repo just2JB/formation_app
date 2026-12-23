@@ -5,7 +5,7 @@ import { HomeHeader, type HomeTabs } from "@/components/HomeHeader";
 import { ListNotice } from "@/components/ListNotice";
 import { HeaderButton } from "@/components/PageHeader";
 import { PopMenu } from "@/components/PopMenu";
-import type { CardTag } from "@/components/StageCard";
+import type { CardTag } from "@/components/CardTitle";
 import { useAuth } from "@/lib/AuthContext";
 import { dropLinks, readLinks } from "@/lib/cloudCopy";
 import { confirmAsk } from "@/lib/dialogs";
