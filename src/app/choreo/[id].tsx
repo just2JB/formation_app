@@ -1945,10 +1945,11 @@ export default function EditorScreen() {
           />
         ) : null}
 
-        {/* 지금 대형 메모 (웹 .fmStageNote): 재생 모드에선 늘, 편집 모드에선 재생 중에만.
-            좁은 화면에선 카운트와 겹치지 않게 그 아래로 */}
-        {currentNote && (playing || !editMode) && !focusMode ? (
-          <View style={[styles.stageNotePill, count != null && beatDisplay !== 3 && width < 600 && { top: 50 }]} pointerEvents="none">
+        {/* 지금 대형 메모 (웹 .fmStageNote). 웹은 편집 모드에선 재생 중에만 띄우지만, 앱은 멈춰 있을 때도 띄운다.
+            끄는 동안은 숨겨서 옮길 자리를 가리지 않게. 좁은 화면에선 카운트 자리 아래로: 숫자가 나올 때마다
+            오르내리지 않게 카운트가 켜져 있는지로 정한다 */}
+        {currentNote && !focusMode && !dragging ? (
+          <View style={[styles.stageNotePill, canBeatCount && beatDisplay !== 3 && width < 600 && { top: 50 }]} pointerEvents="none">
             <Text style={styles.stageNoteText}>{currentNote}</Text>
           </View>
         ) : null}
