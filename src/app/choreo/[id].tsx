@@ -67,7 +67,8 @@ import { TrackDecoder } from "@/components/TrackDecoder";
 import { VideoLayer, videoSoundOn } from "@/components/VideoLayer";
 import { ZoomValue } from "@/components/ZoomValue";
 import { shareFile } from "@/lib/exportFile";
-import { pickLocalAudio } from "@/lib/localAudio";
+import { deleteLocalAudioFile, pickLocalAudio, soundFromVideo } from "@/lib/localAudio";
+import type { StageVideo } from "@/lib/localVideo";
 import { useEditorShortcuts, type ShortcutContext } from "@/lib/pointerInput";
 import { deleteChoreography, getChoreography, type Choreography } from "@/lib/localChoreo";
 import { confirmAsk, tell } from "@/lib/dialogs";
@@ -130,6 +131,7 @@ import {
   updateDancers,
   updateMark,
 } from "@/model/formationModel";
+import { SoundError } from "@/model/videoSound";
 import useEditorHistory from "@/model/useEditorHistory";
 
 type Formation = {
@@ -164,6 +166,18 @@ const HOLD_STEP_MS = 500;
 const JUMP_ANIM_MS = 350;
 const TWEEN_MS = 380;
 const EMPTY_IDS: string[] = [];
+
+/** 영상에서 음원을 떼지 못했을 때. quiet: 영상을 넣으면서 저절로 뗀 것이라, 소리가 없는 영상이면 알리지 않는다 */
+function tellNoSound(error: unknown, quiet = false) {
+  const reason = error instanceof SoundError ? error.reason : null;
+  if (reason === "none") {
+    if (!quiet) tell("소리가 없는 영상이에요", "소리가 있는 영상이나 음원 파일을 골라 주세요.");
+  } else if (reason === "format") {
+    tell("이 영상에서는 음원을 떼지 못해요", "폰으로 찍은 mp4 · mov 영상이면 돼요. 다른 영상을 고르거나 음원 파일을 따로 불러와 주세요.");
+  } else {
+    tell("영상에서 음원을 떼지 못했어요", "저장 공간이 넉넉한지 확인한 뒤 다시 해 주세요.");
+  }
+}
 const sortedKey = (ids: string[]) => [...ids].sort().join(",");
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
@@ -533,6 +547,15 @@ export default function EditorScreen() {
     setTlDown(true);
     return () => setTlDown(before);
   }, [makeRoom]);
+  /** 영상에서 음원을 떼는 중 */
+  const [soundBusy, setSoundBusy] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   /** 영상 고를 곳 메뉴 */
   const [videoSource, setVideoSource] = useState<{ x: number; y: number } | null>(null);
   const playback = usePlayback(localAudioUri, doc ? totalDurationMs(doc) : 0, {
@@ -549,6 +572,8 @@ export default function EditorScreen() {
   const { playing, counting, waiting, timeMs } = playback;
   // 재생 함수 중 늘 같은 것만 콜백 의존성으로 (playback 객체는 그릴 때마다 새로 생긴다)
   const { seek: pbSeek, pause: pbPause, scrub: pbScrub, playNow: pbPlayNow } = playback;
+  const pauseRef = useRef(pbPause);
+  pauseRef.current = pbPause;
 
   const live = useMemo(() => (doc ? stateAt(doc, timeMs, times) : null), [doc, timeMs, times]);
   useEffect(() => {
@@ -1461,31 +1486,64 @@ export default function EditorScreen() {
   const addVideo = async (from: "photos" | "files") => {
     if (playing) playback.pause();
     const added = await pickVideo(from);
-    // 음원이 있으면 영상과 시작이 다를 수 있으니 바로 맞추게 한다
-    if (added && localAudioUri) setVideoSyncing(true);
+    if (!added) return;
+    // 음원이 있으면 영상과 시작이 다를 수 있으니 바로 맞추게 하고, 없으면 영상 소리를 음원으로 쓴다
+    if (localAudioUri) setVideoSyncing(true);
+    else await takeVideoSound(added, true);
+  };
+  /** 영상 소리를 떼어 이 대형의 음원으로 연결한다: BPM 찾기 · 박자 카운트 · 파형을 다른 음원과 똑같이 쓴다 */
+  const takeVideoSound = async (from: StageVideo, quiet = false) => {
+    setSoundBusy(true);
+    try {
+      const sound = await soundFromVideo(from.uri, from.name);
+      if (!mounted.current) {
+        deleteLocalAudioFile(sound.uri);
+        return;
+      }
+      linkAudio(sound);
+      // 소리가 시작하는 장면이 음원 0초. 영상 소리는 끈다 (같은 소리가 겹치지 않게)
+      patchVideo({ offsetMs: sound.startMs, sound: null });
+    } catch (error) {
+      if (mounted.current) tellNoSound(error, quiet);
+    } finally {
+      if (mounted.current) setSoundBusy(false);
+    }
+  };
+  const askVideoSound = () => {
+    if (!video || soundBusy) return;
+    if (!localAudioUri) void takeVideoSound(video);
+    else confirmAsk("음원을 바꿀까요?", "지금 연결된 음원 대신 이 영상의 소리를 써요.", "바꾸기", () => void takeVideoSound(video));
   };
   const openVideoSource = (x: number, y: number) => {
+    if (videoBusy || soundBusy) return;
     // 웹 빌드는 파일 고르기 하나뿐이다
     if (Platform.OS === "web") void addVideo("photos");
     else setVideoSource({ x, y });
   };
   const onVideoButton = (e: GestureResponderEvent) => {
-    if (videoBusy) return;
+    if (videoBusy || soundBusy) return;
     if (video) patchVideo({ hidden: !video.hidden });
     else openVideoSource(e.nativeEvent.pageX, e.nativeEvent.pageY);
   };
   const videoValue = videoBusy ? "넣는 중…" : !video ? "불러오기" : video.hidden ? "숨김" : "켜짐";
 
   /* ───────── 로컬 음원 ───────── */
+  const linkAudio = ({ uri, name }: { uri: string; name: string }) => {
+    // 고르거나 떼는 사이에 재생을 눌렀을 수도 있다
+    if (ctxRef.current.playing) pauseRef.current();
+    setLocalAudioUri(uri);
+    setLocalAudioName(name);
+  };
   const handlePickAudio = async () => {
+    if (soundBusy) return;
     try {
-      const picked = await pickLocalAudio();
-      if (!picked) return;
-      if (playing) playback.pause();
-      setLocalAudioUri(picked.uri);
-      setLocalAudioName(picked.name);
-    } catch {
-      tell("음원을 불러오지 못했어요");
+      const picked = await pickLocalAudio(() => setSoundBusy(true));
+      if (picked) linkAudio(picked);
+    } catch (error) {
+      if (error instanceof SoundError) tellNoSound(error);
+      else tell("음원을 불러오지 못했어요");
+    } finally {
+      setSoundBusy(false);
     }
   };
   const handleRemoveAudio = () => {
@@ -1715,6 +1773,7 @@ export default function EditorScreen() {
         onSyncing={setVideoSyncing}
         onPatch={patchVideo}
         onReplace={openVideoSource}
+        onTakeSound={askVideoSound}
         onRemove={removeVideo}
       >
         {view3d ? (
@@ -2020,8 +2079,9 @@ export default function EditorScreen() {
   );
 
   // 음원 버튼 글자: 못 불러왔거나 기다리는 중이면 그 상태를 (웹 AudioBar statusText)
-  const audioText =
-    playback.audioState === "error"
+  const audioText = soundBusy
+    ? "음원 떼는 중…"
+    : playback.audioState === "error"
       ? "음원을 불러오지 못했어요"
       : waiting && playback.audioState === "loading"
         ? "불러오는 중…"
@@ -2636,6 +2696,8 @@ export default function EditorScreen() {
           onPickAudio={() => void handlePickAudio()}
           onRemoveAudio={handleRemoveAudio}
           onShareAudio={() => void handleShareAudio()}
+          onVideoSound={video && !localAudioUri ? askVideoSound : null}
+          audioBusy={soundBusy}
           audioFailed={playback.audioState === "error"}
           beatEnabled={beatEnabled}
           onBeatEnabled={setBeatEnabled}

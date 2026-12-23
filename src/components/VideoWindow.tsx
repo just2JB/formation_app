@@ -55,6 +55,8 @@ export const VideoWindow = memo(function VideoWindow(props: Props) {
     p.loop = false;
     p.muted = true;
     p.audioMixingMode = "mixWithOthers";
+    // 문서에는 처음부터 켜져 있다고 하지만 안드로이드는 꺼져 있다: 곡에 맞추려고 속도를 조금 바꿀 때마다 음높이가 흔들린다
+    p.preservesPitch = true;
   });
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const viewRef = useRef<ComponentRef<typeof VideoView>>(null);

@@ -43,6 +43,10 @@ type Props = {
   onPickAudio: () => void;
   onRemoveAudio: () => void;
   onShareAudio: () => void;
+  /** 붙여 둔 영상의 소리를 음원으로 (영상이 없거나 이미 음원이 있으면 null) */
+  onVideoSound: (() => void) | null;
+  /** 영상에서 음원을 떼는 중 */
+  audioBusy: boolean;
   /** 연결된 음원 파일을 열지 못했다 */
   audioFailed: boolean;
   // 박자 / 템포 구간
@@ -96,6 +100,8 @@ export function PlaybackBeatModal({
   onPickAudio,
   onRemoveAudio,
   onShareAudio,
+  onVideoSound,
+  audioBusy,
   audioFailed,
   beatEnabled,
   onBeatEnabled,
@@ -272,14 +278,19 @@ export function PlaybackBeatModal({
                     </Pressable>
                   ) : null}
                 </View>
-                <Text style={styles.meta} numberOfLines={1}>
-                  {audioName ? audioName : "연결된 음원이 없어요"}
+                <Text style={styles.meta} numberOfLines={audioName ? 1 : 2}>
+                  {audioBusy ? "영상에서 음원을 떼는 중이에요…" : (audioName ?? "연결된 음원이 없어요. 영상을 고르면 소리만 떼어 써요.")}
                 </Text>
                 {audioFailed ? <Text style={styles.failed}>음원을 불러오지 못했어요. 파일을 다시 골라 주세요.</Text> : null}
                 <View style={styles.rowGap}>
                   <Pressable style={[styles.primaryBtn, { flex: 1 }]} onPress={onPickAudio}>
-                    <Text style={styles.primaryBtnText}>{audioName ? "다른 음원 고르기" : "음원 파일 불러오기"}</Text>
+                    <Text style={styles.primaryBtnText}>{audioName ? "다른 음원 고르기" : "음원 · 영상 불러오기"}</Text>
                   </Pressable>
+                  {onVideoSound ? (
+                    <Pressable style={[styles.btn, { justifyContent: "center" }]} onPress={onVideoSound}>
+                      <Text style={styles.btnText}>영상 소리 쓰기</Text>
+                    </Pressable>
+                  ) : null}
                   {audioName && !audioFailed ? (
                     <Pressable style={[styles.btn, { justifyContent: "center" }]} onPress={onShareAudio}>
                       <Text style={styles.btnText}>음원 받기</Text>

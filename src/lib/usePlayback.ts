@@ -1,4 +1,4 @@
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "react-native";
 import type { TempoGrid } from "@/components/BeatWave";
@@ -13,6 +13,8 @@ export type PlaybackClock = {
   now: () => number;
   /** 곡이 실제로 흐르는 중 (준비 · 시작 카운트 · 위치 옮기는 동안은 거짓) */
   running: () => boolean;
+  /** 앱 안 시계로 가는 중이면 ms 만큼 옮기고 참. 음원이나 박 소리가 시계를 정하는 중이면 거짓 */
+  nudge: (ms: number) => boolean;
 };
 export type LoopRange = { start: number | null; end: number | null; on: boolean };
 
@@ -47,6 +49,8 @@ const MIN_LOOP_MS = 500;
 const SLOW_START_MS = 250;
 /** 끌어 옮기던 손이 이만큼 멈추면 다시 튼다 (웹과 같게) */
 const SCRUB_RESUME_MS = 180;
+/** 음원이 열렸는지 재생기에 묻는 간격 */
+const OPEN_LOOK_MS = 100;
 
 /**
  * 재생 시계. 로컬 음원 URI가 있으면 음원 위치가 시계, 없으면 앱 안 시계.
@@ -63,7 +67,6 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   const rate = options?.rate ?? 1;
 
   const player = useAudioPlayer(audioUri ? { uri: audioUri } : null, { updateInterval: 100 });
-  const status = useAudioPlayerStatus(player);
 
   const [timeMs, setTimeMs] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -102,21 +105,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
 
   // 안드로이드는 위치를 옮길 때마다 잠깐 isLoaded 가 꺼진다. 한 번 준비된 음원은 계속 준비된 것으로 본다
   // (그러지 않으면 그 사이 끝 시각이 대형 길이로 줄어 재생 위치가 거기에 걸린다)
-  // 웹 빌드의 상태값은 파일을 열기 전에도 isLoaded 라고 한다 → 웹은 재생기에 직접 묻는다
-  const opened = Platform.OS === "web" ? player.isLoaded : status.isLoaded;
   const [loaded, setLoaded] = useState<{ uri: string; durationMs: number } | null>(null);
-  useEffect(() => {
-    if (!audioUri || !opened) return;
-    try {
-      player.shouldCorrectPitch = true;
-    } catch {
-      /* ignore */
-    }
-    const durationMs = Number.isFinite(status.duration) ? status.duration * 1000 : 0;
-    setLoaded((prev) =>
-      prev?.uri === audioUri && (durationMs <= 0 || prev.durationMs === durationMs) ? prev : { uri: audioUri, durationMs },
-    );
-  }, [audioUri, player, opened, status.duration]);
   // 오류 소식은 한 번 왔다가 다음 상태에서 바로 지워진다 → 어느 음원이 실패했는지 적어 둔다. 한 번이라도 열린 음원은 실패로 보지 않는다
   const [failed, setFailed] = useState<string | null>(null);
   const audioState: AudioState = !audioUri ? "none" : loaded?.uri === audioUri ? "ready" : failed === audioUri ? "error" : "loading";
@@ -131,11 +120,35 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
     ended.current = false;
     moving.current = 0;
     parked.current = null;
+    if (!audioUri) return undefined;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const learn = (sec: number) => {
+      const durationMs = Number.isFinite(sec) ? sec * 1000 : 0;
+      setLoaded((prev) =>
+        prev?.uri === audioUri && (durationMs <= 0 || prev.durationMs === durationMs) ? prev : { uri: audioUri, durationMs },
+      );
+    };
+    const fail = () => {
+      if (timer) clearTimeout(timer);
+      setFailed(audioUri);
+    };
     const sub = player.addListener("playbackStatusUpdate", (s) => {
       if (s.didJustFinish) ended.current = true;
-      if (s.error) setFailed(audioUri);
+      if (s.error) fail();
+      // 웹 빌드의 상태값은 파일을 열기 전에도 isLoaded 라고 한다 → 웹은 재생기에 직접 묻는다
+      else if (Platform.OS === "web" ? player.isLoaded : s.isLoaded) learn(s.duration);
     });
-    return () => sub.remove();
+    // 작은 파일은 듣기 시작하기도 전에 열려 (또는 실패해) 그 소식을 놓친다. 소식은 다시 오지 않으니 직접 묻는다
+    const look = () => {
+      if (player.isLoaded) learn(player.duration);
+      else if (Platform.OS === "android" && player.currentStatus.playbackState === "idle") fail();
+      else timer = setTimeout(look, OPEN_LOOK_MS);
+    };
+    look();
+    return () => {
+      sub.remove();
+      if (timer) clearTimeout(timer);
+    };
   }, [audioUri, player]);
 
   const audioReady = audioState === "ready";
@@ -164,9 +177,19 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
 
   const songNowRef = useRef(songNow);
   songNowRef.current = songNow;
+  const audioReadyRef = useRef(audioReady);
+  audioReadyRef.current = audioReady;
   const clock = useMemo<PlaybackClock>(() => {
     const running = () => frame.current != null && !holding.current && !moving.current;
-    return { running, now: () => (running() ? songNowRef.current() : timeRef.current) };
+    return {
+      running,
+      now: () => (running() ? songNowRef.current() : timeRef.current),
+      nudge: (ms) => {
+        if (!running() || audioReadyRef.current || beat.current.metronome || countIn.current) return false;
+        clockStart.current.at += ms;
+        return true;
+      },
+    };
   }, []);
 
   /** 앱 안 시계를 조금 옮긴다 */
