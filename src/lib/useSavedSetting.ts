@@ -30,6 +30,10 @@ export const SETTINGS = {
   flashOne: { key: "yeogi.local.flashOne.v1", fallback: 0, clean: oneOf([0, 1]) },
   metronome: { key: "yeogi.local.metronome.v1", fallback: 0, clean: oneOf([0, 1]) },
   musicOff: { key: "yeogi.local.musicOff.v1", fallback: 0, clean: oneOf([0, 1]) },
+  /** 홈에서 마지막에 본 쪽이 클라우드인지 */
+  homeCloud: { key: "yeogi.local.homeCloud.v1", fallback: 0, clean: oneOf([0, 1]) },
+  /** 동아리 계정 연동 안내를 닫았는지 */
+  linkHintOff: { key: "yeogi.local.linkHintOff.v1", fallback: 0, clean: oneOf([0, 1]) },
   clickVolume: { key: "yeogi.local.clickVolume.v1", fallback: 0.7, clean: unit },
 } satisfies Record<string, Setting>;
 

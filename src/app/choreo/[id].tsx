@@ -18,9 +18,10 @@ import {
   type ViewStyle,
 } from "react-native";
 import Svg from "react-native-svg";
+import { errorMessage } from "@/api/client";
 import { ActionPill } from "@/components/ActionPill";
 import { AddFormationModal } from "@/components/AddFormationModal";
-import { BackupPanel } from "@/components/BackupPanel";
+import { BackupPanel, type BackupSource } from "@/components/BackupPanel";
 import { BeatDock } from "@/components/BeatDock";
 import { CountInSettings, countInShown } from "@/components/CountInSettings";
 import { CountInNumber } from "@/components/CountInNumber";
@@ -69,14 +70,28 @@ import { TrackDecoder } from "@/components/TrackDecoder";
 import { VideoLayer, videoSoundOn } from "@/components/VideoLayer";
 import { ZoomValue } from "@/components/ZoomValue";
 import { shareFile } from "@/lib/exportFile";
+import { dropKept, type CloudDoc } from "@/lib/cloudChoreo";
+import { deleteInCloud, saveToDevice, TRASH_NOTE } from "@/lib/cloudCopy";
 import { deleteLocalAudioFile, pickLocalAudio, soundFromVideo } from "@/lib/localAudio";
+import { listBackups, type BackupEntry } from "@/lib/localBackups";
 import type { StageVideo } from "@/lib/localVideo";
 import { useEditorShortcuts, type ShortcutContext } from "@/lib/pointerInput";
-import { deleteChoreography, getChoreography, type Choreography } from "@/lib/localChoreo";
-import { confirmAsk, tell } from "@/lib/dialogs";
+import {
+  deleteChoreography,
+  deleteVersion,
+  getChoreography,
+  restoreVersion,
+  saveChoreography,
+  saveVersion,
+  type Choreography,
+} from "@/lib/localChoreo";
+import { askChoice, confirmAsk, tell } from "@/lib/dialogs";
 import { STAGE_ZOOM_STEP, createStageView } from "@/lib/stageView";
 import { colors, radius } from "@/lib/theme";
-import { SAVE_LABEL, useAutosave } from "@/lib/useAutosave";
+import type { SaveFailure } from "@/lib/saveError";
+import { SAVE_LABEL, isStuck, useAutosave, type SaveState } from "@/lib/useAutosave";
+import { useCloudAudio } from "@/lib/useCloudAudio";
+import { useCloudDoc } from "@/lib/useCloudDoc";
 import { useEditorLayout } from "@/lib/useEditorLayout";
 import { useBarInsets } from "@/lib/useKeyboardInset";
 import { usePlayback } from "@/lib/usePlayback";
@@ -132,6 +147,7 @@ import {
   updateDancers,
   updateMark,
 } from "@/model/formationModel";
+import { isCloudId } from "@/model/cloudDraft";
 import { SoundError } from "@/model/videoSound";
 import useEditorHistory from "@/model/useEditorHistory";
 
@@ -181,6 +197,26 @@ function tellNoSound(error: unknown, quiet = false) {
 }
 const sortedKey = (ids: string[]) => [...ids].sort().join(",");
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/** 자동 저장: 바뀐 뒤 이만큼 멈추면. 클라우드는 웹과 같게 */
+const DEVICE_SAVE_MS = 400;
+const CLOUD_SAVE_MS = 1000;
+/** 연결이 끊겨 못 보낸 저장을 다시 해 보는 간격 */
+const CLOUD_RETRY_MS = 10000;
+
+/** 저장이 막혔을 때 백업 창 위에 보이는 까닭 */
+const SAVE_HELP: Record<SaveFailure, string> = {
+  error: "저장하지 못했어요.",
+  offline: "서버에 연결하지 못했어요. 고친 내용은 이 기기에 남아 있고, 연결되면 저절로 저장돼요.",
+  signin: "로그인이 풀렸어요. 고친 내용은 이 기기에 남아 있고, 다시 로그인하면 저장돼요.",
+  conflict: "다른 사람이 이 대형을 먼저 수정했어요.",
+  denied: "이 대형을 편집할 권한이 없어졌어요. 고친 내용은 기기 대형으로 남길 수 있어요.",
+  gone: "클라우드에서 지워진 대형이에요. 고친 내용은 기기 대형으로 남길 수 있어요.",
+  invalid: "저장할 수 없는 내용이 있거나 대형이 너무 커요. 대형 수나 메모를 줄인 뒤 다시 저장해 주세요.",
+};
+
+type LinkedAudio = { localAudioUri: string | null; localAudioName: string | null };
+const NO_AUDIO: LinkedAudio = { localAudioUri: null, localAudioName: null };
 
 type DancerMenuState = { ids: string[]; x: number; y: number } | null;
 
@@ -396,24 +432,73 @@ export default function EditorScreen() {
   const doc = history.doc as Doc | null;
   // 기록 함수만 (늘 같은 함수). history 객체는 문서가 바뀔 때마다 새로 생겨 콜백 의존성으로 쓰면
   // 끄는 프레임마다 무대 · 타임라인 · 창 콜백이 모두 새로 만들어진다 (메모가 깨짐)
+  // 보기 전용(클라우드 대형을 볼 수만 있는 사람)이면 어디서 부르든 문서를 바꾸지 않는다
+  const canEditRef = useRef(true);
   const { commit: hCommit, preview: hPreview, finishPreview: hFinish } = history;
   const hist = useMemo(
-    () => ({ commit: hCommit, preview: hPreview, finishPreview: hFinish }),
+    () => ({
+      commit: (next: Doc) => canEditRef.current && hCommit(next),
+      preview: (next: Doc) => canEditRef.current && hPreview(next),
+      finishPreview: (before: Doc | null) => canEditRef.current && hFinish(before),
+    }),
     [hCommit, hPreview, hFinish],
   );
 
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [localAudioUri, setLocalAudioUri] = useState<string | null>(null);
-  const [localAudioName, setLocalAudioName] = useState<string | null>(null);
+  /** 기기 대형에 연결한 음원 파일. 클라우드 대형은 문서의 audioAssetId (useCloudAudio) */
+  const [deviceAudio, setDeviceAudio] = useState<LinkedAudio>(NO_AUDIO);
 
   // 웹과 동일: 편집 모드("edit") ↔ 재생 모드("play")
-  const [mode, setMode] = useState<"edit" | "play">(initialMode === "play" ? "play" : "edit");
+  const [chosenMode, setMode] = useState<"edit" | "play">(initialMode === "play" ? "play" : "edit");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [copiedPositions, setCopiedPositions] = useState<Record<string, Point> | null>(null);
   const [dragBefore, setDragBefore] = useState<Doc | null>(null);
   // 사람 · 동선 끄는 중 / 머무는 시간 끄는 중 (웹 dragging: 그동안 떠 있는 선택 막대를 숨긴다. 방향 원 돌리기는 제외)
   const [dragging, setDragging] = useState(false);
+
+  const cloudRef = useRef<Pick<ReturnType<typeof useCloudDoc>, "save" | "keep"> | null>(null);
+  const onDevice = !isCloudId(id);
+  // 끄는 중(사람 · 곡선 · 마킹 · 방향 원 · 대형 길이)엔 저장을 미룬다 (웹 if (dragging) return)
+  const autosave = useAutosave({
+    id,
+    doc,
+    extra: deviceAudio,
+    save: (docId, next, audio) =>
+      onDevice ? saveChoreography(docId, { ...(next as Doc), ...audio }) : cloudRef.current!.save(next),
+    keep: onDevice ? undefined : (_, next, leaving) => cloudRef.current?.keep(next, leaving),
+    delayMs: onDevice ? DEVICE_SAVE_MS : CLOUD_SAVE_MS,
+    retryMs: onDevice ? undefined : CLOUD_RETRY_MS,
+    paused: dragging || dragBefore != null,
+  });
+  const { keepLatest, saveNow, flushSave, peek } = autosave;
+
+  /** 문서를 화면에 올린다 (처음 열 때 · 백업으로 되돌릴 때 · 서버에 더 새것이 있을 때). 되돌리기 기록은 비운다 */
+  const showDoc = (loaded: Doc, audio = NO_AUDIO, unsaved = false) => {
+    playback.pause();
+    setJump(null);
+    history.reset(loaded);
+    setDeviceAudio(audio);
+    setSelectedIndex((i) => Math.min(i, loaded.formations.length - 1));
+    setSelectedIds([]);
+    autosave.markLoaded(loaded, audio, unsaved);
+    playback.seek(Math.min(timeMs, totalDurationMs(loaded)));
+  };
+  const showSaved = (item: Choreography) =>
+    showDoc(pickDoc(item) as Doc, { localAudioUri: item.localAudioUri ?? null, localAudioName: item.localAudioName ?? null });
+  const showSavedRef = useRef(showSaved);
+  showSavedRef.current = showSaved;
+
+  const cloud = useCloudDoc({
+    id,
+    show: (next, unsaved) => showDoc(next as Doc, NO_AUDIO, unsaved),
+    peek,
+    retry: () => void saveNow(),
+  });
+  cloudRef.current = cloud;
+  const { canEdit } = cloud;
+  canEditRef.current = canEdit;
+  const mode = canEdit ? chosenMode : "play";
 
   // 이전 · 다음 대형 보기: 처음 값은 웹 그대로 (다음 대형은 재생 모드에서만 켜짐).
   // 웹은 모드를 바꿀 때마다 처음 값으로 되돌리지만, 앱은 모드마다 고른 값을 기억한다
@@ -492,38 +577,46 @@ export default function EditorScreen() {
   // 3D 설정을 연 사람들 (고른 사람이 바뀌면 닫힘, 웹 poseKey)
   const [poseKey, setPoseKey] = useState<string | null>(null);
 
-  const audioExtra = useMemo(() => ({ localAudioUri, localAudioName }), [localAudioUri, localAudioName]);
-  // 끄는 중(사람 · 곡선 · 마킹 · 방향 원 · 대형 길이)엔 저장을 미룬다 (웹 if (dragging) return)
-  const autosave = useAutosave({ id, doc, extra: audioExtra, paused: dragging || dragBefore != null });
-
-  /** 저장된 문서를 화면에 올린다 (처음 열 때 · 백업으로 되돌릴 때). 되돌리기 기록은 비운다 */
-  const showSaved = (item: Choreography): Doc => {
-    const loaded = pickDoc(item) as Doc;
-    const aUri = item.localAudioUri ?? null;
-    const aName = item.localAudioName ?? null;
-    history.reset(loaded);
-    setLocalAudioUri(aUri);
-    setLocalAudioName(aName);
-    setSelectedIndex((i) => Math.min(i, loaded.formations.length - 1));
-    setSelectedIds([]);
-    autosave.markLoaded(loaded, { localAudioUri: aUri, localAudioName: aName });
-    return loaded;
-  };
-
+  // 기기 대형 열기 (클라우드 대형은 useCloudDoc)
   useEffect(() => {
+    if (!onDevice) return undefined;
     let alive = true;
     getChoreography(id)
       .then((item) => {
         if (!alive) return;
-        if (item) showSaved(item);
+        if (item) showSavedRef.current(item);
         else setLoadError("대형을 찾지 못했어요.");
       })
       .catch(() => alive && setLoadError("대형을 불러오지 못했어요."));
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, onDevice]);
+  const deviceBackups = useMemo<BackupSource<BackupEntry>>(
+    () => ({
+      list: () => listBackups(id),
+      save: (label) => saveVersion(id, label),
+      remove: (entry) => deleteVersion(id, entry),
+      restore: async (entry) => showSavedRef.current(await restoreVersion(id, entry)),
+    }),
+    [id],
+  );
+
+  /** 클라우드 대형의 음원: 기기로 받아 둔 파일 */
+  const cloudAudio = useCloudAudio({
+    choreoId: id,
+    enabled: !onDevice,
+    owner: cloud.owner,
+    assetId: doc?.audioAssetId ?? null,
+    onAttach: (audioAssetId) => {
+      const d = ctxRef.current.doc;
+      if (d) hist.commit({ ...d, audioAssetId });
+      return Boolean(d);
+    },
+  });
+  const { localAudioUri, localAudioName } = onDevice
+    ? deviceAudio
+    : { localAudioUri: cloudAudio.uri, localAudioName: cloudAudio.name };
 
   const times = useMemo(() => (doc ? formationTimes(doc) : []), [doc]);
   const timelineDoc = dragBefore ?? doc;
@@ -574,6 +667,7 @@ export default function EditorScreen() {
     volume,
     rate,
     tailMs: video ? Math.max(0, video.durationMs - video.offsetMs) : 0,
+    fetching: cloudAudio.loading,
   });
   const { playing, counting, waiting, timeMs } = playback;
   // 재생 함수 중 늘 같은 것만 콜백 의존성으로 (playback 객체는 그릴 때마다 새로 생긴다)
@@ -1126,7 +1220,6 @@ export default function EditorScreen() {
     },
     [hist],
   );
-  const { keepLatest, saveNow } = autosave;
   const menuRename = useCallback(
     (dancerId: string, name: string) => {
       const d = ctxRef.current.doc;
@@ -1157,7 +1250,49 @@ export default function EditorScreen() {
   /* 웹 fmBar: 제목 · 재생/편집 전환 · 되돌리기/다시 하기. 메모: 재생 · 끄는 프레임마다 헤더를 다시 설정하지 않게 */
   const docTitle = doc?.title ?? "";
   const saveLabel = SAVE_LABEL[autosave.state];
-  const saveFailed = autosave.state === "error";
+  const saveFailed = isStuck(autosave.state);
+  // 저장이 막혔을 때 할 수 있는 일
+  const { askConflict, owner } = cloud;
+  const saveState = autosave.state;
+  // 링크로 바로 열었으면 돌아갈 화면이 없다
+  const leave = useCallback(() => (router.canGoBack() ? router.back() : router.replace("/")), [router]);
+  const fixSave = useMemo(() => {
+    if (saveState === "conflict") return { label: "고르기", run: askConflict };
+    if (saveState === "signin") return { label: "로그인", run: () => router.push("/login") };
+    if (saveState !== "denied" && saveState !== "gone") return { label: "다시 저장", run: () => void saveNow() };
+    return {
+      label: "기기에 남기기",
+      run: async () => {
+        const now = ctxRef.current.doc;
+        if (!owner || !now) return;
+        try {
+          await saveToDevice(owner, id, now.title, now as CloudDoc);
+          await dropKept(owner, id);
+        } catch {
+          tell("기기에 저장하지 못했어요.");
+          return;
+        }
+        markSavedRef.current();
+        tell("기기 대형으로 저장했어요.");
+        leave();
+      },
+    };
+  }, [saveState, askConflict, saveNow, owner, id, router, leave]);
+  // 저절로 풀리지 않는 까닭은 처음 한 번 창으로 알린다 (고칠 때마다 다시 해 보며 상태가 오가도 또 묻지 않게)
+  const toldSave = useRef<SaveState>("saved");
+  useEffect(() => {
+    if (saveState === "saved") toldSave.current = "saved";
+    if (saveState !== "signin" && saveState !== "denied" && saveState !== "gone") return;
+    if (toldSave.current === saveState) return;
+    toldSave.current = saveState;
+    askChoice(SAVE_LABEL[saveState], SAVE_HELP[saveState], [
+      { text: fixSave.label, onPress: () => void fixSave.run() },
+      { text: "나중에", cancel: true },
+    ]);
+  }, [saveState, fixSave]);
+  /** 더 저장할 것이 없는 것으로 친다 (지운 대형이 화면을 떠날 때 되살아나지 않게) */
+  const markSavedRef = useRef(() => {});
+  markSavedRef.current = () => autosave.markLoaded(doc, deviceAudio);
   const { undo, redo, canUndo, canRedo } = history;
   const openExport = useCallback(() => screenRef.current?.measureInWindow((_x, y) => setExportTop(y)), []);
   const exportButton = useMemo(
@@ -1185,7 +1320,12 @@ export default function EditorScreen() {
               {docTitle}
             </Text>
           </Pressable>
-          {tall ? (
+          {!canEdit ? (
+            <View style={styles.playBadge}>
+              <Ionicons name="eye-outline" size={11} color={colors.bg} />
+              <Text style={styles.playBadgeText}>보기 전용</Text>
+            </View>
+          ) : tall ? (
             <ModeSwitch mode={mode} onChange={switchMode} compact={width < 390} />
           ) : editMode ? (
             <>
@@ -1199,8 +1339,8 @@ export default function EditorScreen() {
                 </View>
               ) : null}
               {wide && saveFailed ? (
-                <Pressable style={styles.modeBtn} onPress={() => void saveNow()}>
-                  <Text style={styles.modeBtnText}>다시 저장</Text>
+                <Pressable style={styles.modeBtn} onPress={fixSave.run}>
+                  <Text style={styles.modeBtnText}>{fixSave.label}</Text>
                 </Pressable>
               ) : null}
             </>
@@ -1214,7 +1354,7 @@ export default function EditorScreen() {
       ),
       // 폰 세로는 재생 모드에서도 같은 버튼을 같은 자리에 (되돌리기는 흐리게)
       headerRight: () =>
-        (editMode || tall) && !focusMode ? (
+        canEdit && (editMode || tall) && !focusMode ? (
           <View style={styles.barRight} onStartShouldSetResponderCapture={closeMenuOnPress}>
             <View style={styles.barGroup}>
               <Pressable
@@ -1252,15 +1392,17 @@ export default function EditorScreen() {
           </View>
         ) : !editMode && !focusMode ? (
           <View style={styles.barRight}>
-            <Pressable style={styles.modeBtn} onPress={() => switchMode("edit")}>
-              <Ionicons name="create-outline" size={14} color={colors.text} />
-              <Text style={styles.modeBtnText}>편집</Text>
-            </Pressable>
+            {canEdit ? (
+              <Pressable style={styles.modeBtn} onPress={() => switchMode("edit")}>
+                <Ionicons name="create-outline" size={14} color={colors.text} />
+                <Text style={styles.modeBtnText}>편집</Text>
+              </Pressable>
+            ) : null}
             {exportButton}
           </View>
         ) : null,
     }),
-    [mode, editMode, focusMode, docTitle, wide, tall, width, saveLabel, saveFailed, saveNow, undo, redo, canUndo, canRedo, playing, switchMode, closeMenuOnPress, exportButton],
+    [mode, canEdit, editMode, focusMode, docTitle, wide, tall, width, saveLabel, saveFailed, fixSave, undo, redo, canUndo, canRedo, playing, switchMode, closeMenuOnPress, exportButton],
   );
 
   /* 고른 사람 막대(SelectionBar memo) 콜백: 늘 같은 함수 — 끄는 프레임마다 막대가 다시 그려지지 않게 */
@@ -1408,6 +1550,21 @@ export default function EditorScreen() {
   useEditorShortcuts(shortcutsRef);
   shortcutsRef.current = null;
 
+  if (!onDevice && (cloud.phase === "signin" || cloud.phase === "error")) {
+    const signin = cloud.phase === "signin";
+    return (
+      <View style={styles.center}>
+        <Text style={styles.muted}>{signin ? "로그인해야 볼 수 있는 클라우드 대형이에요." : cloud.problem}</Text>
+        <Pressable
+          style={[styles.modeBtn, { marginTop: 14 }]}
+          onPress={() => (signin ? router.push("/login") : void cloud.reopen())}
+          accessibilityRole="button"
+        >
+          <Text style={styles.modeBtnText}>{signin ? "로그인" : "다시 불러오기"}</Text>
+        </Pressable>
+      </View>
+    );
+  }
   if (loadError) {
     return (
       <View style={styles.center}>
@@ -1452,7 +1609,7 @@ export default function EditorScreen() {
         ? activeFormation.curves ?? null
         : nextFormation?.curves ?? null;
 
-  const commit = (next: Doc) => history.commit(next);
+  const commit = (next: Doc) => hist.commit(next);
 
   const startMarking = () => {
     setSelectedIds([]);
@@ -1483,21 +1640,15 @@ export default function EditorScreen() {
     }, 0);
   };
 
-  /* ───────── 백업 ───────── */
-  const applyRestored = (item: Choreography) => {
-    playback.pause();
-    setJump(null);
-    playback.seek(Math.min(timeMs, totalDurationMs(showSaved(item))));
-  };
-
   /* ───────── 같이 보는 영상 ───────── */
   const addVideo = async (from: "photos" | "files") => {
     if (playing) playback.pause();
     const added = await pickVideo(from);
     if (!added) return;
     // 음원이 있으면 영상과 시작이 다를 수 있으니 바로 맞추게 하고, 없으면 영상 소리를 음원으로 쓴다
-    if (localAudioUri) setVideoSyncing(true);
-    else await takeVideoSound(added, true);
+    if (localAudioName) setVideoSyncing(true);
+    else if (onDevice) await takeVideoSound(added, true);
+    else if (canEdit) askVideoSound(added);
   };
   /** 영상 소리를 떼어 이 대형의 음원으로 연결한다: BPM 찾기 · 박자 카운트 · 파형을 다른 음원과 똑같이 쓴다 */
   const takeVideoSound = async (from: StageVideo, quiet = false) => {
@@ -1517,10 +1668,15 @@ export default function EditorScreen() {
       if (mounted.current) setSoundBusy(false);
     }
   };
-  const askVideoSound = () => {
-    if (!video || soundBusy) return;
-    if (!localAudioUri) void takeVideoSound(video);
-    else confirmAsk("음원을 바꿀까요?", "지금 연결된 음원 대신 이 영상의 소리를 써요.", "바꾸기", () => void takeVideoSound(video));
+  const askVideoSound = (from: StageVideo | null) => {
+    if (!from || audioBusy) return;
+    const take = () => void takeVideoSound(from);
+    // 클라우드 대형의 음원은 서버에 올라간다: 영상 소리를 묻지 않고 올리지 않는다
+    const upload = onDevice ? "" : "떼어 낸 소리는 이 대형의 음원으로 클라우드에 올라가요. 영상은 올리지 않고 이 기기에만 남아요.";
+    if (localAudioName) {
+      confirmAsk("음원을 바꿀까요?", `지금 연결된 음원 대신 이 영상의 소리를 써요.${upload && ` ${upload}`}`, "바꾸기", take);
+    } else if (upload) confirmAsk("영상 소리를 음원으로 쓸까요?", upload, "음원으로 쓰기", take);
+    else take();
   };
   const openVideoSource = (x: number, y: number) => {
     if (videoBusy || soundBusy) return;
@@ -1533,17 +1689,19 @@ export default function EditorScreen() {
     if (video) patchVideo({ hidden: !video.hidden });
     else openVideoSource(e.nativeEvent.pageX, e.nativeEvent.pageY);
   };
+  const audioBusy = soundBusy || cloudAudio.sending != null;
+  const audioFailed = playback.audioState === "error" || cloudAudio.failed;
   const videoValue = videoBusy ? "넣는 중…" : !video ? "불러오기" : video.hidden ? "숨김" : "켜짐";
 
   /* ───────── 로컬 음원 ───────── */
-  const linkAudio = ({ uri, name }: { uri: string; name: string }) => {
+  const linkAudio = (picked: { uri: string; name: string }) => {
     // 고르거나 떼는 사이에 재생을 눌렀을 수도 있다
     if (ctxRef.current.playing) pauseRef.current();
-    setLocalAudioUri(uri);
-    setLocalAudioName(name);
+    if (onDevice) setDeviceAudio({ localAudioUri: picked.uri, localAudioName: picked.name });
+    else void cloudAudio.upload(picked);
   };
   const handlePickAudio = async () => {
-    if (soundBusy) return;
+    if (audioBusy || !canEdit) return;
     try {
       const picked = await pickLocalAudio(() => setSoundBusy(true));
       if (picked) linkAudio(picked);
@@ -1556,8 +1714,8 @@ export default function EditorScreen() {
   };
   const handleRemoveAudio = () => {
     if (playing || waiting) playback.pause();
-    setLocalAudioUri(null);
-    setLocalAudioName(null);
+    if (onDevice) setDeviceAudio(NO_AUDIO);
+    else commit({ ...doc, audioAssetId: null });
   };
   const handleShareAudio = async () => {
     if (!localAudioUri) return;
@@ -1569,9 +1727,16 @@ export default function EditorScreen() {
   };
   const handleDeleteDoc = async () => {
     // 저장 전인 변경이 남아 있으면 화면을 떠날 때 저장되면서 지운 대형이 되살아난다
-    await autosave.flushSave();
-    await deleteChoreography(id);
-    router.back();
+    await flushSave();
+    try {
+      if (onDevice) await deleteChoreography(id);
+      else if (owner) await deleteInCloud(owner, id);
+    } catch (error) {
+      tell(errorMessage(error, "대형을 지우지 못했어요."));
+      return;
+    }
+    markSavedRef.current();
+    leave();
   };
 
   const submitPrompt = (value: string) => {
@@ -1801,7 +1966,7 @@ export default function EditorScreen() {
         onSyncing={setVideoSyncing}
         onPatch={patchVideo}
         onReplace={openVideoSource}
-        onTakeSound={askVideoSound}
+        onTakeSound={canEdit ? () => askVideoSound(video) : null}
         onRemove={removeVideo}
       >
         {view3d ? (
@@ -1916,7 +2081,7 @@ export default function EditorScreen() {
               </Text>
               {live?.moving ? <MovingTag /> : null}
             </View>
-            {!editMode && !tall ? (
+            {!editMode && !tall && (canEdit || currentNote) ? (
               <Pressable style={styles.playerMemoBtn} onPress={() => setNoteOpen(true)}>
                 <Ionicons name="chatbubble-outline" size={15} color={colors.text} />
                 {currentNote ? <View style={styles.redDot} /> : null}
@@ -1990,7 +2155,7 @@ export default function EditorScreen() {
   // 인원 · 무대 설정 · 메모 (+ 폰 줌) 줄은 마킹 중에도 그대로 (웹 .fmDeck)
   const dancersPill = <ActionPill icon="people-outline" label={`인원 ${doc.dancers.length}`} onPress={() => setDancerPanelOpen(true)} />;
   const stageSettingsPill = <ActionPill icon="resize-outline" label="무대 설정" onPress={() => setStageSettingsOpen(true)} />;
-  const memoPill = <ActionPill icon="chatbubble-outline" label="메모" dot={Boolean(currentNote)} onPress={() => setNoteOpen(true)} />;
+  const memoPill = !canEdit && !currentNote ? null : <ActionPill icon="chatbubble-outline" label="메모" dot={Boolean(currentNote)} onPress={() => setNoteOpen(true)} />;
   const videoPill = (
     <ActionPill
       icon="videocam-outline"
@@ -2095,7 +2260,11 @@ export default function EditorScreen() {
   // 음원 버튼 글자: 못 불러왔거나 기다리는 중이면 그 상태를 (웹 AudioBar statusText)
   const audioText = soundBusy
     ? "음원 떼는 중…"
-    : playback.audioState === "error"
+    : cloudAudio.sending != null
+      ? `올리는 중 ${Math.round(cloudAudio.sending * 100)}%`
+    : cloudAudio.loading
+      ? "음원 받는 중…"
+    : audioFailed
       ? "음원을 불러오지 못했어요"
       : waiting && playback.audioState === "loading"
         ? "불러오는 중…"
@@ -2212,9 +2381,11 @@ export default function EditorScreen() {
 
   // 웹 .fmPlayer__audioNote: 재생 줄 아래 안내
   const audioNoteEl =
-    playback.audioState === "error" || !localAudioUri ? (
+    cloudAudio.loading ? (
+      <Text style={styles.audioNote}>음원을 받는 중이에요…</Text>
+    ) : audioFailed || !localAudioUri ? (
       <Text style={styles.audioNote}>
-        {localAudioUri
+        {audioFailed
           ? "음원을 불러오지 못해 대형만 재생해요."
           : video && videoShown && videoSoundOn(video, false) && !(musicOff && canBeatCount)
             ? "연결된 음원이 없어 영상 소리로 재생해요."
@@ -2540,9 +2711,9 @@ export default function EditorScreen() {
               <PlayerTile
                 icon="musical-notes"
                 label="음원"
-                value={localAudioName ? "연결됨" : "불러오기"}
+                value={localAudioName ? "연결됨" : canEdit ? "불러오기" : "없음"}
                 on={Boolean(localAudioName)}
-                onPress={() => (localAudioName ? setPlaybackOpen("playback") : void handlePickAudio())}
+                onPress={() => (localAudioName || !canEdit ? setPlaybackOpen("playback") : void handlePickAudio())}
               />
               <PlayerTile icon="videocam-outline" label="영상" value={videoValue} on={videoShown} onPress={onVideoButton} />
             </View>
@@ -2634,6 +2805,11 @@ export default function EditorScreen() {
           onResize={(nextStage) => commit(resizeStage(doc, nextStage) as Doc)}
           onStartMarking={startMarking}
           onClearMarks={() => commit(setMarks(doc, []) as Doc)}
+          deleteNote={
+            onDevice
+              ? "기기에서 바로 삭제돼요. 저장한 버전도 함께 지워져요."
+              : TRASH_NOTE
+          }
           onDeleteDoc={() => void handleDeleteDoc()}
           onClose={() => setStageSettingsOpen(false)}
         />
@@ -2645,6 +2821,7 @@ export default function EditorScreen() {
           index={activeIndex}
           label={formationLabel(activeFormation, activeIndex)}
           note={currentNote}
+          canEdit={canEdit}
           onSave={(text) => commit(setNote(doc, activeIndex, text) as Doc)}
           onClose={() => setNoteOpen(false)}
         />
@@ -2670,15 +2847,19 @@ export default function EditorScreen() {
 
       {backupOpen ? (
         <EditorSheet title="백업 · 되돌리기" side="right" onClose={() => setBackupOpen(false)}>
-          {saveFailed ? (
+          {isStuck(saveState) ? (
             <View style={styles.saveAlert} accessibilityRole="alert">
-              <Text style={styles.saveAlertText}>저장하지 못했어요.</Text>
-              <Pressable style={styles.saveAlertBtn} onPress={() => void saveNow()} accessibilityRole="button">
-                <Text style={styles.saveAlertBtnText}>다시 저장</Text>
+              <Text style={styles.saveAlertText}>{SAVE_HELP[saveState as SaveFailure]}</Text>
+              <Pressable style={styles.saveAlertBtn} onPress={fixSave.run} accessibilityRole="button">
+                <Text style={styles.saveAlertBtnText}>{fixSave.label}</Text>
               </Pressable>
             </View>
           ) : null}
-          <BackupPanel choreoId={id} flushSave={autosave.flushSave} onRestored={applyRestored} />
+          {onDevice ? (
+            <BackupPanel source={deviceBackups} flushSave={flushSave} />
+          ) : (
+            <BackupPanel source={cloud.backups} flushSave={flushSave} />
+          )}
         </EditorSheet>
       ) : null}
 
@@ -2701,9 +2882,23 @@ export default function EditorScreen() {
           onPickAudio={() => void handlePickAudio()}
           onRemoveAudio={handleRemoveAudio}
           onShareAudio={() => void handleShareAudio()}
-          onVideoSound={video && !localAudioUri ? askVideoSound : null}
-          audioBusy={soundBusy}
-          audioFailed={playback.audioState === "error"}
+          onVideoSound={video && !localAudioName ? () => askVideoSound(video) : null}
+          audioBusy={audioBusy}
+          audioText={soundBusy || cloudAudio.sending != null || cloudAudio.loading ? audioText : null}
+          audioFailed={audioFailed}
+          canEdit={canEdit}
+          cloudAudio={
+            onDevice
+              ? null
+              : {
+                  list: cloudAudio.list,
+                  current: doc.audioAssetId,
+                  onOpen: cloudAudio.refreshList,
+                  onSelect: (audioAssetId) => commit({ ...doc, audioAssetId }),
+                  onRemove: cloudAudio.remove,
+                  onRetry: cloudAudio.reload,
+                }
+          }
           beatEnabled={beatEnabled}
           onBeatEnabled={setBeatEnabled}
           beatDisplay={beatDisplay}

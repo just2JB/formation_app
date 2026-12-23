@@ -49,3 +49,19 @@ export function confirmAsk(title: string, message: string, okText: string, onOk:
     { text: okText, style: "destructive", onPress: onOk },
   ]);
 }
+
+type Choice = { text: string; onPress?: () => void; cancel?: boolean };
+
+/** 여럿 가운데 고르기 (안드로이드 Alert 는 세 개까지). 웹 빌드는 차례로 하나씩 묻는다 */
+export function askChoice(title: string, message: string, choices: Choice[]) {
+  if (Platform.OS === "web") {
+    const ask = (globalThis as { confirm?: (text: string) => boolean }).confirm;
+    choices.find((c) => !c.cancel && ask?.(`${title}\n${message}\n\n확인: ${c.text}`))?.onPress?.();
+    return;
+  }
+  Alert.alert(
+    title,
+    message,
+    choices.map(({ text, onPress, cancel }) => ({ text, onPress, style: cancel ? "cancel" : "default" })),
+  );
+}

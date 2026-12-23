@@ -60,7 +60,7 @@ export type Choreography = {
   updatedAt: string;
 };
 
-function buildPreview(item: Choreography): Preview {
+function buildPreview(item: Pick<Choreography, "stage" | "dancers" | "formations">): Preview {
   const w = item.stage?.width || 10;
   const h = item.stage?.depth || 8;
   const first = item.formations?.[0];
@@ -126,14 +126,19 @@ export async function listChoreographies(): Promise<ChoreoSummary[]> {
   return items
     .slice()
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-    .map((item) => ({
-      _id: item._id,
-      title: item.title,
-      dancerCount: item.dancers.length,
-      formationCount: item.formations.length,
-      updatedAt: item.updatedAt,
-      preview: buildPreview(item),
-    }));
+    .map(summarize);
+}
+
+/** 목록 카드에 보일 것만 */
+export function summarize(item: Pick<Choreography, "_id" | "title" | "stage" | "dancers" | "formations" | "updatedAt">): ChoreoSummary {
+  return {
+    _id: item._id,
+    title: item.title,
+    dancerCount: item.dancers.length,
+    formationCount: item.formations.length,
+    updatedAt: item.updatedAt,
+    preview: buildPreview(item),
+  };
 }
 
 export async function getChoreography(id: string): Promise<Choreography | null> {

@@ -1,24 +1,54 @@
-import { api, refreshSession, setAccessToken, type SessionUser } from "./client";
+import { api, serverUrl, setAccessToken, type Account } from "./client";
 
-type AuthResponse = { accessToken?: string; token?: string; user?: SessionUser };
+/** 대형 앱 계정 (서버 routes/formationAuth.js). 구글 · 카카오로만 로그인하고, 동아리 계정과 1:1 로 연동한다. 화면에는 동아리 이름을 쓰지 않는다 */
+const PATH = "/api/formation-auth";
 
-export async function login(email: string, password: string) {
-  const { data } = await api.post<AuthResponse>("/api/auth/login", { email, password });
-  const token = data.accessToken || data.token;
-  if (token) setAccessToken(token);
-  return data.user ?? null;
+export type Provider = "google" | "kakao";
+/** 브라우저 창을 열 때 서버에 알리는 것 (lib/authReturn.ts) */
+export type ReturnAsk = { challenge: string; returnUrl: string };
+
+/** 잠든 서버를 깨운다. 브라우저 창에서 빈 화면으로 기다리지 않게 창을 열기 전에 부른다 */
+export const wakeServer = () => api.get(`${PATH}/ready`);
+
+/** 브라우저 창으로 열 로그인 주소 */
+export const signInUrl = (provider: Provider, { challenge, returnUrl }: ReturnAsk) =>
+  `${serverUrl}${PATH}/${provider}/start?${new URLSearchParams({ challenge, return: returnUrl })}`;
+
+/** 브라우저 창에서 받아 온 표를 로그인으로 바꾼다 */
+export async function exchange(ticket: string, verifier: string): Promise<Account> {
+  const { data } = await api.post<{ accessToken: string; account: Account }>(`${PATH}/exchange`, { ticket, verifier });
+  setAccessToken(data.accessToken);
+  return data.account;
 }
 
-/** 저장된 refresh 쿠키로 세션을 다시 받는다. 쿠키가 없거나 만료면 401 */
-export async function restoreSession() {
-  const data = await refreshSession();
-  return data.user ?? null;
+export async function fetchAccount(): Promise<Account> {
+  const { data } = await api.get<{ account: Account }>(`${PATH}/me`);
+  return data.account;
 }
 
 export async function logout() {
   try {
-    await api.post("/api/auth/logout", {});
+    await api.post(`${PATH}/logout`, {});
   } finally {
     setAccessToken(null);
   }
 }
+
+/** 탈퇴: 클라우드의 내 대형까지 지운다 */
+export async function deleteAccount() {
+  await api.delete(`${PATH}/me`);
+  setAccessToken(null);
+}
+
+/** 브라우저 창으로 열 동아리 웹의 연동 화면 주소 */
+export async function linkUrl({ challenge, returnUrl }: ReturnAsk): Promise<string> {
+  const { data } = await api.post<{ url: string }>(`${PATH}/link/start`, { challenge, return: returnUrl });
+  return data.url;
+}
+
+export async function completeLink(ticket: string, verifier: string): Promise<Account> {
+  const { data } = await api.post<{ account: Account }>(`${PATH}/link/complete`, { ticket, verifier });
+  return data.account;
+}
+
+export const unlink = () => api.delete(`${PATH}/link`);

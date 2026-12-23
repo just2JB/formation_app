@@ -6,7 +6,7 @@ import { colors } from "@/lib/theme";
 import { landSheetSize, useEditorLayout } from "@/lib/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/useKeyboardInset";
 import type { TempoActions, TempoChange } from "@/lib/useTempoEditor";
-import { gridSectionAt } from "@/model/formationModel";
+import { formatTime, gridSectionAt } from "@/model/formationModel";
 import { BeatDisplayPanel, type BeatDisplayProps } from "./BeatDisplayPanel";
 import { BeatPanel } from "./BeatPanel";
 import type { TempoGrid } from "./BeatWave";
@@ -145,7 +145,9 @@ export function PlaybackBeatModal(p: Props) {
                     style={[styles.beat, tab === "display" && { minHeight: syncH }, !beatEnabled && styles.beatOff]}
                     onLayout={tab === "sync" ? (e) => setSyncH(e.nativeEvent.layout.height) : undefined}
                   >
-                    {tab === "sync" ? (
+                    {tab === "sync" && !p.canEdit ? (
+                      <Text style={styles.readonly}>{tempoText(bpm, p.tempoChanges)}</Text>
+                    ) : tab === "sync" ? (
                       <BeatPanel
                         tempo={p.tempo}
                         bpm={bpm}
@@ -174,6 +176,12 @@ export function PlaybackBeatModal(p: Props) {
       </View>
     </Modal>
   );
+}
+
+/** 보기 전용: 정해 둔 템포만 (웹 .fmBpm__readonly). "120 BPM → 1:32부터 98 BPM" */
+function tempoText(bpm: number | null, changes: TempoChange[]) {
+  if (!bpm) return "박자 정보가 없어요.";
+  return [`${bpm} BPM`, ...changes.map((c) => `${formatTime(c.atMs)}부터 ${c.bpm} BPM`)].join(" → ");
 }
 
 function HeadButton({ icon, label, onPress }: { icon: "chevron-back" | "close"; label: string; onPress: () => void }) {
@@ -253,5 +261,6 @@ const styles = StyleSheet.create({
   cards: { gap: 10, paddingTop: 8, paddingHorizontal: 10, paddingBottom: 12 },
   cardsPop: { paddingVertical: 4, paddingHorizontal: 6 },
   beat: { paddingTop: 16, paddingHorizontal: 16, paddingBottom: 18 },
+  readonly: { color: colors.textSub, fontSize: 14, lineHeight: 21 },
   beatOff: { opacity: 0.4, pointerEvents: "none" },
 });

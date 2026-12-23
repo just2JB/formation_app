@@ -1,10 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { pushBackup } from "@/model/backups";
 import { makeId } from "@/model/formationModel";
-import { dropBackupFile, readBackupFile, writeBackupFile } from "./backupFile";
 import { localAudioFileUri } from "./localAudio";
+import { createTextStore } from "./textStore";
 
-/** 목록에 보이는 것만. 내용은 backupFile 에 따로 있다 */
+/** 백업 한 벌의 내용 */
+const contents = createTextStore({ folder: ["yeogi-backups"], webKey: "yeogi.local.backup.v1." });
+
+/** 목록에 보이는 것만. 내용은 contents 에 따로 있다 */
 export type BackupEntry = {
   id: string;
   kind: "auto" | "manual";
@@ -59,7 +62,7 @@ export async function addBackup(
     audioName: doc.localAudioName ?? null,
   };
   // 내용을 먼저 쓴다: 목록에만 있고 내용이 없는 백업이 생기지 않게
-  await writeBackupFile(entry.id, JSON.stringify(doc));
+  await contents.write(entry.id, JSON.stringify(doc));
   try {
     const { list, removed } = pushBackup(await listBackups(choreoId), entry) as {
       list: BackupEntry[];
@@ -76,7 +79,7 @@ export async function addBackup(
 
 /** 백업의 내용. 없거나 깨졌으면 null */
 export async function readBackup(entry: BackupEntry): Promise<Record<string, unknown> | null> {
-  const raw = await readBackupFile(entry.id);
+  const raw = await contents.read(entry.id);
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
@@ -102,5 +105,5 @@ export async function removeAllBackups(choreoId: string): Promise<BackupEntry[]>
 
 async function dropContents(entries: BackupEntry[]) {
   // 목록에서는 이미 빠졌으니, 못 지워도 자리만 조금 차지한다
-  await Promise.all(entries.map((b) => dropBackupFile(b.id).catch(() => {})));
+  await Promise.all(entries.map((b) => contents.drop(b.id).catch(() => {})));
 }

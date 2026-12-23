@@ -1,10 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors, radius } from "@/lib/theme";
+import { colors } from "@/lib/theme";
 import type { LoopRange } from "@/lib/usePlayback";
 import { RATE_MAX, RATE_MIN, RATE_PRESETS, RATE_STEP, clampRate, countInLabel, formatRate, formatTime } from "@/model/formationModel";
+import { CloudAudioCard, type CloudAudioProps } from "./CloudAudioCard";
 import { CountInSettings, countInShown } from "./CountInSettings";
+import { ActionButton, IconButton } from "./OptionButtons";
 import { ChoiceChips, OptionCard, OptionDetail, OptionTile, OptionTiles, PillSwitch } from "./OptionSheet";
 import { Slider } from "./Slider";
 
@@ -23,17 +25,23 @@ export type PlaybackCardsProps = {
   /** 지금 재생 위치의 BPM (템포를 정하지 않았으면 null) */
   bpmNow: number | null;
   onOpenBeat: () => void;
-  // 로컬 음원
+  // 기기 대형의 음원 (클라우드 대형이면 cloudAudio 도 함께)
   audioName: string | null;
   onPickAudio: () => void;
   onRemoveAudio: () => void;
   onShareAudio: () => void;
   /** 붙여 둔 영상의 소리를 음원으로 (영상이 없거나 이미 음원이 있으면 null) */
   onVideoSound: (() => void) | null;
-  /** 영상에서 음원을 떼는 중 */
+  /** 영상에서 음원을 떼거나 클라우드에 올리는 중 */
   audioBusy: boolean;
+  /** 그동안 보일 말 (클라우드 음원을 받는 중에도) */
+  audioText: string | null;
   /** 연결된 음원 파일을 열지 못했다 */
   audioFailed: boolean;
+  /** 보기 전용이면 false: 재생 설정만 바꿀 수 있다 */
+  canEdit: boolean;
+  /** 클라우드 대형: 올려 둔 음원에서 고른다. 기기 대형이면 null */
+  cloudAudio: CloudAudioProps | null;
 };
 
 type Detail = "rate" | "loop" | "count";
@@ -118,7 +126,20 @@ export function PlaybackCards(p: PlaybackCardsProps) {
           </View>
         ) : null}
       </OptionCard>
-      <AudioCard {...p} />
+      {p.cloudAudio ? (
+        <CloudAudioCard
+          {...p.cloudAudio}
+          canEdit={p.canEdit}
+          progress={p.audioText}
+          busy={p.audioBusy}
+          failed={p.audioFailed}
+          onPickAudio={p.onPickAudio}
+          onShareAudio={p.onShareAudio}
+          onVideoSound={p.onVideoSound}
+        />
+      ) : (
+        <AudioCard {...p} />
+      )}
     </>
   );
 }
@@ -184,40 +205,6 @@ function AudioCard({ audioName, audioBusy, audioFailed, onPickAudio, onRemoveAud
   );
 }
 
-type ButtonProps = { icon: keyof typeof Ionicons.glyphMap; disabled?: boolean; onPress: () => void };
-
-function IconButton({ icon, label, disabled = false, onPress }: ButtonProps & { label: string }) {
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.icon, pressed && styles.pressed, disabled && styles.off]}
-      disabled={disabled}
-      hitSlop={4}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <Ionicons name={icon} size={18} color={colors.text} />
-    </Pressable>
-  );
-}
-
-function ActionButton({ icon, text, primary = false, disabled = false, onPress }: ButtonProps & { text: string; primary?: boolean }) {
-  const color = primary ? colors.bg : colors.text;
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.action, primary && styles.actionPrimary, pressed && !primary && styles.pressed]}
-      disabled={disabled}
-      onPress={onPress}
-      accessibilityRole="button"
-    >
-      <Ionicons name={icon} size={15} color={color} />
-      <Text style={[styles.actionText, { color }]} numberOfLines={1}>
-        {text}
-      </Text>
-    </Pressable>
-  );
-}
-
 const ink = (a: number) => `rgba(236,236,238,${a})`;
 
 // 10-sheets.css (.fmOptDetail · .fmLoopPoints · .fmAudioCard · .fmBtn--small)
@@ -228,7 +215,6 @@ const styles = StyleSheet.create({
   hint: { color: colors.textSub, fontSize: 12, lineHeight: 17 },
   off: { opacity: 0.4 },
   pressed: { backgroundColor: ink(0.16) },
-  icon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   loopPoint: {
     flex: 1,
     flexDirection: "row",
@@ -255,17 +241,4 @@ const styles = StyleSheet.create({
   note: { marginLeft: 2, color: colors.textSub, fontSize: 13, lineHeight: 18 },
   failed: { marginTop: 8, marginLeft: 2, color: colors.danger, fontSize: 12 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
-  action: {
-    flexGrow: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    height: 38,
-    paddingHorizontal: 14,
-    borderRadius: radius.pill,
-    backgroundColor: ink(0.08),
-  },
-  actionPrimary: { backgroundColor: colors.text },
-  actionText: { fontSize: 13, fontWeight: "600" },
 });
