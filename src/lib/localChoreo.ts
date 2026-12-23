@@ -1,11 +1,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BEFORE_RESTORE_LABEL, autoBackupDue, canSaveVersion, cleanBackupLabel, unusedAudio } from "@/model/backups";
 import { makeId, pickDoc } from "@/model/formationModel";
+import { doneIds, oldDocToItem, oldDocsToCopy } from "@/model/oldStore";
 import { copyLocalAudio, deleteLocalAudioFile, localAudioFileUri } from "./localAudio";
 import { copyStageVideo, saveStageVideo } from "./localVideo";
 import { addBackup, listBackups, readBackup, removeAllBackups, removeBackup, type BackupEntry } from "./localBackups";
 
 const STORAGE_KEY = "yeogi.local.choreographies.v1";
+/** "로그인 없이 쓰기" 첫 버전의 저장 자리와, 거기서 이미 가져온 id 목록 */
+const OLD_INDEX_KEY = "yeogi.local.index.v1";
+const oldDocKey = (id: string) => `yeogi.local.doc.v1.${id}`;
+const OLD_DONE_KEY = "yeogi.local.oldCopied.v1";
 
 export type Preview = {
   w: number;
@@ -70,7 +75,35 @@ function buildPreview(item: Choreography): Preview {
   return { w, h, dots };
 }
 
+/** 첫 버전에서 만든 대형을 한 번 복사해 온다. 원래 것은 지우지 않는다 */
+async function copyOldDocs(): Promise<void> {
+  const rawDone = await AsyncStorage.getItem(OLD_DONE_KEY);
+  const todo = oldDocsToCopy(await AsyncStorage.getItem(OLD_INDEX_KEY), rawDone);
+  if (todo.length === 0) return;
+  const items = await readStored();
+  const have = new Set(items.map((item) => item._id));
+  const copied: Choreography[] = [];
+  // 읽을 수 없는 문서는 가져온 것으로 치지 않는다
+  const done = doneIds(rawDone);
+  for (const old of todo) {
+    const item = have.has(old.id) ? null : (oldDocToItem(old, await AsyncStorage.getItem(oldDocKey(old.id))) as Choreography | null);
+    if (item) copied.push(item);
+    if (item || have.has(old.id)) done.push(old.id);
+  }
+  if (copied.length > 0) await writeAll([...items, ...copied]);
+  await AsyncStorage.setItem(OLD_DONE_KEY, JSON.stringify(done));
+}
+
+let oldDocsCopied: Promise<void> | null = null;
+
 async function readAll(): Promise<Choreography[]> {
+  // 앱을 켜고 처음 읽을 때 한 번. 안 되면 있는 것만 보여 주고 다음에 켤 때 다시 한다
+  oldDocsCopied ??= copyOldDocs().catch(() => {});
+  await oldDocsCopied;
+  return readStored();
+}
+
+async function readStored(): Promise<Choreography[]> {
   const raw = await AsyncStorage.getItem(STORAGE_KEY);
   if (!raw) return [];
   try {

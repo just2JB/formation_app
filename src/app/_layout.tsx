@@ -12,6 +12,10 @@ function usePhoneLandscape() {
   return width > height && height <= 500;
 }
 
+/**
+ * 지금은 로그인 없이 기기에 저장해서 쓴다.
+ * 로그인 · 서버 저장은 나중에: src/features/, src/lib/AuthContext.tsx, src/api/ 에 만들어 둠
+ */
 export default function RootLayout() {
   const phoneLandscape = usePhoneLandscape();
   return (
