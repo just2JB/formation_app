@@ -2,6 +2,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, FileMode, Paths } from "expo-file-system";
 import { Platform } from "react-native";
 import { extractSound, isVideoFile, soundName } from "@/model/videoSound";
+import { dirSize } from "./dirSize";
 
 const AUDIO_DIR = "yeogi-audio";
 
@@ -10,6 +11,9 @@ function ensureAudioDir(): Directory {
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
   return dir;
 }
+
+/** 대형에 붙인 음원이 차지하는 크기 */
+export const localAudioBytes = () => dirSize(new Directory(Paths.document, AUDIO_DIR));
 
 function safeExt(name: string | undefined, uri: string): string {
   const match = (name || uri.split("?")[0] || "").match(/\.([a-zA-Z0-9]{2,5})$/);

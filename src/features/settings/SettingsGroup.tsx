@@ -1,0 +1,110 @@
+import { Ionicons } from "@expo/vector-icons";
+import { Children, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { colors, radius } from "@/lib/theme";
+
+type GroupProps = {
+  title?: string;
+  /** 제목 줄 오른쪽 끝의 작은 글 */
+  aside?: string;
+  /** 묶음 아래 작은 글 */
+  note?: string;
+  children: ReactNode;
+};
+
+/** 설정 한 묶음: 제목과, 줄마다 가는 선으로 나눈 상자 */
+export function SettingsGroup({ title, aside, note, children }: GroupProps) {
+  return (
+    <View style={styles.group}>
+      {title ? (
+        <View style={styles.head}>
+          <Text style={styles.title} accessibilityRole="header">
+            {title}
+          </Text>
+          {aside ? <Text style={styles.aside}>{aside}</Text> : null}
+        </View>
+      ) : null}
+      <View style={styles.box}>
+        {Children.toArray(children).map((row, i) => (
+          <View key={i} style={i > 0 && styles.line}>
+            {row}
+          </View>
+        ))}
+      </View>
+      {note ? <Text style={styles.note}>{note}</Text> : null}
+    </View>
+  );
+}
+
+type RowProps = {
+  label: string;
+  /** 이름 아래 작은 글 */
+  sub?: string;
+  /** 오른쪽에 보일 지금 값 */
+  value?: string;
+  /** 이름 앞에 둘 그림 */
+  lead?: ReactNode;
+  /** 누르면 가는 곳: 앱 안의 화면 · 브라우저 */
+  to?: "screen" | "web";
+  danger?: boolean;
+  disabled?: boolean;
+  onPress?: () => void;
+  /** 오른쪽 끝에 둘 것 */
+  children?: ReactNode;
+};
+
+export function SettingsRow({ label, sub, value, lead, to, danger = false, disabled = false, onPress, children }: RowProps) {
+  const body = (
+    <>
+      {lead}
+      <View style={styles.body}>
+        <Text style={[styles.label, danger && styles.danger]} numberOfLines={1}>
+          {label}
+        </Text>
+        {sub ? (
+          <Text style={styles.sub} numberOfLines={2}>
+            {sub}
+          </Text>
+        ) : null}
+      </View>
+      {value ? (
+        <Text style={styles.value} numberOfLines={1}>
+          {value}
+        </Text>
+      ) : null}
+      {to ? <Ionicons name={to === "web" ? "open-outline" : "chevron-forward"} size={16} color={colors.textMuted} /> : null}
+      {children}
+    </>
+  );
+  if (!onPress) return <View style={styles.row}>{body}</View>;
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.off]}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole={to === "web" ? "link" : "button"}
+      accessibilityLabel={[label, value].filter(Boolean).join(", ")}
+      accessibilityHint={sub}
+    >
+      {body}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  group: { gap: 8 },
+  head: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 24, paddingHorizontal: 4 },
+  title: { flex: 1, color: colors.textSub, fontSize: 13, fontWeight: "600" },
+  aside: { color: colors.textSub, fontSize: 13, fontVariant: ["tabular-nums"] },
+  box: { borderRadius: radius.lg, backgroundColor: colors.surface, overflow: "hidden" },
+  line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderSub },
+  note: { paddingHorizontal: 4, color: colors.textSub, fontSize: 13, lineHeight: 19 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 12, paddingHorizontal: 16 },
+  pressed: { backgroundColor: colors.surface2 },
+  off: { opacity: 0.5 },
+  body: { flex: 1, minWidth: 0, gap: 2 },
+  label: { color: colors.text, fontSize: 15, lineHeight: 22 },
+  danger: { color: colors.danger },
+  sub: { color: colors.textSub, fontSize: 13, lineHeight: 18 },
+  value: { flexShrink: 1, color: colors.textSub, fontSize: 14, fontVariant: ["tabular-nums"] },
+});

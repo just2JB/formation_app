@@ -1,8 +1,8 @@
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { PREVIEW_ASPECT, StagePreview } from "@/components/StagePreview";
 import type { Preview } from "@/lib/localChoreo";
 import { colors, radius } from "@/lib/theme";
+import { usePageLayout } from "@/lib/usePageLayout";
 import { DANCER_COLORS } from "@/model/formationModel";
 
 /** 두 줄에서 V 로: 이 앱이 무엇을 만드는지 보여 주는 그림 */
@@ -22,9 +22,9 @@ type Props = { busy: boolean; onCreate: () => void; onImport: () => void };
 
 /** 아직 만든 대형이 없는 첫 화면 */
 export function EmptyHome({ busy, onCreate, onImport }: Props) {
-  const insets = useSafeAreaInsets();
+  const { height, insets } = usePageLayout();
   /** 폰 가로: 버튼이 화면 밖으로 밀리지 않게 그림 옆에 */
-  const low = useWindowDimensions().height <= 500;
+  const low = height <= 500;
   return (
     <ScrollView
       contentContainerStyle={[styles.page, low && styles.pageLow, { paddingBottom: 24 + insets.bottom }]}

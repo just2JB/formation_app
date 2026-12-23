@@ -13,8 +13,12 @@ export const serverUrl: string = (
   "https://manchui-backend.onrender.com"
 ).replace(/\/$/, "");
 
-/** 대형 웹의 개인정보 처리방침. 스토어에도 같은 주소를 적는다 */
-export const PRIVACY_URL = "https://www.maaaaaaanchui.com/formation/privacy";
+/** 대형 웹의 문서들. 스토어에도 같은 주소를 적는다 */
+const WEB = "https://www.maaaaaaanchui.com/formation";
+export const PRIVACY_URL = `${WEB}/privacy`;
+export const TERMS_URL = `${WEB}/terms`;
+/** 문의할 곳을 적어 둔 자리 */
+export const CONTACT_URL = `${PRIVACY_URL}#contact`;
 
 /** 한동안 쓰지 않은 서버는 깨어나는 데 시간이 걸린다 */
 const TIMEOUT_MS = 60000;

@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/AuthContext";
 import type { ReturnParams } from "@/lib/authReturn";
 import { tell } from "@/lib/dialogs";
 import { colors } from "@/lib/theme";
+import { HOME } from "@/lib/useLeave";
 
 // 웹 빌드: 이 화면은 작은 창에서 열린다. 창을 연 쪽에 주소를 넘기고 닫는다
 const { type: handedOver } = maybeCompleteAuthSession();
@@ -23,7 +24,7 @@ export default function AuthReturnScreen() {
     started.current = true;
     finishReturn(params)
       .catch((error) => tell("로그인하지 못했어요.", errorMessage(error)))
-      .finally(() => router.replace("/"));
+      .finally(() => router.replace(HOME));
   }, [ready, finishReturn, params, router]);
 
   return <ActivityIndicator style={styles.wait} color={colors.text} />;

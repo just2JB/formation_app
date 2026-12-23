@@ -51,7 +51,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.mjs\"",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "licenses": "node scripts/licenses.mjs"
   },
   "private": true
 }

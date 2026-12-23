@@ -1,9 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ReactElement } from "react";
-import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import type { ChoreoSummary } from "@/lib/localChoreo";
 import { colors, PAGE, radius } from "@/lib/theme";
+import { usePageLayout } from "@/lib/usePageLayout";
 import { StageCard, type CardTag } from "./StageCard";
 import { PREVIEW_ASPECT } from "./StagePreview";
 
@@ -46,8 +46,7 @@ const CARD_LOW = 200;
 
 /** 한 줄에 놓을 카드 수와 카드 폭 */
 function useGrid() {
-  const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
+  const { width, height, insets } = usePageLayout();
   const room = Math.min(width, PAGE.max) - PAGE.pad * 2 - insets.left - insets.right;
   const cols = Math.max(2, Math.round(room / (height <= 500 ? CARD_LOW : CARD)));
   return { cols, card: (room - GAP * (cols - 1)) / cols, insets };

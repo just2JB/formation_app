@@ -1,8 +1,9 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ChoreoList, ListSkeleton } from "@/components/ChoreoList";
-import { HeaderButton, HomeHeader, type HomeTabs } from "@/components/HomeHeader";
+import { HomeHeader, type HomeTabs } from "@/components/HomeHeader";
 import { ListNotice } from "@/components/ListNotice";
+import { HeaderButton } from "@/components/PageHeader";
 import { PopMenu } from "@/components/PopMenu";
 import type { CardTag } from "@/components/StageCard";
 import { useAuth } from "@/lib/AuthContext";

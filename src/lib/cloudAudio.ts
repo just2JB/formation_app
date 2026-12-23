@@ -3,12 +3,15 @@ import { Directory, File, Paths, UploadType } from "expo-file-system";
 import { Platform } from "react-native";
 import { completeUpload, createUploadIntent, fetchAudioUrl } from "@/api/assets";
 import { CLOUD_AUDIO_MAX, audioExt, uploadName } from "@/model/cloudDraft";
+import { dirSize } from "./dirSize";
 
 /**
  * 클라우드 대형의 음원. 한 번 받으면 기기에 두고 쓴다: 연결이 끊겨도 재생되고,
  * 파형 · BPM 찾기 · 메트로놈이 기기 음원과 똑같이 된다. 임시 폴더라 저장 공간이 모자라면 기기가 비운다.
  */
 const DIR = "yeogi-cloud-audio";
+/** 받는 중인 파일 이름의 앞머리 */
+const PART = "part_";
 const isWeb = Platform.OS === "web";
 const audioDir = () => new Directory(Paths.cache, DIR);
 
@@ -35,7 +38,7 @@ async function download(assetId: string): Promise<string> {
   const dir = audioDir();
   dir.create({ intermediates: true, idempotent: true });
   // 다 받은 뒤에 이름을 붙인다: 받다 만 파일을 다 받은 것으로 보지 않게
-  const part = new File(dir, `part_${assetId}`);
+  const part = new File(dir, `${PART}${assetId}`);
   if (part.exists) part.delete();
   try {
     await File.downloadFileAsync(url, part);
@@ -113,6 +116,16 @@ export async function uploadCloudAudio(
   // 못 두면 다음에 받으면 된다
   if (started === era) await keepUploaded(intent.assetId, uri, fileName).catch(() => {});
   return intent.assetId;
+}
+
+/** 받아 둔 음원이 차지하는 크기 */
+export const cloudAudioBytes = () => dirSize(audioDir());
+
+/** 저장 공간 비우기: 다음에 열 때 다시 받는다. 받는 중인 파일은 둔다 */
+export function emptyCloudAudio(): void {
+  const dir = audioDir();
+  if (isWeb || !dir.exists) return;
+  for (const item of dir.list()) if (!item.name.startsWith(PART)) item.delete();
 }
 
 /** 받아 둔 음원을 모두 지운다 (로그아웃) */

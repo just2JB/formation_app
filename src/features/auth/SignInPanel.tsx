@@ -1,20 +1,18 @@
 import { openBrowserAsync } from "expo-web-browser";
 import { useEffect, useState } from "react";
-import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { wakeServer, type Provider } from "@/api/auth";
-import { errorMessage, PRIVACY_URL } from "@/api/client";
+import { errorMessage, PRIVACY_URL, TERMS_URL } from "@/api/client";
 import { ProviderButton } from "./ProviderButton";
 import { useAuth } from "@/lib/AuthContext";
 import { colors, radius } from "@/lib/theme";
-import { useBarInsets } from "@/lib/useKeyboardInset";
+import type { PageLayout } from "@/lib/usePageLayout";
 import { useSlow, WAKING } from "@/lib/useSlow";
 import { DancingStage } from "./DancingStage";
 
 /** 로그인 버튼들과 무대. 로그인 화면과, 로그인하지 않은 클라우드 탭이 같이 쓴다 */
-export function SignInPanel({ onDone }: { onDone?: () => void }) {
+export function SignInPanel({ layout: { width, height, insets }, onDone }: { layout: PageLayout; onDone?: () => void }) {
   const { signIn } = useAuth();
-  const bars = useBarInsets();
-  const { width, height } = useWindowDimensions();
   /** 넓은 화면 · 폰 가로: 무대와 버튼을 나란히 */
   const split = width >= 700;
   const [busy, setBusy] = useState<Provider | null>(null);
@@ -47,7 +45,7 @@ export function SignInPanel({ onDone }: { onDone?: () => void }) {
 
   const stage = <DancingStage style={split ? styles.stageSide : [styles.stageTop, { height: Math.min(300, Math.max(160, height * 0.3)) }]} />;
   return (
-    <View style={[styles.page, split && styles.pageSplit, { paddingLeft: 16 + bars.left, paddingRight: 16 + bars.right, paddingBottom: bars.bottom }]}>
+    <View style={[styles.page, split && styles.pageSplit, { paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right, paddingBottom: insets.bottom }]}>
       {split ? stage : null}
       <ScrollView style={split ? styles.columnSide : styles.column} contentContainerStyle={styles.body} alwaysBounceVertical={false}>
         {split ? null : stage}
@@ -73,9 +71,14 @@ export function SignInPanel({ onDone }: { onDone?: () => void }) {
             {WAKING}
           </Text>
         ) : null}
-        <Text style={styles.legal} accessibilityRole="link" onPress={() => void openBrowserAsync(PRIVACY_URL)}>
-          개인정보 처리방침
-        </Text>
+        <View style={styles.legal}>
+          <Text style={styles.link} accessibilityRole="link" onPress={() => void openBrowserAsync(TERMS_URL)}>
+            이용약관
+          </Text>
+          <Text style={styles.link} accessibilityRole="link" onPress={() => void openBrowserAsync(PRIVACY_URL)}>
+            개인정보 처리방침
+          </Text>
+        </View>
       </ScrollView>
     </View>
   );
@@ -92,5 +95,6 @@ const styles = StyleSheet.create({
   title: { marginBottom: 8, color: colors.text, fontSize: 20, lineHeight: 28, fontWeight: "700", textAlign: "center" },
   error: { color: colors.danger, fontSize: 14, lineHeight: 20, textAlign: "center" },
   note: { color: colors.textSub, fontSize: 13, textAlign: "center" },
-  legal: { alignSelf: "center", padding: 12, color: colors.textSub, fontSize: 13 },
+  legal: { flexDirection: "row", justifyContent: "center" },
+  link: { paddingVertical: 12, paddingHorizontal: 8, color: colors.textSub, fontSize: 13 },
 });

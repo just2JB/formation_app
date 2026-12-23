@@ -5,6 +5,8 @@ import * as ImagePicker from "expo-image-picker";
 import { createVideoPlayer } from "expo-video";
 import { Platform } from "react-native";
 import { cleanVideo, videoUsedElsewhere } from "@/model/stageVideo";
+import { dirSize } from "./dirSize";
+import { preparePhotos } from "./permissions";
 
 /** 대형에 붙인 영상. 문서(되돌리기 · 백업 · 내보내기)와 따로 둔다: 파일이 커서 버전마다 복사할 수 없다 */
 export type StageVideo = NonNullable<ReturnType<typeof cleanVideo>>;
@@ -20,6 +22,9 @@ type Shelf = Record<string, StageVideo>;
 let webShelf: Shelf = {};
 
 const videoDir = () => new Directory(Paths.document, VIDEO_DIR);
+
+/** 대형에 붙인 영상이 차지하는 크기 */
+export const stageVideoBytes = () => dirSize(videoDir());
 
 /** iOS 는 앱을 업데이트하면 앱 폴더 주소가 바뀐다 → 지금 폴더 기준으로 (localAudioFileUri 와 같은 까닭) */
 function homeUri(uri: string): string {
@@ -90,7 +95,7 @@ export async function copyStageVideo(from: string, to: string): Promise<void> {
 type Picked = { uri: string; name: string; aspect: number | null; durationMs: number };
 
 async function pickFromPhotos(): Promise<Picked | null> {
-  // 따로 권한을 묻지 않는다: 고른 영상만 넘겨받는다
+  await preparePhotos().catch(() => {});
   let result;
   try {
     result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["videos"], base64: false });

@@ -4,8 +4,9 @@ import { StyleSheet, Text } from "react-native";
 import { errorMessage, type Account } from "@/api/client";
 import { shareChoreography, type CloudSummary, type TeamSummary } from "@/api/choreography";
 import { ChoreoList, ListSkeleton, type ChoreoSection } from "@/components/ChoreoList";
-import { HeaderButton, HeaderIcon, HomeHeader, type HomeTabs } from "@/components/HomeHeader";
+import { HomeHeader, type HomeTabs } from "@/components/HomeHeader";
 import { ListNotice } from "@/components/ListNotice";
+import { HeaderButton, HeaderIcon } from "@/components/PageHeader";
 import { PopMenu, type PopMenuItem } from "@/components/PopMenu";
 import type { CardTag } from "@/components/StageCard";
 import { useAuth } from "@/lib/AuthContext";
@@ -20,8 +21,9 @@ import { SETTINGS, useSavedFlag } from "@/lib/useSavedSetting";
 import { copyTitle, uniqueTitle } from "@/lib/uniqueTitle";
 import { useJob } from "@/lib/useJob";
 import { useSlow, WAKING } from "@/lib/useSlow";
+import { usePageLayout } from "@/lib/usePageLayout";
 import { SignInPanel } from "./auth/SignInPanel";
-import { useAccountMenu } from "./useAccountMenu";
+import { useAccountActions } from "./auth/useAccountActions";
 import { useUpload } from "./useUpload";
 
 const UNSENT: CardTag = { icon: "cloud-offline-outline", text: "저장 대기", strong: true };
@@ -30,11 +32,12 @@ const SHARED: CardTag = { icon: "link-outline", text: "링크 공유 중" };
 /** 클라우드에 올린 대형. 여기를 열 때만 로그인과 인터넷이 필요하다 */
 export function CloudHome(tabs: HomeTabs) {
   const { user, ready } = useAuth();
+  const layout = usePageLayout();
   if (user) return <SignedIn key={user._id} user={user} {...tabs} />;
   return (
     <>
       <HomeHeader {...tabs} />
-      {ready ? <SignInPanel /> : null}
+      {ready ? <SignInPanel layout={layout} /> : null}
     </>
   );
 }
@@ -55,7 +58,6 @@ type Menu = { x: number; y: number } & (
   /** 팀 대형으로 복사할 팀 고르기 */
   | { kind: "team"; item: CloudSummary }
   | { kind: "upload"; uploads: ChoreoSummary[] }
-  | { kind: "account" }
 );
 
 function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
@@ -114,7 +116,7 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
   const openCard = useCallback((item: CloudSummary, mode: "edit" | "play") => open(item._id, mode), [open]);
   const openMenu = useCallback((item: CloudSummary, x: number, y: number) => setMenu({ kind: "card", item, x, y }), []);
 
-  const { items: accountItems, linkClub } = useAccountMenu(user, run, load);
+  const { linkClub } = useAccountActions(user, run, load);
 
   const teamOf = (item: CloudSummary) => list?.teams.find((team) => team._id === item.teamId);
   const docsOf = (teamId: string) => list?.teamDocs.filter((item) => item.teamId === teamId) ?? [];
@@ -262,12 +264,6 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
 
   const menuProps = (now: Menu): { label: string; title: string; items: PopMenuItem[] } => {
     switch (now.kind) {
-      case "account":
-        return {
-          label: "계정 메뉴",
-          title: `${user.name}${user.linked ? " · 동아리 계정 연동됨" : ""}`,
-          items: accountItems,
-        };
       case "upload":
         return {
           label: "올릴 대형 고르기",
@@ -326,12 +322,6 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
   return (
     <>
       <HomeHeader tab={tab} onTab={onTab} doing={doing}>
-        <HeaderIcon
-          icon="person-circle-outline"
-          label={`${user.name} 계정 메뉴`}
-          disabled={busy}
-          onPress={(e) => setMenu({ kind: "account", x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
-        />
         <HeaderIcon icon="trash-outline" label="휴지통" onPress={() => router.push("/trash")} />
         <HeaderButton
           icon="cloud-upload-outline"

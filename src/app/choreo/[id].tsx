@@ -93,6 +93,7 @@ import { SAVE_LABEL, isStuck, useAutosave, type SaveState } from "@/lib/useAutos
 import { useCloudAudio } from "@/lib/useCloudAudio";
 import { useCloudDoc } from "@/lib/useCloudDoc";
 import { useEditorLayout } from "@/lib/useEditorLayout";
+import { useLeave } from "@/lib/useLeave";
 import { useBarInsets } from "@/lib/useKeyboardInset";
 import { usePlayback } from "@/lib/usePlayback";
 import { useStageVideo } from "@/lib/useStageVideo";
@@ -1254,8 +1255,7 @@ export default function EditorScreen() {
   // 저장이 막혔을 때 할 수 있는 일
   const { askConflict, owner } = cloud;
   const saveState = autosave.state;
-  // 링크로 바로 열었으면 돌아갈 화면이 없다
-  const leave = useCallback(() => (router.canGoBack() ? router.back() : router.replace("/")), [router]);
+  const leave = useLeave();
   const fixSave = useMemo(() => {
     if (saveState === "conflict") return { label: "고르기", run: askConflict };
     if (saveState === "signin") return { label: "로그인", run: () => router.push("/login") };

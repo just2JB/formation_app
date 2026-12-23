@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
-import { Asset, requestPermissionsAsync } from "expo-media-library";
+import { Asset } from "expo-media-library";
 import * as Sharing from "expo-sharing";
-import { Platform } from "react-native";
+import { canSaveImages } from "./permissions";
 
 const DIR = "yeogi-export";
 
@@ -20,17 +20,11 @@ async function writeFile(dir: Directory, name: string, data: string, encoding: "
   return file;
 }
 
-/** 안드로이드 11부터는 새로 만든 사진을 넣는 데 권한이 필요 없다 */
-const NEEDS_PERMISSION = Platform.OS === "ios" || Number(Platform.Version) < 30;
-
 export type PngFile = { name: string; base64: string };
 
 /** 사진 앱에 저장한다. 돌려주는 말은 알림에 보인다 (알릴 것이 없으면 null) */
 export async function saveImages(items: PngFile[]): Promise<string | null> {
-  if (NEEDS_PERMISSION) {
-    const { granted } = await requestPermissionsAsync(true, []);
-    if (!granted) throw new Error("사진 앱에 저장할 권한이 없어요. 기기 설정에서 사진 추가를 허용해 주세요.");
-  }
+  if (!(await canSaveImages())) return null;
   const dir = freshDir();
   for (const item of items) {
     const file = await writeFile(dir, item.name, item.base64, "base64");
