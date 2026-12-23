@@ -146,7 +146,7 @@ function Placed(props: PlacedProps) {
   const onSwitch = useCallback(() => place(live.current.spot ? "float" : "split"), [place]);
   const onSound = useCallback(() => {
     const p = live.current;
-    if (p.musicOff) tell("메트로놈만 듣는 중이에요", "박자 설정에서 '메트로놈만'을 바꾸면 영상 소리도 나와요.");
+    if (p.musicOff) tell("메트로놈만 듣는 중이에요", "박자 설정에서 '메트로놈만'을 꺼 주세요.");
     else p.onPatch({ sound: !videoSoundOn(p.video, p.hasMusic) });
   }, []);
   const onHide = useCallback(() => live.current.onPatch({ hidden: true }), []);
@@ -189,7 +189,7 @@ function Placed(props: PlacedProps) {
       icon: "trash-outline",
       label: "영상 빼기",
       danger: true,
-      onPress: () => confirmAsk("영상을 뺄까요?", "앱에 넣어 둔 영상 파일도 지워져요. 사진 앱에 있는 원본은 그대로예요.", "빼기", props.onRemove),
+      onPress: () => confirmAsk("영상을 뺄까요?", "사진 앱에 있는 원본은 그대로 있어요.", "빼기", props.onRemove),
     },
   ];
 

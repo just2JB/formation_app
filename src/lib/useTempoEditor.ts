@@ -94,7 +94,7 @@ export function useTempoEditor(options: Options) {
       const prev = i === 1 ? 0 : d.tempoChanges[i - 2].atMs;
       const next = d.tempoChanges[i]?.atMs ?? Infinity;
       if (at - prev < TEMPO_GAP_MS || next - at < TEMPO_GAP_MS || at >= ref.current.endMs) {
-        say("곡 처음·앞뒤 구간과 0.5초 넘게 떨어진 시각으로 넣어 주세요.");
+        say("곡 처음 · 앞뒤 구간과 0.5초 넘게 떨어져야 해요.");
         return;
       }
       say("");
@@ -108,7 +108,7 @@ export function useTempoEditor(options: Options) {
       const atMs = Math.round(ref.current.getTimeMs());
       const bounds = [0, ...d.tempoChanges.map((c) => c.atMs)];
       if (atMs >= ref.current.endMs || bounds.some((b) => Math.abs(b - atMs) < TEMPO_GAP_MS)) {
-        say("곡 처음·다른 구간과 0.5초 넘게 떨어진 곳에서 나눌 수 있어요. 재생 위치를 옮겨 주세요.");
+        say("곡 처음 · 다른 구간과 0.5초 넘게 떨어져야 해요.");
         return null;
       }
       const grid = tempoGrid(d.bpm, d.beatOffsetMs, d.tempoChanges as never[])!;
@@ -140,10 +140,10 @@ export function useTempoEditor(options: Options) {
         if (latest && ref.current.audioUri === uri) {
           if (i === 0) {
             patch({ bpm: result.bpm, beatOffsetMs: earliestBarOffset(result.offsetMs, result.bpm) });
-            message = `${result.bpm} BPM으로 잡았어요. 박이 2배·절반으로 느껴지면 ×2 · ÷2, 첫 박은 − + 로 맞춰 주세요.`;
+            message = `${result.bpm} BPM · 빠르기가 다르면 ×2 · ÷2`;
           } else if (latest.tempoChanges[i - 1]?.atMs === fromMs) {
             setSection(latest, i, { bpm: result.bpm, offsetMs: sectionBarOffset(result.offsetMs, fromMs, result.bpm) });
-            message = `이 구간을 ${result.bpm} BPM으로 잡았어요. 2배·절반으로 느껴지면 ×2 · ÷2, 1박은 − + 로 맞춰 주세요.`;
+            message = `이 구간 ${result.bpm} BPM · 빠르기가 다르면 ×2 · ÷2`;
           }
         }
       } catch {

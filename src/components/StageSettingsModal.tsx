@@ -314,7 +314,7 @@ export function StageSettingsModal({
               )}
             </View>
             <Text style={styles.meta}>
-              {marks.length > 0 ? `${marks.length}개 표시됨` : "T자 · X자 · +자 · 선 · 점, 사물도 놓을 수 있어요"}
+              {marks.length > 0 ? `${marks.length}개 표시됨` : "T자 · X자 · +자 · 선 · 점"}
             </Text>
             <Pressable
               style={styles.primaryBtn}

@@ -50,9 +50,9 @@ export function CloudAudioCard(p: Props) {
     <OptionCard title="음원" line>
       {p.progress ? <Text style={styles.note}>{p.progress}</Text> : null}
       {!list ? (
-        p.progress ? null : <Text style={styles.note}>목록을 불러오는 중이에요…</Text>
+        p.progress ? null : <Text style={styles.note}>불러오는 중</Text>
       ) : assets.length === 0 ? (
-        p.progress ? null : <Text style={styles.note}>아직 올린 음원이 없어요.</Text>
+        p.progress ? null : <Text style={styles.note}>올린 음원 없음</Text>
       ) : (
         <View style={styles.list}>
           {assets.map((asset) => {
@@ -108,7 +108,7 @@ export function CloudAudioCard(p: Props) {
         {canEdit && current ? <ActionButton icon="close" text="연결 해제" disabled={busy} onPress={() => p.onSelect(null)} /> : null}
       </View>
       {canEdit && full ? (
-        <Text style={styles.hint}>대형 하나에 {CLOUD_AUDIO_FILES}개까지 올릴 수 있어요. 안 쓰는 음원을 지우면 더 올릴 수 있어요.</Text>
+        <Text style={styles.hint}>음원은 대형마다 {CLOUD_AUDIO_FILES}개까지</Text>
       ) : null}
     </OptionCard>
   );

@@ -123,8 +123,7 @@ export function BeatPanel({
       {/* 웹은 파형 위에 두지만, 폰 폭에선 세 줄이 되어 막대와 파형 사이를 벌리므로 맨 아래에 */}
       {bpm ? (
         <Text style={[styles.hint, styles.guide]}>
-          구간마다 1박이 따로예요 · 1박에 재생 위치를 두고 '여기를 1박으로', 빨간 1박 선을 끌거나 − + 로 맞춰요 · 보라 선을 끌면 구간 시작이
-          옮겨져요
+          빨간 선 1박 · 보라 선 구간 시작 · 끌어서 옮기기
         </Text>
       ) : null}
     </View>
@@ -250,7 +249,7 @@ const TempoControls = memo(function TempoControls({
       {tapOpen ? (
         <View style={styles.tapBox}>
           <Text style={styles.hint}>
-            {playing ? "음악에 맞춰 박마다 눌러요 · 4번부터 BPM이 나와요" : "음악을 틀고 박마다 눌러요 · 4번부터 BPM이 나와요"}
+            박자에 맞춰 네 번 이상 누르기
           </Text>
           <View style={styles.row}>
             <Pressable
@@ -268,7 +267,7 @@ const TempoControls = memo(function TempoControls({
               {...WEB_NO_DELAY}
             >
               <Text style={styles.tapNum}>{tapResult ? tapResult.bpm : taps.length || "탭"}</Text>
-              <Text style={styles.tapSmall}>{tapResult ? "BPM" : taps.length ? "번 눌렀어요" : "박마다"}</Text>
+              <Text style={styles.tapSmall}>{tapResult ? "BPM" : taps.length ? "번" : "박마다"}</Text>
             </Pressable>
           </View>
           <View style={styles.row}>

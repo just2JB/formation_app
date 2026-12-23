@@ -17,7 +17,7 @@ type Props = {
 
 /**
  * 웹 FormationEditor.jsx facingPanel + PoseControls.jsx 그대로 (24-note-3d.css .fm3dPose):
- * 제목 · 닫기, 몸 높이 (서기 · 숙이기 · 앉기 · 눕기), "원을 돌려 방향 (8방향)" 안내.
+ * 제목 · 닫기, 몸 높이 (서기 · 숙이기 · 앉기 · 눕기), "돌려서 방향 바꾸기" 안내.
  * 방향은 무대 위 원을 돌려서 정한다.
  */
 export const PosePanel = memo(function PosePanel({ title, level, onLevel, onClose, docked = false }: Props) {
@@ -47,7 +47,7 @@ export const PosePanel = memo(function PosePanel({ title, level, onLevel, onClos
           );
         })}
       </View>
-      <Text style={styles.hint}>원을 돌려 방향 (8방향)</Text>
+      <Text style={styles.hint}>돌려서 방향 바꾸기</Text>
     </View>
   );
   return docked ? <View style={styles.dockWrap}>{body}</View> : body;

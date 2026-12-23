@@ -111,7 +111,7 @@ export function PlaybackCards(p: PlaybackCardsProps) {
                     <IconButton icon="close" label="반복 구간 지우기" onPress={p.onLoopClear} />
                   ) : null}
                 </View>
-                <Text style={styles.hint}>원하는 위치에 두고 시작 · 끝을 누르면 지금 위치로 찍혀요.</Text>
+                <Text style={styles.hint}>누르면 지금 위치로 정해져요.</Text>
               </OptionDetail>
             ) : null}
             {detail === "count" ? (
@@ -177,7 +177,7 @@ function AudioCard({ audioName, audioBusy, audioFailed, onPickAudio, onRemoveAud
   return (
     <OptionCard title="음원" line>
       {audioBusy ? (
-        <Text style={styles.note}>영상에서 음원을 떼는 중이에요…</Text>
+        <Text style={styles.note}>영상에서 음원 떼는 중</Text>
       ) : audioName ? (
         <View style={styles.track}>
           <Ionicons name="musical-notes" size={15} color={colors.textSub} />
@@ -187,7 +187,7 @@ function AudioCard({ audioName, audioBusy, audioFailed, onPickAudio, onRemoveAud
           {audioFailed ? null : <IconButton icon="download-outline" label="음원 받기" onPress={onShareAudio} />}
         </View>
       ) : (
-        <Text style={styles.note}>연결된 음원이 없어요. 영상을 고르면 소리만 떼어 써요.</Text>
+        <Text style={styles.note}>음원 없음</Text>
       )}
       {audioFailed ? <Text style={styles.failed}>음원을 불러오지 못했어요. 파일을 다시 골라 주세요.</Text> : null}
       <View style={[styles.actions, audioBusy && styles.off]}>

@@ -96,7 +96,7 @@ export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T
   const restore = (b: T) =>
     confirmAsk(
       `'${b.label || formatWhen(b.createdAt)}' 시점으로 되돌릴까요?`,
-      "지금 모습은 자동 백업에 남아서 다시 돌아올 수 있어요.",
+      "지금 모습은 자동 백업에 남아요.",
       "되돌리기",
       () =>
         void run(async () => {
@@ -165,7 +165,6 @@ export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T
     <View style={styles.panel}>
       <View style={styles.card}>
         <Text style={styles.title}>지금 버전 저장</Text>
-        <Text style={styles.hint}>이름을 붙여 두면 지울 때까지 보관돼요.</Text>
         <View style={styles.saveRow}>
           <TextInput
             style={[styles.input, focused && styles.inputOn]}
@@ -199,16 +198,16 @@ export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T
           <View style={styles.group}>
             <Text style={styles.groupTitle}>저장한 버전 {manual.length > 0 ? manual.length : ""}</Text>
             {manual.length === 0 ? (
-              <Text style={styles.hint}>아직 저장한 버전이 없어요.</Text>
+              <Text style={styles.hint}>저장한 버전 없음</Text>
             ) : (
               <View style={styles.list}>{manual.map(row)}</View>
             )}
           </View>
           <View style={styles.group}>
             <Text style={styles.groupTitle}>자동 백업</Text>
-            <Text style={styles.hint}>편집하면 10분에 한 번 바뀌기 전 모습을 남겨요. 최근 10개까지.</Text>
+            <Text style={styles.hint}>10분마다 · 최근 10개</Text>
             {auto.length === 0 ? (
-              <Text style={styles.hint}>아직 자동 백업이 없어요.</Text>
+              <Text style={styles.hint}>자동 백업 없음</Text>
             ) : (
               <View style={styles.list}>{auto.map(row)}</View>
             )}

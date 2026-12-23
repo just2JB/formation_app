@@ -190,7 +190,7 @@ function tellNoSound(error: unknown, quiet = false) {
   if (reason === "none") {
     if (!quiet) tell("소리가 없는 영상이에요", "소리가 있는 영상이나 음원 파일을 골라 주세요.");
   } else if (reason === "format") {
-    tell("이 영상에서는 음원을 떼지 못해요", "폰으로 찍은 mp4 · mov 영상이면 돼요. 다른 영상을 고르거나 음원 파일을 따로 불러와 주세요.");
+    tell("이 영상에서는 음원을 떼지 못해요", "mp4 · mov 영상이나 음원 파일을 골라 주세요.");
   } else {
     tell("영상에서 음원을 떼지 못했어요", "저장 공간이 넉넉한지 확인한 뒤 다시 해 주세요.");
   }
@@ -1554,7 +1554,7 @@ export default function EditorScreen() {
     const signin = cloud.phase === "signin";
     return (
       <View style={styles.center}>
-        <Text style={styles.muted}>{signin ? "로그인해야 볼 수 있는 클라우드 대형이에요." : cloud.problem}</Text>
+        <Text style={styles.muted}>{signin ? "로그인이 필요한 대형이에요." : cloud.problem}</Text>
         <Pressable
           style={[styles.modeBtn, { marginTop: 14 }]}
           onPress={() => (signin ? router.push("/login") : void cloud.reopen())}
@@ -1631,7 +1631,7 @@ export default function EditorScreen() {
       const names = d0.dancers.filter((d) => ids.includes(d.id)).map((d) => d.name);
       if (names.length === 0) return;
       const label = names.length === 1 ? `${names[0]}님을` : `${names.length}명을`;
-      confirmAsk(`${label} 인원에서 뺄까요?`, "모든 대형에서 빠져요. (되돌리기 가능)", "빼기", () => {
+      confirmAsk(`${label} 인원에서 뺄까요?`, "모든 대형에서 빠져요.", "빼기", () => {
         const d = ctxRef.current.doc;
         if (!d) return;
         hist.commit(removeDancers(d, ids) as Doc);
@@ -1672,7 +1672,7 @@ export default function EditorScreen() {
     if (!from || audioBusy) return;
     const take = () => void takeVideoSound(from);
     // 클라우드 대형의 음원은 서버에 올라간다: 영상 소리를 묻지 않고 올리지 않는다
-    const upload = onDevice ? "" : "떼어 낸 소리는 이 대형의 음원으로 클라우드에 올라가요. 영상은 올리지 않고 이 기기에만 남아요.";
+    const upload = onDevice ? "" : "떼어 낸 소리는 클라우드에 올라가고, 영상은 이 기기에만 있어요.";
     if (localAudioName) {
       confirmAsk("음원을 바꿀까요?", `지금 연결된 음원 대신 이 영상의 소리를 써요.${upload && ` ${upload}`}`, "바꾸기", take);
     } else if (upload) confirmAsk("영상 소리를 음원으로 쓸까요?", upload, "음원으로 쓰기", take);
@@ -2384,14 +2384,14 @@ export default function EditorScreen() {
   // 웹 .fmPlayer__audioNote: 재생 줄 아래 안내
   const audioNoteEl =
     cloudAudio.loading ? (
-      <Text style={styles.audioNote}>음원을 받는 중이에요…</Text>
+      <Text style={styles.audioNote}>음원 받는 중</Text>
     ) : audioFailed || !localAudioUri ? (
       <Text style={styles.audioNote}>
         {audioFailed
-          ? "음원을 불러오지 못해 대형만 재생해요."
+          ? "음원을 불러오지 못했어요"
           : video && videoShown && videoSoundOn(video, false) && !(musicOff && canBeatCount)
-            ? "연결된 음원이 없어 영상 소리로 재생해요."
-            : "연결된 음원이 없어 대형만 재생해요."}
+            ? "영상 소리로 재생"
+            : "음원 없음"}
       </Text>
     ) : null;
 
@@ -2813,7 +2813,7 @@ export default function EditorScreen() {
           onClearMarks={() => commit(setMarks(doc, []) as Doc)}
           deleteNote={
             onDevice
-              ? "기기에서 바로 삭제돼요. 저장한 버전도 함께 지워져요."
+              ? "저장한 버전까지 모두 지워지고 되살릴 수 없어요."
               : trashNote(Boolean(video))
           }
           onDeleteDoc={() => void handleDeleteDoc()}

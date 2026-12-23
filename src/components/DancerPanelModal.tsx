@@ -128,7 +128,7 @@ export function DancerPanelModal({
             <View style={styles.searchBox}>
               <TextInput
                 style={styles.searchInput}
-                placeholder="이름 찾기 (초성도 돼요)"
+                placeholder="이름 · 초성으로 찾기"
                 placeholderTextColor={colors.textMuted}
                 value={query}
                 onChangeText={setQuery}
@@ -155,7 +155,7 @@ export function DancerPanelModal({
               ) : null}
             </View>
           ) : (
-            <Text style={styles.empty}>{freeMembers.length ? "아래에서 팀원이나 댄서를 추가해 주세요." : "아래에서 댄서를 추가해 주세요."}</Text>
+            <Text style={styles.empty}>아직 댄서가 없어요</Text>
           )}
 
           {shownDancers.map(({ dancer, index }) => {
@@ -211,7 +211,7 @@ export function DancerPanelModal({
           >
             <Text style={[styles.addBtnText, freeMembers.length > 0 && { color: colors.text }]}>+ 댄서 추가</Text>
           </Pressable>
-          {full ? <Text style={styles.hint}>인원은 {MAX_DANCERS}명까지 넣을 수 있어요.</Text> : null}
+          {full ? <Text style={styles.hint}>최대 {MAX_DANCERS}명</Text> : null}
 
           {/* 센터 시간 보기 */}
           {doc.dancers.length > 0 && doc.formations.length > 0 ? (
@@ -223,9 +223,9 @@ export function DancerPanelModal({
 
               {centerOpen && center ? (
                 <View style={styles.centerBody}>
-                  <Text style={styles.hint}>대형마다 가운데에서 가장 앞에 선 사람을 센터로 세요.</Text>
+                  <Text style={styles.hint}>대형마다 맨 앞 가운데 사람 기준</Text>
                   {centerRows.length === 0 ? (
-                    <Text style={styles.hint}>아직 센터인 사람이 없어요.</Text>
+                    <Text style={styles.hint}>센터 없음</Text>
                   ) : (
                     centerRows.map(({ dancer, ms }) => {
                       const pct = Math.round((ms / Math.max(1, center.totalMs)) * 100);

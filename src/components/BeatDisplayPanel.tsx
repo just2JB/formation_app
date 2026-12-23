@@ -34,10 +34,7 @@ export function BeatDisplayPanel(p: BeatDisplayProps) {
         <Segments label="카운트 표시" options={BEAT_DISPLAYS.map(([, text]) => text)} picked={p.beatDisplay} onPick={p.onBeatDisplay} />
       </View>
       <View style={styles.flash}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.flashText}>1박마다 무대 테두리 깜빡이기</Text>
-          <Text style={styles.hint}>음악 없이 화면만 봐도 1박을 알 수 있어요</Text>
-        </View>
+        <Text style={[styles.flashText, { flex: 1 }]}>1박마다 무대 테두리 깜빡이기</Text>
         <PillSwitch label="1박마다 무대 테두리 깜빡이기" bare value={p.flashOne} onChange={p.onFlashOne} />
       </View>
       {p.hasBpm ? (
@@ -71,7 +68,7 @@ export function BeatDisplayPanel(p: BeatDisplayProps) {
           </View>
         </>
       ) : (
-        <Text style={styles.hint}>템포를 정하면 박 소리를 낼 수 있어요.</Text>
+        <Text style={styles.hint}>템포를 먼저 정해 주세요</Text>
       )}
     </View>
   );

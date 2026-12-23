@@ -410,7 +410,7 @@ export function PresetModal({
                         })}
                       </View>
                       {!allJoined && joined.length > 0 ? (
-                        <Text style={styles.hint}>빠진 사람은 무대 양쪽 끝으로 가요.</Text>
+                        <Text style={styles.hint}>빠진 사람은 무대 양쪽 끝에 배치</Text>
                       ) : null}
                     </View>
 
@@ -449,7 +449,6 @@ export function PresetModal({
                             );
                           })}
                         </View>
-                        <Text style={styles.hint}>미리보기 무대에서 댄서를 눌러도 센터로 정해져요.</Text>
                       </View>
                     ) : null}
                   </View>
@@ -457,7 +456,7 @@ export function PresetModal({
                   <>
                     <View style={styles.sectionCard}>
                       {catalog.length === 0 ? (
-                        <Text style={styles.hint}>프리셋에 넣을 사람을 한 명 이상 골라 주세요.</Text>
+                        <Text style={styles.hint}>참여할 사람을 한 명 이상 골라 주세요.</Text>
                       ) : (
                         <>
                           <ScrollView

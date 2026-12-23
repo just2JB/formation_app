@@ -46,7 +46,7 @@ export function TeamMemberPicker({ members, query, room, onAdd }: Props) {
         ) : null}
       </View>
       {shown.length === 0 ? (
-        <Text style={styles.hint}>추가할 팀원 중엔 없어요.</Text>
+        <Text style={styles.hint}>찾는 팀원 없음</Text>
       ) : (
         <View style={styles.chips}>
           {shown.map((m) => {
