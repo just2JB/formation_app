@@ -1,10 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { fetchTeamMembers, type TeamMember } from "@/api/choreography";
+import { nameMatches } from "@/lib/nameSearch";
 import { colors, radius } from "@/lib/theme";
 import { DANCER_COLORS, MAX_DANCERS, centerStats, formationLabel } from "@/model/formationModel";
 import { PopMenu } from "./PopMenu";
 import type { Dancer } from "./Stage";
+import { TeamMemberPicker } from "./TeamMemberPicker";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { landSheetSize, useEditorLayout } from "@/lib/useEditorLayout";
 import { useKeyboardInset } from "@/lib/useKeyboardInset";
@@ -20,31 +23,17 @@ type Props = {
   onColor: (ids: string[], color: string) => void;
   onRemove: (ids: string[]) => void;
   onAddDancer: () => void;
+  /** 팀 대형이면 그 팀: 팀원을 골라 넣을 수 있다 */
+  teamId: string | null;
+  onAddMembers: (members: TeamMember[]) => void;
   onSetCenter: (formationIndex: number, dancerId: string | null) => void;
   onClose: () => void;
 };
 
-/* 웹 DancerPanel.jsx의 한글 초성 검색 그대로 이식 */
-const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
-const toCho = (text: string) =>
-  [...text]
-    .map((ch) => {
-      const code = ch.charCodeAt(0) - 0xac00;
-      return code >= 0 && code < 11172 ? CHO[Math.floor(code / 588)] : ch;
-    })
-    .join("");
-const isChoOnly = (q: string) => [...q].every((ch) => CHO.includes(ch) || ch === " ");
-function nameMatches(name: string, query: string) {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  const n = String(name ?? "").toLowerCase();
-  if (n.includes(q)) return true;
-  return isChoOnly(q) && toCho(n).includes(q.replace(/\s/g, ""));
-}
-
 /**
  * 웹 DancerPanel.jsx 이식:
  * - 인원 목록 · 초성 검색 · 모두 선택/해제 · 색 변경 · 이름 변경 · 빼기 · 추가
+ * - 팀 대형이면 팀원 골라 넣기
  * - 센터 시간 보기 (`centerStats`) + 대형별 센터 지정 (`setFormationCenter`)
  */
 export function DancerPanelModal({
@@ -56,6 +45,8 @@ export function DancerPanelModal({
   onColor,
   onRemove,
   onAddDancer,
+  teamId,
+  onAddMembers,
   onSetCenter,
   onClose,
 }: Props) {
@@ -71,7 +62,13 @@ export function DancerPanelModal({
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const searching = query.trim() !== "";
-  const full = doc.dancers.length >= MAX_DANCERS;
+  const room = MAX_DANCERS - doc.dancers.length;
+  const full = room <= 0;
+  const members = useTeamMembers(teamId);
+  const freeMembers = useMemo(() => {
+    const linked = new Set(doc.dancers.map((d) => d.memberId));
+    return members.filter((m) => !linked.has(m._id));
+  }, [members, doc.dancers]);
 
   const shownDancers = useMemo(
     () =>
@@ -127,7 +124,7 @@ export function DancerPanelModal({
         </View>
 
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-          {doc.dancers.length > 1 ? (
+          {doc.dancers.length + freeMembers.length > 1 ? (
             <View style={styles.searchBox}>
               <TextInput
                 style={styles.searchInput}
@@ -158,7 +155,7 @@ export function DancerPanelModal({
               ) : null}
             </View>
           ) : (
-            <Text style={styles.empty}>아래에서 댄서를 추가해 주세요.</Text>
+            <Text style={styles.empty}>{freeMembers.length ? "아래에서 팀원이나 댄서를 추가해 주세요." : "아래에서 댄서를 추가해 주세요."}</Text>
           )}
 
           {shownDancers.map(({ dancer, index }) => {
@@ -178,6 +175,7 @@ export function DancerPanelModal({
                       {dancer.name}
                     </Text>
                   </Pressable>
+                  {dancer.memberId ? <Text style={styles.badge}>팀원</Text> : null}
                   {/* 묻는 창은 편집기가 띄운다 (웹 removeSelected: "OO님을 인원에서 뺄까요?") */}
                   <Pressable hitSlop={8} onPress={() => onRemove([dancer.id])}>
                     <Text style={styles.removeText}>빼기</Text>
@@ -202,15 +200,16 @@ export function DancerPanelModal({
             );
           })}
 
+          {freeMembers.length ? <TeamMemberPicker members={freeMembers} query={query} room={room} onAdd={onAddMembers} /> : null}
           <Pressable
-            style={[styles.addBtn, full && { opacity: 0.4 }]}
+            style={[styles.addBtn, freeMembers.length > 0 && styles.addBtnSub, full && { opacity: 0.4 }]}
             disabled={full}
             onPress={() => {
               onClose();
               onAddDancer();
             }}
           >
-            <Text style={styles.addBtnText}>+ 댄서 추가</Text>
+            <Text style={[styles.addBtnText, freeMembers.length > 0 && { color: colors.text }]}>+ 댄서 추가</Text>
           </Pressable>
           {full ? <Text style={styles.hint}>인원은 {MAX_DANCERS}명까지 넣을 수 있어요.</Text> : null}
 
@@ -299,6 +298,24 @@ export function DancerPanelModal({
   );
 }
 
+const NO_MEMBERS: TeamMember[] = [];
+
+/** 팀원 이름. 못 받아도 댄서는 직접 추가할 수 있으므로 알리지 않는다 */
+function useTeamMembers(teamId: string | null): TeamMember[] {
+  const [members, setMembers] = useState(NO_MEMBERS);
+  useEffect(() => {
+    if (!teamId) return undefined;
+    let alive = true;
+    fetchTeamMembers(teamId)
+      .then((list) => alive && setMembers(list))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [teamId]);
+  return members;
+}
+
 const styles = StyleSheet.create({
   sheetBackdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" },
   sheetPanel: {
@@ -377,6 +394,16 @@ const styles = StyleSheet.create({
   numText: { color: colors.textSub, fontSize: 12, fontWeight: "700" },
   colorDot: { width: 22, height: 22, borderRadius: 11 },
   nameText: { color: colors.text, fontSize: 15, fontWeight: "600" },
+  badge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    overflow: "hidden",
+    backgroundColor: colors.surface2,
+    color: colors.textSub,
+    fontSize: 11,
+    fontWeight: "600",
+  },
   removeText: { color: colors.danger, fontSize: 13, fontWeight: "600" },
   swatches: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingTop: 4 },
   swatch: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: "transparent" },
@@ -388,6 +415,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 4,
   },
+  // 팀원 고르기가 있으면 그 버튼이 먼저 보이게
+  addBtnSub: { backgroundColor: colors.surface2 },
   addBtnText: { color: colors.bg, fontSize: 15, fontWeight: "700" },
   hint: { color: colors.textMuted, fontSize: 12 },
   centerBox: {

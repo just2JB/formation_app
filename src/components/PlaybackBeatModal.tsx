@@ -12,6 +12,7 @@ import { BeatPanel } from "./BeatPanel";
 import type { TempoGrid } from "./BeatWave";
 import { PillSwitch } from "./OptionSheet";
 import { PlaybackCards, type PlaybackCardsProps } from "./PlaybackCards";
+import { SheetTabs } from "./SheetTabs";
 
 /** 처음 여는 화면: 재생 설정 · 박자 카운트 */
 export type PlaybackTab = "playback" | "beat";
@@ -119,10 +120,15 @@ export function PlaybackBeatModal(p: Props) {
                 <PillSwitch label={beatEnabled ? "켜짐" : "꺼짐"} value={beatEnabled} tone={colors.ok} onChange={p.onBeatEnabled} />
                 <HeadButton icon="close" label="닫기" onPress={onClose} />
               </View>
-              <View style={styles.tabs} accessibilityRole="tablist">
-                <BeatTabButton text="박 맞추기" meta={bpmNow} on={tab === "sync"} onPress={() => setTab("sync")} />
-                <BeatTabButton text="표시 · 소리" on={tab === "display"} onPress={() => setTab("display")} />
-              </View>
+              <SheetTabs
+                inset={16}
+                value={tab}
+                onChange={setTab}
+                tabs={[
+                  { key: "sync", label: "박 맞추기", meta: bpmNow },
+                  { key: "display", label: "표시 · 소리" },
+                ]}
+              />
             </>
           ) : null}
           <View ref={viewRef} collapsable={false} style={styles.scrollBox}>
@@ -198,16 +204,6 @@ function HeadButton({ icon, label, onPress }: { icon: "chevron-back" | "close"; 
   );
 }
 
-function BeatTabButton({ text, meta, on, onPress }: { text: string; meta?: number | null; on: boolean; onPress: () => void }) {
-  return (
-    <Pressable style={styles.tab} onPress={onPress} accessibilityRole="tab" aria-selected={on}>
-      <Text style={[styles.tabText, on && { color: colors.text }]}>{text}</Text>
-      {meta ? <Text style={styles.tabMeta}>{meta}</Text> : null}
-      {on ? <View style={styles.tabLine} /> : null}
-    </Pressable>
-  );
-}
-
 /** PC/패드 말풍선이 창 아래(시스템 막대 위)에서 떨어진 거리 */
 const POP_BOTTOM = 120;
 
@@ -250,11 +246,6 @@ const styles = StyleSheet.create({
   headBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   headBtnPressed: { backgroundColor: "rgba(236,236,238,0.1)" },
   title: { flex: 1, color: colors.text, fontSize: 16, fontWeight: "700" },
-  tabs: { flexDirection: "row", gap: 4, marginHorizontal: 16, borderBottomWidth: 1, borderColor: colors.surface2 },
-  tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 11, paddingHorizontal: 12 },
-  tabText: { color: colors.textSub, fontSize: 14, fontWeight: "600" },
-  tabMeta: { color: colors.textSub, fontSize: 11, fontVariant: ["tabular-nums"] },
-  tabLine: { position: "absolute", left: 8, right: 8, bottom: -1, height: 2, borderRadius: 2, backgroundColor: colors.text },
   // 내용만큼만 커지고, 넘치면 안에서 스크롤
   scrollBox: { flexShrink: 1 },
   scroll: { flexGrow: 0, flexShrink: 1 },

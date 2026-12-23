@@ -47,6 +47,8 @@ export function useCloudDoc({ id, show, peek, retry }: Options) {
   const [phase, setPhase] = useState<CloudPhase>("loading");
   const [problem, setProblem] = useState("");
   const [canEdit, setCanEdit] = useState(!cloud);
+  /** 팀 대형이면 그 팀. 서버에서 받은 뒤에 안다 */
+  const [teamId, setTeamId] = useState<string | null>(null);
 
   const actions = useRef({ show, peek, retry });
   actions.current = { show, peek, retry };
@@ -97,6 +99,7 @@ export function useCloudDoc({ id, show, peek, retry }: Options) {
         const server = toKept(choreography, editable);
         const kept = await readKept(who, id).catch(() => null);
         if (!alive.current) return;
+        setTeamId(choreography.teamId);
         const { version, sent } = kept ?? { version: base.current?.version ?? -1, sent: [] };
         const what = reconcile(base.current ? { version, sent, ...actions.current.peek() } : null, server);
         if (what === "server") await takeServer(server);
@@ -263,6 +266,9 @@ export function useCloudDoc({ id, show, peek, retry }: Options) {
     phase: cloud && ready && !owner ? ("signin" as const) : phase,
     problem,
     canEdit,
+    teamId,
+    /** 지금 서버에서 다른 것(댓글 · 팀원)도 받을 수 있는지 */
+    online: cloud && phase === "ready" && signedIn,
     save,
     keep,
     reopen: open,

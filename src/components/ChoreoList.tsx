@@ -15,6 +15,8 @@ export type ChoreoSection<T extends ChoreoSummary> = {
   color?: string | null;
   /** 제목 옆 작은 글 */
   note?: string;
+  /** 제목 줄 오른쪽 끝의 새 대형 버튼 */
+  onAdd?: () => void;
   items: T[];
   /** 비었을 때 보일 말 */
   empty: string;
@@ -31,10 +33,12 @@ type Props<T extends ChoreoSummary> = {
   onMenu: (item: T, x: number, y: number) => void;
   /** 제목 옆에 붙일 표시 */
   tag?: (item: T) => CardTag | null;
+  /** 다른 일을 하는 동안 새 대형 버튼을 잠근다 */
+  busy?: boolean;
 };
 
 /** 대형 카드 목록 (웹 PersonalFormations.jsx + FormationApp.css: 720px 부터 2열). 기기 · 클라우드가 같이 쓴다 */
-export function ChoreoList<T extends ChoreoSummary>({ sections, header, refreshing, onRefresh, onOpen, onMenu, tag }: Props<T>) {
+export function ChoreoList<T extends ChoreoSummary>({ sections, header, refreshing, onRefresh, onOpen, onMenu, tag, busy = false }: Props<T>) {
   const { width } = useWindowDimensions();
   const cols = width >= 720 ? 2 : 1;
   // 폰 가로에서 노치가 카드 왼쪽 · 오른쪽을 가리지 않게
@@ -59,6 +63,19 @@ export function ChoreoList<T extends ChoreoSummary>({ sections, header, refreshi
               {section.title}
             </Text>
             {section.note ? <Text style={styles.sectionNote}>{section.note}</Text> : null}
+            {section.onAdd ? (
+              <Pressable
+                style={({ pressed }) => [styles.add, (pressed || busy) && { opacity: 0.5 }]}
+                onPress={section.onAdd}
+                disabled={busy}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`${section.title} 새 대형`}
+              >
+                <Ionicons name="add" size={14} color={colors.text} />
+                <Text style={styles.addText}>새 대형</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null
       }
@@ -148,10 +165,22 @@ const LIST_BOTTOM = 48;
 
 const styles = StyleSheet.create({
   list: { width: "100%", maxWidth: 960, alignSelf: "center", padding: LIST_PAD },
-  sectionHead: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 14, marginBottom: 10 },
+  sectionHead: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 28, marginTop: 14, marginBottom: 10 },
   dot: { width: 9, height: 9, borderRadius: 5 },
   sectionTitle: { flexShrink: 1, color: colors.text, fontSize: 16, fontWeight: "700" },
   sectionNote: { color: colors.textSub, fontSize: 12 },
+  add: {
+    marginLeft: "auto",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    height: 28,
+    paddingLeft: 8,
+    paddingRight: 11,
+    borderRadius: radius.pill,
+    backgroundColor: "rgba(236,236,238,0.1)",
+  },
+  addText: { color: colors.text, fontSize: 12, fontWeight: "700" },
   emptyBox: {
     backgroundColor: "rgba(236,236,238,0.04)",
     borderRadius: radius.lg,

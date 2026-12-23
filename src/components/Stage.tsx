@@ -32,7 +32,13 @@ import {
 import { MarkGlyph } from "./MarkGlyph";
 
 export type Point = { x: number; y: number; facing?: number; level?: number };
-export type Dancer = { id: string; name: string; color: string };
+export type Dancer = {
+  id: string;
+  name: string;
+  color: string;
+  /** 팀 대형에서 팀원으로 넣은 사람이면 그 팀원 */
+  memberId?: string | null;
+};
 export type CurveBend = { dx: number; dy: number; dx2?: number; dy2?: number };
 export type CurveWhich = "prev" | "next";
 export type StageMark = {

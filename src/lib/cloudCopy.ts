@@ -1,16 +1,18 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  copyToPersonal,
+  copyChoreography,
   createBackup,
+  createForTeam,
   createPersonal,
   fetchChoreography,
+  fetchTeamMembers,
   putChoreography,
   trashChoreography,
 } from "@/api/choreography";
 import { errorMessage, statusOf } from "@/api/client";
 import { fetchAudios } from "@/api/assets";
 import { detached } from "@/model/cloudDraft";
-import { pickDoc } from "@/model/formationModel";
+import { createInitialDoc, pickDoc } from "@/model/formationModel";
 import { cloudAudioFile, uploadCloudAudio } from "./cloudAudio";
 import { attachInCloud, dropKept, readKept, toKept, unsentIds, withServer, type CloudDoc } from "./cloudChoreo";
 import { copyLocalAudio } from "./localAudio";
@@ -160,10 +162,16 @@ export async function saveToDevice(userId: string, cloudId: string, title: strin
   return { id: created._id, audioProblem };
 }
 
-/** 클라우드 안에서 복사: 내 개인 대형이 하나 더 생긴다 */
-export async function copyInCloud(cloudId: string, title: string): Promise<void> {
-  const created = await copyToPersonal(cloudId, title);
+/** 클라우드 안에서 복사: 내 개인 대형이나 팀(teamId) 대형이 하나 더 생긴다 */
+export async function copyInCloud(cloudId: string, title: string, teamId?: string): Promise<void> {
+  const created = await copyChoreography(cloudId, title, teamId);
   await copyStageVideo(cloudId, created._id).catch(() => {});
+}
+
+/** 팀 대형을 새로 만든다. 인원은 팀원으로 채운다 (웹 TeamFormationsAll handleCreate) */
+export async function createTeamChoreography(teamId: string, title: string): Promise<string> {
+  const people = (await fetchTeamMembers(teamId)).map((m) => ({ name: m.username, memberId: m._id }));
+  return (await createForTeam(teamId, createInitialDoc(title, people)))._id;
 }
 
 /** 휴지통으로 옮긴다. 이 기기에 남은 사본과 영상 연결은 지운다 */
@@ -176,6 +184,8 @@ export async function deleteInCloud(userId: string, cloudId: string): Promise<vo
   await dropLinks((_, link) => link.cloudId === cloudId).catch(() => {});
 }
 
-/** 휴지통 화면은 아직 웹에만 있다 */
-export const TRASH_NOTE =
-  "클라우드의 휴지통으로 옮겨요. 웹의 휴지통에서 되살릴 수 있고, 보관 기간이 지나면 완전히 지워져요.";
+/** 휴지통으로 옮기기 전에 알릴 말 */
+export const trashNote = (hasVideo: boolean) =>
+  `클라우드의 휴지통으로 옮겨요. 휴지통에서 되살릴 수 있고, 보관 기간이 지나면 완전히 지워져요.${
+    hasVideo ? " 이 기기에서 넣은 영상은 되살려도 돌아오지 않아요." : ""
+  }`;

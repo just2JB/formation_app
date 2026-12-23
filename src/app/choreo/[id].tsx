@@ -71,7 +71,7 @@ import { VideoLayer, videoSoundOn } from "@/components/VideoLayer";
 import { ZoomValue } from "@/components/ZoomValue";
 import { shareFile } from "@/lib/exportFile";
 import { dropKept, type CloudDoc } from "@/lib/cloudChoreo";
-import { deleteInCloud, saveToDevice, TRASH_NOTE } from "@/lib/cloudCopy";
+import { deleteInCloud, saveToDevice, trashNote } from "@/lib/cloudCopy";
 import { deleteLocalAudioFile, pickLocalAudio, soundFromVideo } from "@/lib/localAudio";
 import { listBackups, type BackupEntry } from "@/lib/localBackups";
 import type { StageVideo } from "@/lib/localVideo";
@@ -92,6 +92,7 @@ import type { SaveFailure } from "@/lib/saveError";
 import { SAVE_LABEL, isStuck, useAutosave, type SaveState } from "@/lib/useAutosave";
 import { useCloudAudio } from "@/lib/useCloudAudio";
 import { useCloudDoc } from "@/lib/useCloudDoc";
+import { useComments } from "@/lib/useComments";
 import { useEditorLayout } from "@/lib/useEditorLayout";
 import { useBarInsets } from "@/lib/useKeyboardInset";
 import { usePlayback } from "@/lib/usePlayback";
@@ -617,6 +618,9 @@ export default function EditorScreen() {
   const { localAudioUri, localAudioName } = onDevice
     ? deviceAudio
     : { localAudioUri: cloudAudio.uri, localAudioName: cloudAudio.name };
+
+  const cloudComments = useComments({ id, enabled: cloud.online, flushSave });
+  const comments = onDevice ? null : cloudComments;
 
   const times = useMemo(() => (doc ? formationTimes(doc) : []), [doc]);
   const timelineDoc = dragBefore ?? doc;
@@ -1846,6 +1850,10 @@ export default function EditorScreen() {
       : null;
 
   const currentNote = activeFormation.note ?? "";
+  /** 지금 대형에 메모나 댓글이 있다 */
+  const hasMemo = Boolean(currentNote) || Boolean(comments?.commented.has(activeFormation.id));
+  const memoLabel = comments ? "메모 · 댓글" : "메모";
+  const memoShown = canEdit || hasMemo || Boolean(comments);
   const canBeatCount = Boolean(beatEnabled && doc.bpm);
   const { unit: countUnit, value: countShown } = countInShown(countdownSec, canBeatCount && countInBeats);
   const loopReady = playback.loop.start != null && playback.loop.end != null && playback.loop.end > playback.loop.start + 100;
@@ -2081,10 +2089,10 @@ export default function EditorScreen() {
               </Text>
               {live?.moving ? <MovingTag /> : null}
             </View>
-            {!editMode && !tall && (canEdit || currentNote) ? (
-              <Pressable style={styles.playerMemoBtn} onPress={() => setNoteOpen(true)}>
+            {!editMode && !tall && memoShown ? (
+              <Pressable style={styles.playerMemoBtn} onPress={() => setNoteOpen(true)} accessibilityRole="button" accessibilityLabel={memoLabel}>
                 <Ionicons name="chatbubble-outline" size={15} color={colors.text} />
-                {currentNote ? <View style={styles.redDot} /> : null}
+                {hasMemo ? <View style={styles.redDot} /> : null}
               </Pressable>
             ) : null}
           </View>
@@ -2155,7 +2163,7 @@ export default function EditorScreen() {
   // 인원 · 무대 설정 · 메모 (+ 폰 줌) 줄은 마킹 중에도 그대로 (웹 .fmDeck)
   const dancersPill = <ActionPill icon="people-outline" label={`인원 ${doc.dancers.length}`} onPress={() => setDancerPanelOpen(true)} />;
   const stageSettingsPill = <ActionPill icon="resize-outline" label="무대 설정" onPress={() => setStageSettingsOpen(true)} />;
-  const memoPill = !canEdit && !currentNote ? null : <ActionPill icon="chatbubble-outline" label="메모" dot={Boolean(currentNote)} onPress={() => setNoteOpen(true)} />;
+  const memoPill = memoShown ? <ActionPill icon="chatbubble-outline" label={memoLabel} dot={hasMemo} onPress={() => setNoteOpen(true)} /> : null;
   const videoPill = (
     <ActionPill
       icon="videocam-outline"
@@ -2236,6 +2244,7 @@ export default function EditorScreen() {
       stage={timelineDoc!.stage}
       dancers={timelineDoc!.dancers}
       formations={timelineDoc!.formations}
+      commented={comments?.commented}
       times={timelineTimes}
       endMs={playback.endMs}
       timeMs={timeMs}
@@ -2318,6 +2327,7 @@ export default function EditorScreen() {
       stage={timelineDoc!.stage}
       dancers={timelineDoc!.dancers}
       formations={timelineDoc!.formations}
+      commented={comments?.commented}
       times={timelineTimes}
       endMs={playback.endMs}
       timeMs={timeMs}
@@ -2569,6 +2579,7 @@ export default function EditorScreen() {
                     stage={timelineDoc!.stage}
                     dancers={timelineDoc!.dancers}
                     formations={timelineDoc!.formations}
+                    commented={comments?.commented}
                     times={timelineTimes}
                     endMs={playback.endMs}
                     timeMs={timeMs}
@@ -2791,6 +2802,10 @@ export default function EditorScreen() {
           onColor={(ids, color) => commit(updateDancers(doc, ids, { color }) as Doc)}
           onRemove={removeDancersAsk}
           onAddDancer={() => setPrompt({ kind: "addDancer" })}
+          teamId={cloud.teamId}
+          onAddMembers={(members) =>
+            commit(addDancers(doc, members.map((m) => ({ name: m.username, memberId: m._id }))).doc as Doc)
+          }
           onSetCenter={(fIdx, dancerId) => commit(setFormationCenter(doc, fIdx, dancerId) as Doc)}
           onClose={() => setDancerPanelOpen(false)}
         />
@@ -2808,7 +2823,7 @@ export default function EditorScreen() {
           deleteNote={
             onDevice
               ? "기기에서 바로 삭제돼요. 저장한 버전도 함께 지워져요."
-              : TRASH_NOTE
+              : trashNote(Boolean(video))
           }
           onDeleteDoc={() => void handleDeleteDoc()}
           onClose={() => setStageSettingsOpen(false)}
@@ -2818,10 +2833,12 @@ export default function EditorScreen() {
       {noteOpen ? (
         <FormationNoteModal
           visible
+          formationId={activeFormation.id}
           index={activeIndex}
           label={formationLabel(activeFormation, activeIndex)}
           note={currentNote}
           canEdit={canEdit}
+          comments={comments}
           onSave={(text) => commit(setNote(doc, activeIndex, text) as Doc)}
           onClose={() => setNoteOpen(false)}
         />

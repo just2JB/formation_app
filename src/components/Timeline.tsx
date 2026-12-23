@@ -65,6 +65,8 @@ type Props = {
   stage: StageSpec;
   dancers: Dancer[];
   formations: FormationItem[];
+  /** 댓글이 있는 대형 id */
+  commented?: ReadonlySet<string>;
   times: { start: number; arrive: number; end: number }[];
   endMs: number;
   timeMs: number;
@@ -190,6 +192,7 @@ const TimelineCard = memo(function TimelineCard({
   reorderBadge,
   canEdit,
   canResize,
+  marked,
   pxPerMs,
   floor,
   dotR,
@@ -211,6 +214,8 @@ const TimelineCard = memo(function TimelineCard({
   reorderBadge: string | null;
   canEdit: boolean;
   canResize: boolean;
+  /** 메모나 댓글이 있다 */
+  marked: boolean;
   pxPerMs: number;
   floor: StageFloorData;
   dotR: number;
@@ -263,7 +268,7 @@ const TimelineCard = memo(function TimelineCard({
         </View>
       ) : null}
 
-      {formation.note ? <View style={styles.memoDot} /> : null}
+      {marked ? <View style={styles.memoDot} /> : null}
 
       {canResize ? (
         <ResizeHandle
@@ -386,6 +391,7 @@ export const Timeline = memo(function Timeline({
   stage,
   dancers,
   formations,
+  commented,
   times,
   endMs,
   timeMs,
@@ -679,6 +685,7 @@ export const Timeline = memo(function Timeline({
                   reorderBadge={badge}
                   canEdit={canEdit}
                   canResize={canEdit && !reorder && Boolean(onHoldPreview)}
+                  marked={Boolean(f.note) || Boolean(commented?.has(f.id))}
                   pxPerMs={pxPerMs}
                   floor={floor}
                   dotR={dotR}

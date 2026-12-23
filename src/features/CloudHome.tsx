@@ -3,22 +3,26 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { errorMessage, type Account } from "@/api/client";
-import type { CloudSummary } from "@/api/choreography";
+import { shareChoreography, type CloudSummary, type TeamSummary } from "@/api/choreography";
 import { ChoreoList, type CardTag, type ChoreoSection } from "@/components/ChoreoList";
 import { HomeHeader, type HomeTabs } from "@/components/HomeHeader";
 import { PopMenu, type PopMenuItem } from "@/components/PopMenu";
 import { useAuth } from "@/lib/AuthContext";
 import { dropKept, fetchCloudList, readCloudList, readKept, sendUnsent, unsentIds, type CloudList } from "@/lib/cloudChoreo";
-import { copyInCloud, deleteInCloud, saveToDevice, TRASH_NOTE } from "@/lib/cloudCopy";
-import { confirmAsk, tell } from "@/lib/dialogs";
+import { copyInCloud, createTeamChoreography, deleteInCloud, saveToDevice, trashNote } from "@/lib/cloudCopy";
+import { askChoice, confirmAsk, tell } from "@/lib/dialogs";
 import { listChoreographies, summarize, type ChoreoSummary } from "@/lib/localChoreo";
+import { getStageVideo } from "@/lib/localVideo";
+import { sendLink } from "@/lib/shareLink";
 import { colors, radius } from "@/lib/theme";
 import { SETTINGS, useSavedFlag } from "@/lib/useSavedSetting";
 import { copyTitle, uniqueTitle } from "@/lib/uniqueTitle";
 import { useJob } from "@/lib/useJob";
+import { useAccountMenu } from "./useAccountMenu";
 import { useUpload } from "./useUpload";
 
 const UNSENT: CardTag = { icon: "cloud-offline-outline", text: "저장 대기" };
+const SHARED: CardTag = { icon: "link-outline", text: "링크 공유 중" };
 
 /** 클라우드에 올린 대형. 여기를 열 때만 로그인과 인터넷이 필요하다 */
 export function CloudHome(tabs: HomeTabs) {
@@ -60,11 +64,17 @@ async function findLost(userId: string, list: CloudList, unsent: string[]): Prom
   });
 }
 
-type Menu = { x: number; y: number; item?: CloudSummary; uploads?: ChoreoSummary[]; account?: boolean };
+type Menu = { x: number; y: number } & (
+  | { kind: "card"; item: CloudSummary }
+  /** 팀 대형으로 복사할 팀 고르기 */
+  | { kind: "team"; item: CloudSummary }
+  | { kind: "upload"; uploads: ChoreoSummary[] }
+  | { kind: "account" }
+);
 
 function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
   const router = useRouter();
-  const { link, unlink, refreshAccount, logout, deleteAccount } = useAuth();
+  const { refreshAccount } = useAuth();
   const [hintOff, setHintOff] = useSavedFlag(SETTINGS.linkHintOff);
   const userId = user._id;
   const [list, setList] = useState<CloudList | null>(null);
@@ -113,11 +123,57 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
   const upload = useUpload(run, load);
   const open = (id: string, mode: "edit" | "play") => router.push({ pathname: "/choreo/[id]", params: { id, mode } });
 
+  const { items: accountItems, linkClub } = useAccountMenu(user, run, load);
+
+  const teamOf = (item: CloudSummary) => list?.teams.find((team) => team._id === item.teamId);
+  const docsOf = (teamId: string) => list?.teamDocs.filter((item) => item.teamId === teamId) ?? [];
+  const editableTeams = list?.teams.filter((team) => team.canEdit) ?? [];
+
+  const createIn = (team: TeamSummary) =>
+    run(async () => {
+      open(await createTeamChoreography(team._id, uniqueTitle("새 대형", docsOf(team._id))), "edit");
+    }, "대형을 만들지 못했어요.");
+
+  /** 내 대형으로 복사 */
   const copy = (item: CloudSummary) =>
     run(async () => {
       await copyInCloud(item._id, copyTitle(item.title, list?.personal ?? []));
       await load();
     }, "대형을 복사하지 못했어요.");
+  const copyToTeam = (item: CloudSummary, team: TeamSummary) =>
+    run(async () => {
+      const inTeam = docsOf(team._id);
+      const same = item.teamId === team._id;
+      await copyInCloud(item._id, same ? copyTitle(item.title, inTeam) : uniqueTitle(item.title, inTeam), team._id);
+      await load();
+      if (!same) tell(`'${team.name}' 팀 대형으로 복사했어요.`);
+    }, "팀 대형으로 복사하지 못했어요.");
+
+  const startShare = (item: CloudSummary) =>
+    askChoice(
+      `'${item.title}' 링크로 공유`,
+      "링크를 받은 사람은 로그인하면 웹에서 이 대형을 보고 댓글을 남길 수 있어요. 고칠 수는 없어요. 영상은 이 기기에서만 보여요.",
+      [
+        {
+          text: "링크 보내기",
+          onPress: () =>
+            void run(async () => {
+              const url = await shareChoreography(item._id, true);
+              await load();
+              if (url) await sendLink(item.title, url);
+              else tell("링크를 만들지 못했어요.", "잠시 뒤 다시 해 주세요.");
+            }, "링크로 공유하지 못했어요."),
+        },
+        { text: "취소", cancel: true },
+      ],
+    );
+  const stopShare = (item: CloudSummary) =>
+    confirmAsk(`'${item.title}' 링크 공유 끄기`, "보낸 링크로는 더 볼 수 없어요. 다시 공유하면 새 링크가 만들어져요.", "공유 끄기", () =>
+      void run(async () => {
+        await shareChoreography(item._id, false);
+        await load();
+      }, "링크 공유를 끄지 못했어요."),
+    );
 
   const keep = (item: CloudSummary) =>
     run(
@@ -145,10 +201,11 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
       }, "지우지 못했어요."),
     );
 
-  const remove = (item: CloudSummary) =>
+  const remove = async (item: CloudSummary) => {
+    const hasVideo = Boolean(await getStageVideo(item._id).catch(() => null));
     confirmAsk(
       `'${item.title}' 삭제`,
-      TRASH_NOTE,
+      trashNote(hasVideo),
       "삭제",
       () =>
         void run(async () => {
@@ -156,79 +213,86 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
           await load();
         }, "대형을 지우지 못했어요."),
     );
-
-  const signOut = async () => {
-    const waiting = await unsentIds(userId);
-    confirmAsk(
-      "로그아웃",
-      waiting.length
-        ? `클라우드에 저장하지 못한 변경이 있는 대형이 ${waiting.length}개예요. 로그아웃하면 그 변경은 사라져요.`
-        : "이 기기에 받아 둔 클라우드 대형을 지워요. 클라우드와 기기 탭의 대형은 그대로 있어요.",
-      "로그아웃",
-      () => void run(logout, "로그아웃하지 못했어요."),
-    );
   };
-
-  /** 동아리 웹을 브라우저 창으로 열어 연동한다 */
-  const linkClub = () =>
-    run(async () => {
-      if (!(await link())) return;
-      await load();
-      tell("동아리 계정과 연동했어요.", "동아리 팀의 대형도 여기에서 볼 수 있어요.");
-    }, "동아리 계정과 연동하지 못했어요.");
-  const unlinkClub = () =>
-    confirmAsk(
-      "동아리 계정 연동 풀기",
-      "동아리 팀의 대형과 동아리 계정으로 만든 내 대형이 보이지 않아요. 이 계정으로 만든 대형은 그대로 있어요.",
-      "연동 풀기",
-      () =>
-        void run(async () => {
-          await unlink();
-          await load();
-        }, "연동을 풀지 못했어요."),
-    );
-  const removeAccount = () =>
-    confirmAsk(
-      "계정 삭제",
-      "이 계정으로 클라우드에 만든 내 대형과 음원이 모두 지워지고 되살릴 수 없어요. 기기 탭의 대형과 연동한 동아리 계정은 그대로 있어요.",
-      "계정 삭제",
-      () =>
-        void run(async () => {
-          await deleteAccount();
-          tell("계정을 지웠어요.");
-        }, "계정을 지우지 못했어요."),
-    );
-  const accountItems: PopMenuItem[] = [
-    user.linked
-      ? { key: "unlink", icon: "unlink-outline", label: "동아리 계정 연동 풀기", onPress: unlinkClub }
-      : { key: "link", icon: "link-outline", label: "동아리 계정 연동하기", onPress: () => void linkClub() },
-    { key: "logout", icon: "log-out-outline", label: "로그아웃", onPress: () => void signOut() },
-    { key: "delete", icon: "trash-outline", label: "계정 삭제", danger: true, onPress: removeAccount },
-  ];
 
   const openUploads = async (x: number, y: number) => {
     const uploads = await listChoreographies().catch(() => []);
-    if (uploads.length) setMenu({ x, y, uploads });
+    if (uploads.length) setMenu({ kind: "upload", x, y, uploads });
     else tell("올릴 대형이 없어요.", "기기 탭에서 대형을 먼저 만들어 주세요.");
   };
 
-  const teamOf = (item: CloudSummary) => list?.teams.find((team) => team._id === item.teamId);
-  const cardItems = (item: CloudSummary): PopMenuItem[] => {
+  const cardItems = (item: CloudSummary, at: { x: number; y: number }): PopMenuItem[] => {
+    const save: PopMenuItem = { key: "keep", icon: "download-outline", label: "기기에 저장", onPress: () => void keep(item) };
+    const drop: PopMenuItem = { key: "delete", icon: "trash-outline", label: "삭제", danger: true, onPress: () => void remove(item) };
     if (lost.includes(item)) {
       return [
-        { key: "keep", icon: "download-outline", label: "기기에 저장", onPress: () => void rescue(item) },
-        { key: "delete", icon: "trash-outline", label: "삭제", danger: true, onPress: () => discard(item) },
+        { ...save, onPress: () => void rescue(item) },
+        { ...drop, onPress: () => discard(item) },
       ];
     }
-    const inTeam = Boolean(item.teamId);
+    const play: PopMenuItem = { key: "play", icon: "play", label: "재생", onPress: () => open(item._id, "play") };
+    if (item.teamId) {
+      const team = teamOf(item);
+      return [
+        play,
+        { key: "mine", icon: "person-outline", label: "내 대형으로 복사", onPress: () => void copy(item) },
+        ...(team?.canEdit
+          ? [{ key: "copy", icon: "copy-outline" as const, label: "팀 안에서 복사", onPress: () => void copyToTeam(item, team) }]
+          : []),
+        save,
+        ...(team?.canEdit ? [drop] : []),
+      ];
+    }
+    const { shareUrl } = item;
     return [
-      { key: "play", icon: "play", label: "재생", onPress: () => open(item._id, "play") },
-      { key: "copy", icon: "copy-outline", label: inTeam ? "내 대형으로 복사" : "복사", onPress: () => void copy(item) },
-      { key: "keep", icon: "download-outline", label: "기기에 저장", onPress: () => void keep(item) },
-      ...(!inTeam || teamOf(item)?.canEdit
-        ? [{ key: "delete", icon: "trash-outline" as const, label: "삭제", danger: true, onPress: () => remove(item) }]
+      play,
+      ...(shareUrl
+        ? [
+            { key: "link", icon: "link-outline" as const, label: "링크 보내기", onPress: () => void run(() => sendLink(item.title, shareUrl), "링크를 보내지 못했어요.") },
+            { key: "unshare", icon: "unlink-outline" as const, label: "링크 공유 끄기", onPress: () => stopShare(item) },
+          ]
+        : [{ key: "share", icon: "link-outline" as const, label: "링크로 공유", onPress: () => startShare(item) }]),
+      { key: "copy", icon: "copy-outline", label: "복사", onPress: () => void copy(item) },
+      ...(editableTeams.length
+        ? [
+            {
+              key: "team",
+              icon: "people-outline" as const,
+              label: "팀 대형으로 복사",
+              onPress: () =>
+                editableTeams.length === 1 ? void copyToTeam(item, editableTeams[0]) : setMenu({ kind: "team", item, ...at }),
+            },
+          ]
         : []),
+      save,
+      drop,
     ];
+  };
+
+  const menuProps = (now: Menu): { label: string; title: string; items: PopMenuItem[] } => {
+    switch (now.kind) {
+      case "account":
+        return { label: "계정 메뉴", title: user.email || user.name, items: accountItems };
+      case "upload":
+        return {
+          label: "올릴 대형 고르기",
+          title: "올릴 대형 고르기",
+          items: now.uploads.map((item) => ({ key: item._id, label: item.title, onPress: () => void upload(item) })),
+        };
+      case "team":
+        return {
+          label: "복사할 팀 고르기",
+          title: "복사할 팀 고르기",
+          items: editableTeams.map((team) => ({
+            key: team._id,
+            icon: "people-outline",
+            label: team.name,
+            onPress: () => void copyToTeam(now.item, team),
+          })),
+        };
+      default:
+        return { label: `${now.item.title} 메뉴`, title: now.item.title, items: cardItems(now.item, { x: now.x, y: now.y }) };
+    }
   };
 
   const sections: ChoreoSection<CloudSummary>[] = list
@@ -242,7 +306,8 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
           title: team.name,
           color: team.teamColor,
           note: team.canEdit ? undefined : "보기 전용",
-          items: list.teamDocs.filter((item) => item.teamId === team._id),
+          onAdd: team.canEdit ? () => void createIn(team) : undefined,
+          items: docsOf(team._id),
           empty: "아직 팀 대형이 없어요",
         })),
       ]
@@ -268,7 +333,7 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
             <View style={styles.account}>
               <Pressable
                 style={({ pressed }) => [styles.accountButton, pressed && styles.pressed]}
-                onPress={(e) => setMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY, account: true })}
+                onPress={(e) => setMenu({ kind: "account", x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
                 disabled={busy}
                 hitSlop={10}
                 accessibilityRole="button"
@@ -279,6 +344,15 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
                   {user.linked ? `${user.name} · 동아리 계정 연동됨` : user.name}
                 </Text>
                 <Ionicons name="chevron-down" size={14} color={colors.textSub} />
+              </Pressable>
+              <Pressable
+                style={({ pressed }) => [styles.trash, pressed && styles.pressed]}
+                onPress={() => router.push("/trash")}
+                hitSlop={10}
+                accessibilityRole="button"
+              >
+                <Ionicons name="trash-outline" size={15} color={colors.textSub} />
+                <Text style={styles.trashText}>휴지통</Text>
               </Pressable>
             </View>
             {!user.linked && !hintOff ? (
@@ -321,24 +395,19 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
           void load();
         }}
         onOpen={(item, mode) => open(item._id, mode)}
-        onMenu={(item, x, y) => setMenu({ item, x, y })}
-        tag={(item) => (unsent.includes(item._id) ? UNSENT : null)}
+        onMenu={(item, x, y) => setMenu({ kind: "card", item, x, y })}
+        tag={(item) => (unsent.includes(item._id) ? UNSENT : item.shareUrl ? SHARED : null)}
+        busy={busy}
       />
 
       {menu ? (
         <PopMenu
+          key={menu.kind}
           x={menu.x}
           y={menu.y}
-          label={menu.account ? "계정 메뉴" : menu.item ? `${menu.item.title} 메뉴` : "올릴 대형 고르기"}
-          title={menu.account ? user.email || user.name : (menu.item?.title ?? "올릴 대형 고르기")}
-          onClose={() => setMenu(null)}
-          items={
-            menu.account
-              ? accountItems
-              : menu.item
-                ? cardItems(menu.item)
-                : (menu.uploads ?? []).map((item) => ({ key: item._id, label: item.title, onPress: () => void upload(item) }))
-          }
+          {...menuProps(menu)}
+          // 고른 일이 다음 메뉴(복사할 팀)를 열었으면 닫지 않는다
+          onClose={() => setMenu((now) => (now === menu ? null : now))}
         />
       ) : null}
     </>
@@ -354,9 +423,11 @@ const styles = StyleSheet.create({
   introText: { maxWidth: 420, color: colors.textSub, fontSize: 14, lineHeight: 21, textAlign: "center" },
   primary: { marginTop: 8, minWidth: 140, height: 44, paddingHorizontal: 24, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.text },
   primaryText: { color: colors.bg, fontSize: 15, fontWeight: "700" },
-  account: { flexDirection: "row" },
+  account: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 },
   accountButton: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 6 },
   accountName: { flexShrink: 1, color: colors.textSub, fontSize: 13 },
+  trash: { flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 5 },
+  trashText: { color: colors.textSub, fontSize: 13 },
   hint: { gap: 10, marginTop: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: colors.surface },
   hintText: { color: colors.text, fontSize: 13, lineHeight: 19 },
   hintButtons: { flexDirection: "row", justifyContent: "flex-end", gap: 20 },

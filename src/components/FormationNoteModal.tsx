@@ -5,23 +5,29 @@ import { NOTE_MAX } from "@/model/formationModel";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { useEditorLayout } from "@/lib/useEditorLayout";
 import { useBarInsets, useKeyboardInset, useModalFocus } from "@/lib/useKeyboardInset";
+import type { Comments } from "@/lib/useComments";
+import { CommentList } from "./CommentList";
+import { SheetTabs } from "./SheetTabs";
 
 type Props = {
   visible: boolean;
+  formationId: string;
   index: number;
   label: string;
   note: string;
   /** 보기 전용이면 false: 읽기만 한다 */
   canEdit: boolean;
+  /** 클라우드 대형이면 댓글 탭을 둔다 */
+  comments: Comments | null;
   onSave: (text: string) => void;
   onClose: () => void;
 };
 
 /**
  * 웹 FormationNote.jsx 이식:
- * 한 대형의 메모 하나 (닫거나 완료할 때 저장)
+ * 한 대형의 메모 하나 (닫거나 완료할 때 저장). 클라우드 대형이면 댓글도 여기에서 본다
  */
-export function FormationNoteModal({ visible, index, label, note, canEdit, onSave, onClose }: Props) {
+export function FormationNoteModal({ visible, formationId, index, label, note, canEdit, comments, onSave, onClose }: Props) {
   // 웹: 폭 900 이상 · 높이 500 넘을 때만 메모 버튼 위 말풍선, 폰 가로(21-landscape.css .fmOptSheet)는 가운데 좁은 아래 창 · 손잡이 없음
   const { width, height, wide, land } = useEditorLayout();
   // 키보드가 올라오면 창을 그 위로. 남은 자리가 창보다 좁으면(폰 가로) 입력칸을 줄인다
@@ -30,6 +36,15 @@ export function FormationNoteModal({ visible, index, label, note, canEdit, onSav
   const { bottom: bar } = useBarInsets();
   const { ref: inputRef, onShow, autoFocus } = useModalFocus();
   const [text, setText] = useState(note);
+  const count = comments?.list?.filter((c) => c.formationId === formationId).length ?? 0;
+  // 메모가 없으면 볼 것이 있는 쪽부터
+  const [tab, setTab] = useState<"note" | "comments">(comments && !note && (count > 0 || !canEdit) ? "comments" : "note");
+  const onNote = tab === "note";
+  const load = comments?.load;
+  useEffect(() => {
+    // 창을 여는 사이 다른 사람이 남긴 것까지
+    if (visible) void load?.();
+  }, [visible, load]);
 
   useEffect(() => {
     if (visible) setText(note);
@@ -42,7 +57,7 @@ export function FormationNoteModal({ visible, index, label, note, canEdit, onSav
   };
 
   return (
-    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={finish} onShow={canEdit ? onShow : undefined} {...MODAL_PROPS}>
+    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={finish} onShow={canEdit && onNote ? onShow : undefined} {...MODAL_PROPS}>
       <View
         style={[
           styles.backdrop,
@@ -66,7 +81,7 @@ export function FormationNoteModal({ visible, index, label, note, canEdit, onSav
                 <Text style={styles.numText}>{index + 1}</Text>
               </View>
               <Text style={styles.title} numberOfLines={1}>
-                {label} · 메모
+                {comments ? label : `${label} · 메모`}
               </Text>
             </View>
             <Pressable onPress={finish} hitSlop={8}>
@@ -74,37 +89,56 @@ export function FormationNoteModal({ visible, index, label, note, canEdit, onSav
             </Pressable>
           </View>
 
-          <TextInput
-            ref={inputRef}
-            style={[styles.input, tight && styles.inputTight]}
-            value={text}
-            onChangeText={setText}
-            maxLength={NOTE_MAX}
-            multiline
-            readOnly={!canEdit}
-            autoFocus={canEdit && autoFocus}
-            placeholder="이 대형에서 기억할 것"
-            placeholderTextColor={colors.textMuted}
-            textAlignVertical="top"
-          />
-
-          {canEdit ? (
-            <View style={styles.foot}>
-              <Text style={styles.count}>
-                {text.length} / {NOTE_MAX}
-              </Text>
-              <View style={styles.footBtns}>
-                {text ? (
-                  <Pressable onPress={() => setText("")} style={styles.clearBtn}>
-                    <Text style={styles.clearText}>지우기</Text>
-                  </Pressable>
-                ) : null}
-                <Pressable onPress={finish} style={styles.doneBtn}>
-                  <Text style={styles.doneText}>완료</Text>
-                </Pressable>
-              </View>
-            </View>
+          {comments ? (
+            <SheetTabs
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                { key: "note", label: "메모" },
+                { key: "comments", label: "댓글", meta: count },
+              ]}
+            />
           ) : null}
+
+          {comments && !onNote ? (
+            <CommentList comments={comments} formationId={formationId} />
+          ) : !canEdit && !note ? (
+            <Text style={styles.empty}>메모가 없어요</Text>
+          ) : (
+            <>
+              <TextInput
+                ref={inputRef}
+                style={[styles.input, tight && styles.inputTight]}
+                value={text}
+                onChangeText={setText}
+                maxLength={NOTE_MAX}
+                multiline
+                readOnly={!canEdit}
+                autoFocus={canEdit && autoFocus}
+                placeholder="이 대형에서 기억할 것"
+                placeholderTextColor={colors.textMuted}
+                textAlignVertical="top"
+              />
+
+              {canEdit ? (
+                <View style={styles.foot}>
+                  <Text style={styles.count}>
+                    {text.length} / {NOTE_MAX}
+                  </Text>
+                  <View style={styles.footBtns}>
+                    {text ? (
+                      <Pressable onPress={() => setText("")} style={styles.clearBtn}>
+                        <Text style={styles.clearText}>지우기</Text>
+                      </Pressable>
+                    ) : null}
+                    <Pressable onPress={finish} style={styles.doneBtn}>
+                      <Text style={styles.doneText}>완료</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : null}
+            </>
+          )}
         </View>
       </View>
     </Modal>
@@ -179,6 +213,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   inputTight: { minHeight: 44 },
+  empty: { paddingVertical: 28, color: colors.textSub, fontSize: 14, textAlign: "center" },
   foot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   count: { color: colors.textMuted, fontSize: 12, fontVariant: ["tabular-nums"] },
   footBtns: { flexDirection: "row", gap: 8 },
