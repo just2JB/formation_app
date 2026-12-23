@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { EmptyPage } from "@/components/EmptyPage";
 import { PREVIEW_ASPECT, StagePreview } from "@/components/StagePreview";
-import type { Preview } from "@/lib/localChoreo";
+import type { Preview } from "@/model/choreoShelf";
 import { radius } from "@/lib/theme";
 import { DANCER_COLORS } from "@/model/formationModel";
 

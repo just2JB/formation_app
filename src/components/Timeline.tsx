@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   PanResponder,

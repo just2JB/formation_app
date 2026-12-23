@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef } from "react";
 import { useAuth } from "@/lib/AuthContext";
-import { readLinks, uploadChoreography, type CloudLink } from "@/lib/cloudCopy";
+import { cloudLinks, uploadChoreography, type CloudLink } from "@/lib/cloudCopy";
 import { askChoice, tell } from "@/lib/dialogs";
 import { getStageVideo } from "@/lib/localVideo";
 import type { RunJob } from "@/lib/useJob";
@@ -9,7 +9,7 @@ import type { RunJob } from "@/lib/useJob";
 type Item = { _id: string; title: string };
 
 /** 기기 대형을 클라우드에 올린다 (기기 탭의 카드 메뉴와 클라우드 탭의 올리기 버튼) */
-export function useUpload(run: RunJob, onDone: () => Promise<void>) {
+export function useUpload(run: RunJob) {
   const router = useRouter();
   const { user } = useAuth();
   const userId = user?._id;
@@ -27,7 +27,6 @@ export function useUpload(run: RunJob, onDone: () => Promise<void>) {
         async () => {
           const { audioProblem } = await uploadChoreography(userId, item._id, over);
           const hasVideo = Boolean(await getStageVideo(item._id));
-          await onDone();
           tell(
             over ? "클라우드 대형을 바꿨어요." : "클라우드에 올렸어요.",
             [
@@ -41,7 +40,7 @@ export function useUpload(run: RunJob, onDone: () => Promise<void>) {
         "클라우드에 올리지 못했어요.",
         `'${item.title}' 올리는 중이에요…`,
       );
-    const link = (await readLinks())[item._id];
+    const link = (await cloudLinks.load())[item._id];
     if (link?.userId !== userId) return send();
     askChoice(
       `'${item.title}'은(는) 이미 올린 대형이에요`,

@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
@@ -6,6 +5,7 @@ import { cleanPlayerItem, fileTitle } from "@/model/playerItem";
 import { isVideoFile } from "@/model/videoSound";
 import { dirSize } from "./dirSize";
 import { dropFile, keepMedia, mediaExt, newMediaName, pickMediaFile, pickVideoFromPhotos, type MediaSource } from "./pickMedia";
+import { createSavedStore, useSaved } from "./savedStore";
 import { videoShot } from "./videoShot";
 
 /** 플레이어에 넣어 둔 영상 · 음원. 대형과 상관없이 이 기기에만 둔다 */
@@ -17,7 +17,6 @@ export type PlayerItem = Stored & {
 };
 export type PlayerPatch = Partial<Omit<Stored, "id" | "file" | "video">>;
 
-const STORAGE_KEY = "yeogi.local.player.v1";
 const DIR = "yeogi-player";
 const isWeb = Platform.OS === "web";
 
@@ -33,60 +32,27 @@ function toItem(raw: unknown): PlayerItem | null {
   return stored && { ...stored, uri: uriOf(stored.file), thumbUri: stored.thumb ? uriOf(stored.thumb) : null };
 }
 
-/** 최근에 연 것부터. 화면을 옮겨 다닐 때 기다리지 않게 한 번 읽은 것을 들고 있는다 (아직이면 null) */
-let shelf: PlayerItem[] | null = null;
-const listeners = new Set<() => void>();
+const recentFirst = (items: PlayerItem[]) => [...items].sort((a, b) => b.openedAt - a.openedAt);
 
-function subscribe(fn: () => void) {
-  listeners.add(fn);
-  return () => {
-    listeners.delete(fn);
-  };
-}
-const read = () => shelf;
+/** 최근에 연 것부터 */
+const shelf = createSavedStore<PlayerItem[]>({
+  at: "yeogi.local.player.v1",
+  read: (raw) => recentFirst(Array.isArray(raw) ? raw.map(toItem).filter((item) => item != null) : []),
+  write: (items) => items.map(({ uri: _uri, thumbUri: _thumbUri, ...rest }) => rest),
+  keep: !isWeb,
+});
+const change = (fix: (items: PlayerItem[]) => PlayerItem[]) => shelf.change((items) => recentFirst(fix(items)));
+
+/** 저장해 둔 목록을 읽는다 (이미 읽었으면 바로 끝난다) */
+export const loadPlayer = shelf.load;
 
 /** 목록 (아직 읽지 않았으면 null). 바뀌면 다시 그린다 */
-export const usePlayerItems = () => useSyncExternalStore(subscribe, read, read);
+export const usePlayerItems = () => useSaved(shelf);
 
 /** 목록의 하나 (없거나 아직 읽지 않았으면 null) */
 export function usePlayerItem(id: string): PlayerItem | null {
-  const readOne = () => shelf?.find((item) => item.id === id) ?? null;
-  return useSyncExternalStore(subscribe, readOne, readOne);
-}
-
-function put(items: PlayerItem[]) {
-  shelf = items.sort((a, b) => b.openedAt - a.openedAt);
-  listeners.forEach((fn) => fn());
-}
-
-/** 저장해 둔 목록을 읽는다 (이미 읽었으면 바로 끝난다) */
-export async function loadPlayer(): Promise<PlayerItem[]> {
-  if (shelf) return shelf;
-  let found: PlayerItem[] = [];
-  // 웹 빌드의 파일 주소(blob:)는 새로고침하면 사라진다 → 저장하지 않는다
-  if (!isWeb) {
-    try {
-      const parsed: unknown = JSON.parse((await AsyncStorage.getItem(STORAGE_KEY)) ?? "[]");
-      if (Array.isArray(parsed)) found = parsed.map(toItem).filter((item) => item != null);
-    } catch {
-      /* 읽을 수 없으면 없는 것으로 */
-    }
-  }
-  if (!shelf) put(found);
-  return shelf ?? found;
-}
-
-/** 읽고 고쳐 쓰는 일이 겹치지 않게 차례로 */
-let queue: Promise<unknown> = Promise.resolve();
-function change(fix: (items: PlayerItem[]) => PlayerItem[]): Promise<void> {
-  const run = queue.then(async () => {
-    put(fix(await loadPlayer()));
-    if (isWeb) return;
-    const stored = (shelf ?? []).map(({ uri: _uri, thumbUri: _thumbUri, ...rest }) => rest);
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
-  });
-  queue = run.catch(() => {});
-  return run;
+  const read = () => shelf.get()?.find((item) => item.id === id) ?? null;
+  return useSyncExternalStore(shelf.subscribe, read, read);
 }
 
 export const patchPlayerItem = (id: string, patch: PlayerPatch) =>
@@ -133,7 +99,7 @@ async function addShot({ id, uri, durationMs }: PlayerItem) {
   try {
     const kept = await keepMedia(shot.uri, playerDir(), newMediaName("thumb", "jpg"));
     // 뽑는 사이에 지웠으면 그림도 남기지 않는다
-    if (shelf?.some((item) => item.id === id)) await patchPlayerItem(id, { thumb: kept.name, aspect: shot.aspect });
+    if (shelf.get()?.some((item) => item.id === id)) await patchPlayerItem(id, { thumb: kept.name, aspect: shot.aspect });
     else dropFile(kept.uri);
   } catch {
     /* 그림이 없어도 쓸 수 있다 */

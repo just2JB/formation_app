@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, PanResponder, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import type { StageVideo } from "@/lib/localVideo";

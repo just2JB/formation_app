@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo, useCallback, useEffect, useRef, useState, type ComponentRef, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 import { colors, radius } from "@/lib/theme";

@@ -52,7 +52,13 @@
           "microphonePermission": false
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0b0b0c"
+        }
+      ]
     ],
     "scheme": "yeogi",
     "experiments": {

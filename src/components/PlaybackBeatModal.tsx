@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type TextInput } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";

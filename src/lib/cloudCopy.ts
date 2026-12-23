@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   copyChoreography,
   createBackup,
@@ -8,16 +7,20 @@ import {
   fetchTeamMembers,
   putChoreography,
   trashChoreography,
+  type CloudChoreography,
 } from "@/api/choreography";
 import { errorMessage, statusOf } from "@/api/client";
 import { fetchAudios } from "@/api/assets";
+import { summarize } from "@/model/choreoShelf";
 import { detached } from "@/model/cloudDraft";
 import { createInitialDoc, pickDoc } from "@/model/formationModel";
 import { cloudAudioFile, uploadCloudAudio } from "./cloudAudio";
-import { attachInCloud, dropKept, readKept, toKept, unsentIds, withServer, type CloudDoc } from "./cloudChoreo";
+import { attachInCloud, dropKept, keepNew, readKept, toKept, unsentIds, withServer, type CloudDoc } from "./cloudChoreo";
+import { patchCloudList, removeFromCloudList, showInCloudList } from "./cloudList";
 import { copyLocalAudio } from "./localAudio";
 import { createChoreography, getChoreography } from "./localChoreo";
 import { copyStageVideo, getStageVideo, saveStageVideo } from "./localVideo";
+import { createSavedStore } from "./savedStore";
 
 /**
  * 기기 ↔ 클라우드. 올리거나 받으면 한 벌이 더 생기고, 원래 것은 그대로 남는다.
@@ -33,27 +36,18 @@ export type CloudLink = {
   audioAssetId: string | null;
 };
 
-const LINKS_KEY = "yeogi.cloud.links.v1";
-
-export async function readLinks(): Promise<Record<string, CloudLink>> {
-  try {
-    const links: unknown = JSON.parse((await AsyncStorage.getItem(LINKS_KEY)) ?? "{}");
-    return links && typeof links === "object" ? (links as Record<string, CloudLink>) : {};
-  } catch {
-    return {};
-  }
-}
-
-async function writeLink(localId: string, link: CloudLink) {
-  await AsyncStorage.setItem(LINKS_KEY, JSON.stringify({ ...(await readLinks()), [localId]: link }));
-}
+/** 기기 대형의 id → 올린 클라우드 대형 */
+export const cloudLinks = createSavedStore<Record<string, CloudLink>>({
+  at: "yeogi.cloud.links.v1",
+  read: (raw) => (raw && typeof raw === "object" ? (raw as Record<string, CloudLink>) : {}),
+});
 
 /** 지워진 대형의 연결을 치운다 */
-export async function dropLinks(gone: (localId: string, link: CloudLink) => boolean): Promise<void> {
-  const links = Object.entries(await readLinks());
-  const left = links.filter(([localId, link]) => !gone(localId, link));
-  if (left.length < links.length) await AsyncStorage.setItem(LINKS_KEY, JSON.stringify(Object.fromEntries(left)));
-}
+export const dropLinks = (gone: (localId: string, link: CloudLink) => boolean) =>
+  cloudLinks.change((links) => {
+    const left = Object.entries(links).filter(([localId, link]) => !gone(localId, link));
+    return left.length < Object.keys(links).length ? Object.fromEntries(left) : links;
+  });
 
 const fileName = (uri: string | null | undefined) => uri?.split("/").pop() ?? null;
 
@@ -64,6 +58,13 @@ export function whileEditing(id: string, attach: (audioAssetId: string) => boole
   return () => {
     if (editors.get(id) === attach) editors.delete(id);
   };
+}
+
+/** 방금 서버에 만든 대형: 목록에 바로 보이고, 기다리지 않고 열리게 기기에도 남긴다 */
+async function welcome(userId: string, created: CloudChoreography): Promise<string> {
+  showInCloudList(userId, { ...summarize(created), teamId: created.teamId ?? undefined });
+  await keepNew(userId, created, true);
+  return created._id;
 }
 
 /** 다 올린 음원을 대형에 붙인다 */
@@ -100,12 +101,12 @@ export async function uploadChoreography(userId: string, localId: string, over?:
         if (assets.some((a) => a._id === over.audioAssetId)) doc.audioAssetId = over.audioAssetId;
       }
       await createBackup(id, "기기에서 덮어쓰기 전");
-      await putChoreography(id, doc, latest.choreography.version);
+      const { updatedAt } = await putChoreography(id, doc, latest.choreography.version);
       await dropKept(userId, id).catch(() => {});
+      patchCloudList(userId, id, summarize({ ...doc, _id: id, updatedAt }));
     });
   } else {
-    const created = await createPersonal(doc);
-    id = created._id;
+    id = await welcome(userId, await createPersonal(doc));
   }
   if (!(await getStageVideo(id))) await copyStageVideo(localId, id).catch(() => {});
 
@@ -119,12 +120,8 @@ export async function uploadChoreography(userId: string, localId: string, over?:
       doc.audioAssetId = null;
     }
   }
-  await writeLink(localId, {
-    cloudId: id,
-    userId,
-    audioFile: doc.audioAssetId ? audioFile : null,
-    audioAssetId: doc.audioAssetId,
-  }).catch(() => {});
+  const link = { cloudId: id, userId, audioFile: doc.audioAssetId ? audioFile : null, audioAssetId: doc.audioAssetId };
+  await cloudLinks.change((links) => ({ ...links, [localId]: link })).catch(() => {});
   return { id, audioProblem };
 }
 
@@ -163,23 +160,25 @@ export async function saveToDevice(userId: string, cloudId: string, title: strin
 }
 
 /** 클라우드 안에서 복사: 내 개인 대형이나 팀(teamId) 대형이 하나 더 생긴다 */
-export async function copyInCloud(cloudId: string, title: string, teamId?: string): Promise<void> {
-  const created = await copyChoreography(cloudId, title, teamId);
-  await copyStageVideo(cloudId, created._id).catch(() => {});
+export async function copyInCloud(userId: string, cloudId: string, title: string, teamId?: string): Promise<void> {
+  const id = await welcome(userId, await copyChoreography(cloudId, title, teamId));
+  await copyStageVideo(cloudId, id).catch(() => {});
 }
 
 /** 팀 대형을 새로 만든다. 인원은 팀원으로 채운다 (웹 TeamFormationsAll handleCreate) */
-export async function createTeamChoreography(teamId: string, title: string): Promise<string> {
+export async function createTeamChoreography(userId: string, teamId: string, title: string): Promise<string> {
   const people = (await fetchTeamMembers(teamId)).map((m) => ({ name: m.username, memberId: m._id }));
-  return (await createForTeam(teamId, createInitialDoc(title, people)))._id;
+  return welcome(userId, await createForTeam(teamId, createInitialDoc(title, people)));
 }
 
 /** 휴지통으로 옮긴다. 이 기기에 남은 사본과 영상 연결은 지운다 */
 export async function deleteInCloud(userId: string, cloudId: string): Promise<void> {
-  await withServer(userId, cloudId, async () => {
-    await trashChoreography(cloudId);
-    await dropKept(userId, cloudId).catch(() => {});
-  });
+  await removeFromCloudList(userId, cloudId, () =>
+    withServer(userId, cloudId, async () => {
+      await trashChoreography(cloudId);
+      await dropKept(userId, cloudId).catch(() => {});
+    }),
+  );
   await saveStageVideo(cloudId, null).catch(() => {});
   await dropLinks((_, link) => link.cloudId === cloudId).catch(() => {});
 }

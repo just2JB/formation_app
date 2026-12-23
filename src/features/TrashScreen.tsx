@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
@@ -8,6 +8,7 @@ import { errorMessage } from "@/api/client";
 import { ListNotice } from "@/components/ListNotice";
 import { PopMenu } from "@/components/PopMenu";
 import { useAuth } from "@/lib/AuthContext";
+import { removalsDone } from "@/lib/cloudList";
 import { confirmAsk } from "@/lib/dialogs";
 import { colors, radius } from "@/lib/theme";
 import { useJob } from "@/lib/useJob";
@@ -33,6 +34,8 @@ export function TrashScreen() {
     turn.current += 1;
     const mine = turn.current;
     try {
+      // 목록에서 방금 지운 대형도 들어 있게
+      await removalsDone();
       const next = await fetchTrash();
       if (mine !== turn.current) return;
       setTrash(next);

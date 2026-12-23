@@ -1,7 +1,7 @@
 import { memo } from "react";
 import Svg, { Circle, Line, Rect } from "react-native-svg";
-import type { Preview } from "@/lib/localChoreo";
 import { colors } from "@/lib/theme";
+import type { Preview } from "@/model/choreoShelf";
 
 /** 그림 칸의 비율과, 선 굵기 · 점 크기를 정할 때 쓰는 어림 폭 (화면 px) */
 export const PREVIEW_ASPECT = 4 / 3;

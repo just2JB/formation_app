@@ -1,18 +1,14 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import {
-  fetchChoreography,
-  fetchMyTeams,
-  fetchPersonal,
-  putChoreography,
-  type CloudChoreography,
-  type CloudSummary,
-  type TeamSummary,
-} from "@/api/choreography";
+import { fetchChoreography, putChoreography, type CloudChoreography } from "@/api/choreography";
+import { summarize } from "@/model/choreoShelf";
 import { addSent, contentMark } from "@/model/cloudDraft";
+import { allDocs, type CloudList } from "@/model/cloudList";
 import { pickDoc } from "@/model/formationModel";
+import { forgetCloudList, patchCloudList } from "./cloudList";
+import { closeCloud, cloudFiles, diskDone, isClosed, keyOf, onDisk } from "./cloudStore";
+import { inLine, type Lines } from "./inLine";
 import type { Choreography } from "./localChoreo";
 import { SaveError, toSaveError } from "./saveError";
-import { createTextStore } from "./textStore";
+import { createSavedStore, useSaved, type SavedStore } from "./savedStore";
 
 /** 편집하는 내용만 (id · 버전 · 시각 빼고) */
 export type CloudDoc = Omit<Choreography, "_id" | "updatedAt" | "localAudioUri" | "localAudioName">;
@@ -29,42 +25,11 @@ export type KeptDoc = {
   sent: string[];
 };
 
-export type CloudList = { personal: CloudSummary[]; teams: TeamSummary[]; teamDocs: CloudSummary[] };
-
-/** 사람마다 따로: 다른 계정으로 바꿔 로그인해도 섞이지 않는다 */
-const storeOf = (userId: string) =>
-  createTextStore({ folder: ["yeogi-cloud", userId], webKey: `yeogi.cloud.v1.${userId}.` });
-const LIST_ID = "list";
-const keyOf = (userId: string, id: string) => `${userId}/${id}`;
-
-/** 로그아웃한 사람: 가는 중이던 요청이 늦게 끝나도 지운 것을 다시 적지 않는다 */
-const closed = new Set<string>();
-/** 로그인할 때 */
-export const openCloudDocs = (userId: string) => void closed.delete(userId);
-
 export function toKept(choreography: CloudChoreography, canEdit: boolean): KeptDoc {
   return { doc: pickDoc(choreography) as CloudDoc, version: choreography.version, canEdit, edited: false, sent: [] };
 }
 
-/* ───────── 차례로 하기 ───────── */
-
-type Lines = Map<string, Promise<unknown>>;
-
-/** 같은 대형의 일은 앞의 것이 끝난 뒤에 */
-function inLine<T>(lines: Lines, key: string, job: () => Promise<T>): Promise<T> {
-  const run = (lines.get(key) ?? Promise.resolve()).then(job);
-  const tail = run
-    .catch(() => {})
-    .then(() => {
-      if (lines.get(key) === tail) lines.delete(key);
-    });
-  lines.set(key, tail);
-  return run;
-}
-
-/** 기기 사본을 읽고 고치는 줄 (금방 끝난다) */
-const disk: Lines = new Map();
-/** 서버와 버전을 맞추는 줄: 느린 서버에서는 오래 걸린다. 그동안 고친 것은 disk 줄로 기기에 남는다 */
+/** 서버와 버전을 맞추는 줄: 느린 서버에서는 오래 걸린다. 그동안 고친 것은 기기에 남는다 (onDisk) */
 const server: Lines = new Map();
 
 /** 이 대형을 서버와 맞추는 일을 차례로 한다. 저장이 가는 중에 읽은 버전으로 판단하지 않게 */
@@ -79,15 +44,17 @@ const unstored = new Set<string>();
 async function load(userId: string, id: string): Promise<KeptDoc | null> {
   const key = keyOf(userId, id);
   if (!memory.has(key)) {
-    const raw = await storeOf(userId).read(id);
+    const raw = await cloudFiles(userId).read(id);
     memory.set(key, raw ? (JSON.parse(raw) as KeptDoc) : null);
   }
   return memory.get(key) ?? null;
 }
 
 /** 없으면 null. 있는데 읽을 수 없으면 오류를 던진다 */
-export const readKept = (userId: string, id: string) =>
-  inLine(disk, keyOf(userId, id), () => load(userId, id));
+export const readKept = (userId: string, id: string) => onDisk(userId, id, () => load(userId, id));
+
+/** 이미 읽어 둔 사본이면 기다리지 않고 준다 */
+export const peekKept = (userId: string, id: string): KeptDoc | null => memory.get(keyOf(userId, id)) ?? null;
 
 /** 기기 사본을 고친다. stored: 기기에도 썼는지 */
 export function changeKept(
@@ -96,15 +63,15 @@ export function changeKept(
   change: (now: KeptDoc | null) => KeptDoc,
 ): Promise<{ kept: KeptDoc; stored: boolean }> {
   const key = keyOf(userId, id);
-  return inLine(disk, key, async () => {
+  return onDisk(userId, id, async () => {
     const now = await load(userId, id).catch(() => null);
     const kept = change(now);
-    if (closed.has(userId) || (kept === now && !unstored.has(key))) return { kept, stored: true };
+    if (isClosed(userId) || (kept === now && !unstored.has(key))) return { kept, stored: true };
     memory.set(key, kept);
     try {
       // 목록에 먼저 적는다: 기기에만 있는 변경을 놓치지 않게
       if (kept.edited) await markUnsent(userId, id, true);
-      await storeOf(userId).write(id, JSON.stringify(kept));
+      await cloudFiles(userId).write(id, JSON.stringify(kept));
       if (!kept.edited) await markUnsent(userId, id, false);
       unstored.delete(key);
       return { kept, stored: true };
@@ -120,42 +87,49 @@ export async function keepDraft(userId: string, id: string, doc: CloudDoc, base:
   const { stored } = await changeKept(userId, id, (now) =>
     now?.doc === doc ? now : { version: base.version, canEdit: base.canEdit, sent: [], ...now, doc, edited: true },
   );
+  // 목록으로 돌아가면 고친 모습이 바로 보이게
+  patchCloudList(userId, id, summarize({ ...doc, _id: id, updatedAt: new Date().toISOString() }));
   return stored;
 }
 
 export function dropKept(userId: string, id: string): Promise<void> {
-  return inLine(disk, keyOf(userId, id), async () => {
+  return onDisk(userId, id, async () => {
     memory.set(keyOf(userId, id), null);
-    await storeOf(userId).drop(id);
+    await cloudFiles(userId).drop(id);
     await markUnsent(userId, id, false);
   });
 }
 
 /* ───────── 아직 보내지 못한 변경 ───────── */
 
-const unsentKey = (userId: string) => `yeogi.cloud.unsent.v1.${userId}`;
-
-export async function unsentIds(userId: string): Promise<string[]> {
-  try {
-    const list: unknown = JSON.parse((await AsyncStorage.getItem(unsentKey(userId))) ?? "[]");
-    return Array.isArray(list) ? list.map(String) : [];
-  } catch {
-    return [];
+const unsentStores = new Map<string, SavedStore<string[]>>();
+function unsentOf(userId: string) {
+  let store = unsentStores.get(userId);
+  if (!store) {
+    store = createSavedStore<string[]>({
+      at: `yeogi.cloud.unsent.v1.${userId}`,
+      read: (raw) => (Array.isArray(raw) ? raw.map(String) : []),
+    });
+    unsentStores.set(userId, store);
   }
+  return store;
 }
 
-const marks: Lines = new Map();
+export const unsentIds = (userId: string): Promise<string[]> => unsentOf(userId).load().catch(() => []);
+const NONE: string[] = [];
+/** 서버에 아직 보내지 못한 변경이 있는 대형들. 바뀌면 다시 그린다 */
+export const useUnsent = (userId: string): string[] => useSaved(unsentOf(userId)) ?? NONE;
+
 const markUnsent = (userId: string, id: string, on: boolean) =>
-  inLine(marks, userId, async () => {
-    const list = await unsentIds(userId);
-    if (list.includes(id) === on) return;
-    await AsyncStorage.setItem(unsentKey(userId), JSON.stringify(on ? [...list, id] : list.filter((x) => x !== id)));
+  unsentOf(userId).change((list) => {
+    if (list.includes(id) === on) return list;
+    return on ? [...list, id] : list.filter((x) => x !== id);
   });
 
 /** 홈에서: 지난번에 못 보낸 변경을 보낸다. 다른 사람이 먼저 고친 것은 그대로 두고, 그 대형을 열 때 고르게 한다 */
 export async function sendUnsent(userId: string): Promise<void> {
   // 방금 떠난 편집 화면이 적는 중일 수 있다
-  await Promise.all(disk.values());
+  await diskDone();
   for (const id of await unsentIds(userId)) {
     try {
       await sendKept(userId, id);
@@ -182,7 +156,7 @@ async function sendNow(userId: string, id: string): Promise<KeptDoc | null> {
     if (!now) await markUnsent(userId, id, false);
     return now;
   }
-  if (closed.has(userId)) throw new SaveError("signin");
+  if (isClosed(userId)) throw new SaveError("signin");
   // 답을 못 받을 때를 위해, 보내기 전에 무엇을 보내는지 적어 둔다
   const { kept: from } = await changeKept(userId, id, (kept) => {
     const last = kept ?? now;
@@ -227,37 +201,33 @@ export const attachInCloud = (userId: string, id: string, audioAssetId: string) 
     await putChoreography(id, { ...pickDoc(choreography), audioAssetId }, choreography.version);
   });
 
-/* ───────── 목록 ───────── */
-
-/** 지난번에 받은 목록 (연결이 끊겼을 때 · 새로 받는 동안) */
-export async function readCloudList(userId: string): Promise<CloudList | null> {
-  try {
-    const raw = await storeOf(userId).read(LIST_ID);
-    return raw ? (JSON.parse(raw) as CloudList) : null;
-  } catch {
-    return null;
+/** 최근 대형은 미리 받아 둔다: 처음 여는 대형도 기다리지 않고, 연결이 끊겨도 열린다 */
+const AHEAD = 3;
+export async function fetchAhead(userId: string, list: CloudList): Promise<void> {
+  for (const { _id } of allDocs(list).slice(0, AHEAD)) {
+    if (await readKept(userId, _id).catch(() => null)) continue;
+    await withServer(userId, _id, async () => {
+      const { choreography, canEdit } = await fetchChoreography(_id);
+      await keepNew(userId, choreography, canEdit);
+    });
   }
 }
 
-export async function fetchCloudList(userId: string): Promise<CloudList> {
-  const [personal, mine] = await Promise.all([fetchPersonal(), fetchMyTeams()]);
-  const list = { personal, teams: mine.teams, teamDocs: mine.choreographies };
-  if (!closed.has(userId)) {
-    await inLine(disk, keyOf(userId, LIST_ID), () => storeOf(userId).write(LIST_ID, JSON.stringify(list))).catch(() => {});
-  }
-  return list;
-}
+/** 서버에서 처음 받은 것을 기기에 남긴다 (이미 있으면 그대로) */
+export const keepNew = (userId: string, choreography: CloudChoreography, canEdit: boolean) =>
+  changeKept(userId, choreography._id, (now) => now ?? toKept(choreography, canEdit));
 
 /** 로그아웃: 기기에 남은 이 사람의 클라우드 대형을 지운다 */
 export async function clearCloudDocs(userId: string): Promise<void> {
-  closed.add(userId);
+  closeCloud(userId);
   // 쓰던 것이 끝난 뒤에 지운다
-  await Promise.all([...disk.values(), ...marks.values()]);
+  await diskDone();
   for (const key of memory.keys()) {
     if (!key.startsWith(`${userId}/`)) continue;
     memory.delete(key);
     unstored.delete(key);
   }
-  await storeOf(userId).clear();
-  await AsyncStorage.removeItem(unsentKey(userId));
+  forgetCloudList(userId);
+  await cloudFiles(userId).clear();
+  await unsentOf(userId).change(() => []);
 }

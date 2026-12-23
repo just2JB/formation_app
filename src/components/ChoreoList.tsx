@@ -1,9 +1,9 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactElement } from "react";
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
-import type { ChoreoSummary } from "@/lib/localChoreo";
 import { colors, PAGE, radius } from "@/lib/theme";
 import { CARD_GAP, useCardGrid } from "@/lib/useCardGrid";
+import type { ChoreoSummary } from "@/model/choreoShelf";
 import type { CardTag } from "./CardTitle";
 import { StageCard } from "./StageCard";
 import { PREVIEW_ASPECT } from "./StagePreview";
@@ -27,10 +27,13 @@ type Props<T extends ChoreoSummary> = {
   sections: ChoreoSection<T>[];
   /** 목록 위에 끼울 알림 */
   notice?: ReactElement | null;
-  refreshing: boolean;
-  onRefresh: () => void;
+  /** 당겨서 새로 받기 (기기 목록은 늘 최신이라 없다) */
+  refreshing?: boolean;
+  onRefresh?: () => void;
   onOpen: (item: T, mode: "edit" | "play") => void;
   onMenu: (item: T, x: number, y: number) => void;
+  /** 카드를 누르기 시작할 때 */
+  onTouch?: (item: T) => void;
   /** 제목 옆에 붙일 표시 */
   tag?: (item: T) => CardTag | null;
   /** 다른 일을 하는 동안 새 대형 버튼을 잠근다 */
@@ -41,7 +44,17 @@ type Props<T extends ChoreoSummary> = {
 const ROOMY = 210;
 
 /** 대형 카드 목록. 기기 · 클라우드가 같이 쓴다 (웹 PersonalFormations.jsx) */
-export function ChoreoList<T extends ChoreoSummary>({ sections, notice, refreshing, onRefresh, onOpen, onMenu, tag, busy = false }: Props<T>) {
+export function ChoreoList<T extends ChoreoSummary>({
+  sections,
+  notice,
+  refreshing = false,
+  onRefresh,
+  onOpen,
+  onMenu,
+  onTouch,
+  tag,
+  busy = false,
+}: Props<T>) {
   const { cols, card, pad, bottom } = useCardGrid();
 
   return (
@@ -50,7 +63,11 @@ export function ChoreoList<T extends ChoreoSummary>({ sections, notice, refreshi
       keyExtractor={(row) => row[0]._id}
       stickySectionHeadersEnabled={false}
       contentContainerStyle={[styles.list, pad, { paddingBottom: bottom }]}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.text} />}
+      refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.text} /> : undefined}
+      // 카드마다 무대 그림이 있어 무겁다: 보이는 화면과 그 위아래만 그려 둔다
+      initialNumToRender={5}
+      maxToRenderPerBatch={4}
+      windowSize={7}
       ListHeaderComponent={notice ?? undefined}
       renderSectionHeader={({ section }) =>
         section.title ? (
@@ -85,7 +102,7 @@ export function ChoreoList<T extends ChoreoSummary>({ sections, notice, refreshi
       renderItem={({ item: row }) => (
         <View style={styles.row}>
           {row.map((item) => (
-            <StageCard key={item._id} item={item} tag={tag?.(item) ?? null} roomy={card >= ROOMY} onOpen={onOpen} onMenu={onMenu} />
+            <StageCard key={item._id} item={item} tag={tag?.(item) ?? null} roomy={card >= ROOMY} onOpen={onOpen} onMenu={onMenu} onTouch={onTouch} />
           ))}
           {/* 마지막 줄이 덜 차도 카드 폭이 같게 */}
           {Array.from({ length: cols - row.length }, (_, i) => (

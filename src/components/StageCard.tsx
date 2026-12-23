@@ -1,9 +1,9 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { ChoreoSummary } from "@/lib/localChoreo";
 import { colors, radius } from "@/lib/theme";
 import { timeAgo } from "@/lib/timeAgo";
+import type { ChoreoSummary } from "@/model/choreoShelf";
 import { formatClock } from "@/model/format";
 import { CardTitle, type CardTag } from "./CardTitle";
 import { PREVIEW_ASPECT, StagePreview } from "./StagePreview";
@@ -15,15 +15,18 @@ type Props<T extends ChoreoSummary> = {
   roomy: boolean;
   onOpen: (item: T, mode: "edit" | "play") => void;
   onMenu: (item: T, x: number, y: number) => void;
+  onTouch?: (item: T) => void;
 };
 
-function Card<T extends ChoreoSummary>({ item, tag, roomy, onOpen, onMenu }: Props<T>) {
+function Card<T extends ChoreoSummary>({ item, tag, roomy, onOpen, onMenu, onTouch }: Props<T>) {
   const meta = [`${item.dancerCount}명`, `대형 ${item.formationCount}`, roomy && item.updatedAt ? timeAgo(item.updatedAt) : ""];
   const length = item.durationMs;
+  const touch = onTouch && (() => onTouch(item));
   return (
     <View style={styles.card}>
       <Pressable
         style={({ pressed }) => pressed && styles.pressed}
+        onPressIn={touch}
         onPress={() => onOpen(item, "edit")}
         onLongPress={(e) => onMenu(item, e.nativeEvent.pageX, e.nativeEvent.pageY)}
         accessibilityRole="button"
@@ -37,6 +40,7 @@ function Card<T extends ChoreoSummary>({ item, tag, roomy, onOpen, onMenu }: Pro
       <View style={styles.metaRow}>
         <Pressable
           style={({ pressed }) => [styles.play, pressed && styles.pressed]}
+          onPressIn={touch}
           onPress={() => onOpen(item, "play")}
           hitSlop={{ top: 8, bottom: 10, left: 8, right: 8 }}
           accessibilityRole="button"

@@ -1,9 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { COUNTDOWN_OPTIONS, clampRate } from "@/model/formationModel";
-
-/** 한 번 읽은 값: 다음에 화면을 열 때 바로 쓴다 */
-const cache = new Map<string, number>();
+import { readKeys } from "./readKeys";
 
 type Setting = { key: string; fallback: number; /** 쓸 수 있는 값으로 고친다 (못 쓰면 null) */ clean: (raw: number) => number | null };
 
@@ -37,37 +35,43 @@ export const SETTINGS = {
   clickVolume: { key: "yeogi.local.clickVolume.v1", fallback: 0.7, clean: unit },
 } satisfies Record<string, Setting>;
 
+const values = new Map<string, number>();
+const listeners = new Set<() => void>();
+const tellAll = () => listeners.forEach((fn) => fn());
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
+/** 켤 때 한꺼번에 읽는다: 화면에서 하나씩 읽으면 도착할 때마다 화면 전체를 다시 그리게 된다 */
+export async function loadSettings(): Promise<void> {
+  const all: Setting[] = Object.values(SETTINGS);
+  const saved = await readKeys(all.map((s) => s.key));
+  all.forEach(({ key, clean }, i) => {
+    const raw = saved[i];
+    const value = raw == null ? null : clean(Number(raw));
+    // 읽는 사이 이미 바꿨으면 그 값을 지킨다
+    if (value != null && !values.has(key)) values.set(key, value);
+  });
+  tellAll();
+}
+
 /** 숫자 설정 하나. 바꾸면 기기에 남긴다 */
-export function useSavedSetting(setting: Setting): [number, (next: number) => void] {
-  const { key, fallback, clean } = setting;
-  const [value, setState] = useState(() => cache.get(key) ?? fallback);
-  const touched = useRef(false);
-
-  useEffect(() => {
-    if (cache.has(key)) return;
-    AsyncStorage.getItem(key)
-      .then((raw) => {
-        const saved = raw == null ? null : clean(Number(raw));
-        // 불러오는 사이 이미 바꿨으면 그 값을 지킨다
-        if (touched.current || saved == null) return;
-        cache.set(key, saved);
-        setState(saved);
-      })
-      .catch(() => {});
-  }, [key, clean]);
-
+export function useSavedSetting({ key, fallback, clean }: Setting): [number, (next: number) => void] {
+  const read = () => values.get(key) ?? fallback;
+  const value = useSyncExternalStore(subscribe, read, read);
   const save = useCallback(
     (raw: number) => {
       const next = clean(raw);
-      if (next == null) return;
-      touched.current = true;
-      cache.set(key, next);
-      setState(next);
+      if (next == null || next === values.get(key)) return;
+      values.set(key, next);
+      tellAll();
       AsyncStorage.setItem(key, String(next)).catch(() => {});
     },
     [key, clean],
   );
-
   return [value, save];
 }
 

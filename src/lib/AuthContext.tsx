@@ -1,12 +1,19 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import * as authApi from "@/api/auth";
 import { setSignedOutHandler, type Account } from "@/api/client";
 import { openForReturn, takeVerifier, type ReturnParams } from "./authReturn";
 import { clearCloudAudio } from "./cloudAudio";
-import { clearCloudDocs, openCloudDocs } from "./cloudChoreo";
+import { clearCloudDocs } from "./cloudChoreo";
+import { openCloud } from "./cloudStore";
+import { createSavedStore, useSaved } from "./savedStore";
 
-const USER_KEY = "yeogi.account.v1";
+/** 지난번에 로그인한 계정 */
+const lastAccount = createSavedStore<{ user: Account | null }>({
+  at: "yeogi.account.v1",
+  read: (raw) => ({ user: (raw as Account | null)?._id ? (raw as Account) : null }),
+  write: ({ user }) => user,
+});
+export const loadAccount = async () => (await lastAccount.load()).user;
 
 type AuthState = {
   /** 로그인한 대형 앱 계정. 로그인하지 않았으면 null (기기 대형은 그대로 쓸 수 있다) */
@@ -30,56 +37,37 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+const remember = (user: Account | null) => lastAccount.change(() => ({ user }));
+
 /**
  * 클라우드를 쓸 때만 필요한 로그인. 앱을 켤 때 서버를 부르지 않는다:
  * 지난번에 로그인한 사람만 기기에서 읽고, 세션은 클라우드를 처음 부를 때 서버가 이어 준다 (api/client.ts).
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<Account | null>(null);
-  const [ready, setReady] = useState(false);
-
-  /** 지금 로그인한 계정의 _id. 요청이 가는 사이 로그아웃했는지 볼 때 쓴다 */
-  const current = useRef<string | null>(null);
-
-  const remember = useCallback(async (next: Account | null) => {
-    current.current = next?._id ?? null;
-    setUser(next);
-    if (next) await AsyncStorage.setItem(USER_KEY, JSON.stringify(next));
-    else await AsyncStorage.removeItem(USER_KEY);
-  }, []);
+  const saved = useSaved(lastAccount);
+  const user = saved?.user ?? null;
+  const [unread, setUnread] = useState(false);
+  const ready = saved != null || unread;
 
   useEffect(() => {
-    AsyncStorage.getItem(USER_KEY)
-      .then((raw) => {
-        const saved = raw ? (JSON.parse(raw) as Account) : null;
-        if (!saved?._id || current.current) return;
-        current.current = saved._id;
-        setUser(saved);
-      })
-      .catch(() => {})
-      .finally(() => setReady(true));
-  }, []);
-
-  useEffect(() => {
+    // 보통은 켤 때 이미 읽었다 (boot.ts). 읽지 못했으면 이번에는 로그인하지 않은 것으로
+    loadAccount().catch(() => setUnread(true));
     // 로그인이 풀렸을 뿐이면 보내지 못한 변경이 남아 있을 수 있어, 기기의 사본은 지우지 않는다
     setSignedOutHandler(() => void remember(null));
     return () => setSignedOutHandler(null);
-  }, [remember]);
+  }, []);
 
-  const finishReturn = useCallback(
-    async ({ ticket, linkTicket, error }: ReturnParams) => {
-      const verifier = await takeVerifier();
-      if (error) throw new Error(error);
-      // 이미 쓴 주소로 다시 열렸다
-      if (!verifier) return;
-      if (ticket) {
-        const next = await authApi.exchange(ticket, verifier);
-        openCloudDocs(next._id);
-        await remember(next);
-      } else if (linkTicket) await remember(await authApi.completeLink(linkTicket, verifier));
-    },
-    [remember],
-  );
+  const finishReturn = useCallback(async ({ ticket, linkTicket, error }: ReturnParams) => {
+    const verifier = await takeVerifier();
+    if (error) throw new Error(error);
+    // 이미 쓴 주소로 다시 열렸다
+    if (!verifier) return;
+    if (ticket) {
+      const next = await authApi.exchange(ticket, verifier);
+      openCloud(next._id);
+      await remember(next);
+    } else if (linkTicket) await remember(await authApi.completeLink(linkTicket, verifier));
+  }, []);
 
   const signIn = useCallback(
     async (provider: authApi.Provider) => {
@@ -99,8 +87,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshAccount = useCallback(async () => {
     const next = await authApi.fetchAccount();
-    if (next._id === current.current) await remember(next);
-  }, [remember]);
+    // 요청이 가는 사이 로그아웃했거나 다른 계정으로 바꿨을 수 있다
+    if (next._id === lastAccount.get()?.user?._id) await remember(next);
+  }, []);
 
   const unlink = useCallback(async () => {
     await authApi.unlink();
@@ -118,13 +107,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await forget();
     await authApi.logout().catch(() => {});
     await remember(null);
-  }, [forget, remember]);
+  }, [forget]);
 
   const deleteAccount = useCallback(async () => {
     await authApi.deleteAccount();
     await forget();
     await remember(null);
-  }, [forget, remember]);
+  }, [forget]);
 
   const value = useMemo(
     () => ({ user, ready, signIn, link, unlink, finishReturn, refreshAccount, logout, deleteAccount }),

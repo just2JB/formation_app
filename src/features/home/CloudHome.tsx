@@ -1,29 +1,28 @@
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { StyleSheet, Text } from "react-native";
-import { errorMessage, type Account } from "@/api/client";
-import { shareChoreography, type CloudSummary, type TeamSummary } from "@/api/choreography";
+import type { Account } from "@/api/client";
+import type { CardTag } from "@/components/CardTitle";
 import { ChoreoList, ListSkeleton, type ChoreoSection } from "@/components/ChoreoList";
 import { HomeHeader, type HomeTabs } from "@/components/HomeHeader";
 import { ListNotice } from "@/components/ListNotice";
 import { HeaderButton, HeaderIcon } from "@/components/PageHeader";
 import { PopMenu, type PopMenuItem } from "@/components/PopMenu";
-import type { CardTag } from "@/components/CardTitle";
+import { SignInPanel } from "@/features/auth/SignInPanel";
+import { useAccountActions } from "@/features/auth/useAccountActions";
 import { useAuth } from "@/lib/AuthContext";
-import { dropKept, fetchCloudList, readCloudList, readKept, sendUnsent, unsentIds, type CloudList } from "@/lib/cloudChoreo";
-import { copyInCloud, createTeamChoreography, deleteInCloud, saveToDevice, trashNote } from "@/lib/cloudCopy";
-import { askChoice, confirmAsk, tell } from "@/lib/dialogs";
-import { listChoreographies, summarize, type ChoreoSummary } from "@/lib/localChoreo";
-import { getStageVideo } from "@/lib/localVideo";
-import { sendLink } from "@/lib/shareLink";
+import { readKept } from "@/lib/cloudChoreo";
+import { tell } from "@/lib/dialogs";
+import { listChoreographies } from "@/lib/localChoreo";
 import { colors } from "@/lib/theme";
-import { SETTINGS, useSavedFlag } from "@/lib/useSavedSetting";
-import { copyTitle, uniqueTitle } from "@/lib/uniqueTitle";
 import { useJob } from "@/lib/useJob";
-import { useSlow, WAKING } from "@/lib/useSlow";
 import { usePageLayout } from "@/lib/usePageLayout";
-import { SignInPanel } from "./auth/SignInPanel";
-import { useAccountActions } from "./auth/useAccountActions";
+import { SETTINGS, useSavedFlag } from "@/lib/useSavedSetting";
+import { useSlow, WAKING } from "@/lib/useSlow";
+import type { ChoreoSummary } from "@/model/choreoShelf";
+import type { CloudSummary } from "@/model/cloudList";
+import { useCloudActions } from "./useCloudActions";
+import { useCloudHome } from "./useCloudHome";
 import { useUpload } from "./useUpload";
 
 const UNSENT: CardTag = { icon: "cloud-offline-outline", text: "저장 대기", strong: true };
@@ -42,17 +41,6 @@ export function CloudHome(tabs: HomeTabs) {
   );
 }
 
-/** 보내지 못한 변경이 있는데 서버 목록에는 없는 대형 (그사이 지워졌거나 팀에서 나갔다). 기기에만 남은 것이라 꺼낼 길을 둔다 */
-async function findLost(userId: string, list: CloudList, unsent: string[]): Promise<CloudSummary[]> {
-  const listed = new Set([...list.personal, ...list.teamDocs].map((item) => item._id));
-  const lost = unsent.filter((id) => !listed.has(id));
-  const kept = await Promise.all(lost.map((id) => readKept(userId, id).catch(() => null)));
-  return lost.flatMap((_id, i) => {
-    const doc = kept[i]?.doc;
-    return doc ? [summarize({ ...doc, _id, updatedAt: "" })] : [];
-  });
-}
-
 type Menu = { x: number; y: number } & (
   | { kind: "card"; item: CloudSummary }
   /** 팀 대형으로 복사할 팀 고르기 */
@@ -62,151 +50,32 @@ type Menu = { x: number; y: number } & (
 
 function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
   const router = useRouter();
-  const { refreshAccount } = useAuth();
-  const [hintOff, setHintOff] = useSavedFlag(SETTINGS.linkHintOff);
   const userId = user._id;
-  const [list, setList] = useState<CloudList | null>(null);
-  /** 서버에 아직 보내지 못한 변경이 있는 대형 */
-  const [unsent, setUnsent] = useState<string[]>([]);
-  const [lost, setLost] = useState<CloudSummary[]>([]);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const [hintOff, setHintOff] = useSavedFlag(SETTINGS.linkHintOff);
+  const { list, lost, unsent, problem, refreshing, load, refresh } = useCloudHome(userId);
   const [menu, setMenu] = useState<Menu | null>(null);
   const { busy, doing, run } = useJob();
 
-  /** 늦게 온 옛 답이 새 목록을 덮지 않게 */
-  const turn = useRef(0);
-  const load = useCallback(async () => {
-    turn.current += 1;
-    const mine = turn.current;
-    const now = () => mine === turn.current;
-    // 새로 받는 동안 지난번 목록을 먼저 보인다
-    const last = await readCloudList(userId);
-    if (last && now()) setList((shown) => shown ?? last);
-    try {
-      await sendUnsent(userId);
-      const [next] = await Promise.all([fetchCloudList(userId), refreshAccount()]);
-      const missing = await findLost(userId, next, await unsentIds(userId));
-      if (!now()) return;
-      setList(next);
-      setLost(missing);
-      setProblem(null);
-    } catch (error) {
-      if (now()) setProblem(errorMessage(error, "목록을 불러오지 못했어요."));
-    } finally {
-      const waiting = await unsentIds(userId);
-      if (now()) {
-        setUnsent(waiting);
-        setRefreshing(false);
-      }
-    }
-  }, [userId, refreshAccount]);
-
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load]),
-  );
-
-  const upload = useUpload(run, load);
   const open = useCallback(
     (id: string, mode: "edit" | "play") => router.push({ pathname: "/choreo/[id]", params: { id, mode } }),
     [router],
   );
   const openCard = useCallback((item: CloudSummary, mode: "edit" | "play") => open(item._id, mode), [open]);
   const openMenu = useCallback((item: CloudSummary, x: number, y: number) => setMenu({ kind: "card", item, x, y }), []);
+  /** 누르기 시작할 때 기기 사본을 미리 읽어 둔다 */
+  const warm = useCallback((item: CloudSummary) => void readKept(userId, item._id).catch(() => {}), [userId]);
 
+  const upload = useUpload(run);
   const { linkClub } = useAccountActions(user, run, load);
+  const { createIn, copy, copyToTeam, sendUrl, startShare, stopShare, keep, rescue, discard, remove } = useCloudActions({
+    userId,
+    list,
+    run,
+    load,
+    open,
+  });
 
-  const teamOf = (item: CloudSummary) => list?.teams.find((team) => team._id === item.teamId);
-  const docsOf = (teamId: string) => list?.teamDocs.filter((item) => item.teamId === teamId) ?? [];
   const editableTeams = list?.teams.filter((team) => team.canEdit) ?? [];
-
-  const createIn = (team: TeamSummary) =>
-    run(async () => {
-      open(await createTeamChoreography(team._id, uniqueTitle("새 대형", docsOf(team._id))), "edit");
-    }, "대형을 만들지 못했어요.");
-
-  /** 내 대형으로 복사 */
-  const copy = (item: CloudSummary) =>
-    run(async () => {
-      await copyInCloud(item._id, copyTitle(item.title, list?.personal ?? []));
-      await load();
-    }, "대형을 복사하지 못했어요.");
-  const copyToTeam = (item: CloudSummary, team: TeamSummary) =>
-    run(async () => {
-      const inTeam = docsOf(team._id);
-      const same = item.teamId === team._id;
-      await copyInCloud(item._id, same ? copyTitle(item.title, inTeam) : uniqueTitle(item.title, inTeam), team._id);
-      await load();
-      if (!same) tell(`'${team.name}' 팀 대형으로 복사했어요.`);
-    }, "팀 대형으로 복사하지 못했어요.");
-
-  const startShare = (item: CloudSummary) =>
-    askChoice(
-      `'${item.title}' 링크로 공유`,
-      "받은 사람은 로그인한 뒤 웹에서 대형과 메모를 볼 수 있어요. 편집은 할 수 없어요.",
-      [
-        {
-          text: "링크 보내기",
-          onPress: () =>
-            void run(async () => {
-              const url = await shareChoreography(item._id, true);
-              await load();
-              if (url) await sendLink(item.title, url);
-              else tell("링크를 만들지 못했어요.", "잠시 뒤 다시 해 주세요.");
-            }, "링크로 공유하지 못했어요."),
-        },
-        { text: "취소", cancel: true },
-      ],
-    );
-  const stopShare = (item: CloudSummary) =>
-    confirmAsk(`'${item.title}' 링크 공유 끄기`, "이미 보낸 링크도 더는 열리지 않아요.", "공유 끄기", () =>
-      void run(async () => {
-        await shareChoreography(item._id, false);
-        await load();
-      }, "링크 공유를 끄지 못했어요."),
-    );
-
-  const keep = (item: CloudSummary) =>
-    run(
-      async () => {
-        const { audioProblem } = await saveToDevice(userId, item._id, uniqueTitle(item.title, await listChoreographies()));
-        tell("기기에 저장했어요.", audioProblem ? `음원은 받지 못했어요. ${audioProblem}` : undefined);
-      },
-      "기기에 저장하지 못했어요.",
-      `'${item.title}' 받는 중이에요…`,
-    );
-
-  /** 서버에 없는 대형의 변경: 기기 대형으로 옮기고 사본은 치운다 */
-  const rescue = (item: CloudSummary) =>
-    run(async () => {
-      await saveToDevice(userId, item._id, uniqueTitle(item.title, await listChoreographies()));
-      await dropKept(userId, item._id);
-      await load();
-      tell("기기에 저장했어요.");
-    }, "기기에 저장하지 못했어요.");
-  const discard = (item: CloudSummary) =>
-    confirmAsk(`'${item.title}' 삭제`, "이 기기에만 남아 있는 변경이라 되살릴 수 없어요.", "삭제", () =>
-      void run(async () => {
-        await dropKept(userId, item._id);
-        await load();
-      }, "지우지 못했어요."),
-    );
-
-  const remove = async (item: CloudSummary) => {
-    const hasVideo = Boolean(await getStageVideo(item._id).catch(() => null));
-    confirmAsk(
-      `'${item.title}' 삭제`,
-      trashNote(hasVideo),
-      "삭제",
-      () =>
-        void run(async () => {
-          await deleteInCloud(userId, item._id);
-          await load();
-        }, "대형을 지우지 못했어요."),
-    );
-  };
 
   const openUploads = async (x: number, y: number) => {
     const uploads = await listChoreographies().catch(() => []);
@@ -225,15 +94,15 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
     }
     const play: PopMenuItem = { key: "play", icon: "play", label: "재생", onPress: () => open(item._id, "play") };
     if (item.teamId) {
-      const team = teamOf(item);
+      const team = editableTeams.find((one) => one._id === item.teamId);
       return [
         play,
         { key: "mine", icon: "person-outline", label: "내 대형으로 복사", onPress: () => void copy(item) },
-        ...(team?.canEdit
+        ...(team
           ? [{ key: "copy", icon: "copy-outline" as const, label: "팀 안에서 복사", onPress: () => void copyToTeam(item, team) }]
           : []),
         save,
-        ...(team?.canEdit ? [drop] : []),
+        ...(team ? [drop] : []),
       ];
     }
     const { shareUrl } = item;
@@ -241,7 +110,7 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
       play,
       ...(shareUrl
         ? [
-            { key: "link", icon: "link-outline" as const, label: "링크 보내기", onPress: () => void run(() => sendLink(item.title, shareUrl), "링크를 보내지 못했어요.") },
+            { key: "link", icon: "link-outline" as const, label: "링크 보내기", onPress: () => sendUrl(item, shareUrl) },
             { key: "unshare", icon: "unlink-outline" as const, label: "링크 공유 끄기", onPress: () => stopShare(item) },
           ]
         : [{ key: "share", icon: "link-outline" as const, label: "링크로 공유", onPress: () => startShare(item) }]),
@@ -298,7 +167,7 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
           color: team.teamColor,
           note: team.canEdit ? undefined : "보기 전용",
           onAdd: team.canEdit ? () => void createIn(team) : undefined,
-          items: docsOf(team._id),
+          items: list.teamDocs.filter((item) => item.teamId === team._id),
           empty: "아직 팀 대형이 없어요",
         })),
       ]
@@ -345,12 +214,10 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
           sections={sections}
           notice={notice}
           refreshing={refreshing}
-          onRefresh={() => {
-            setRefreshing(true);
-            void load();
-          }}
+          onRefresh={refresh}
           onOpen={openCard}
           onMenu={openMenu}
+          onTouch={warm}
           tag={(item) => (unsent.includes(item._id) ? UNSENT : item.shareUrl ? SHARED : null)}
           busy={busy}
         />
