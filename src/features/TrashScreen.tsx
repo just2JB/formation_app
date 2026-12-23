@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fetchTrash, purgeChoreography, restoreChoreography, setTrashDays, type Trash, type TrashedItem } from "@/api/choreography";
 import { errorMessage } from "@/api/client";
+import { Notice, TextButton } from "@/components/ListParts";
 import { PopMenu } from "@/components/PopMenu";
 import { useAuth } from "@/lib/AuthContext";
 import { confirmAsk } from "@/lib/dialogs";
@@ -199,34 +200,6 @@ function DaysButton({ section, disabled, onPress }: { section: Section; disabled
   );
 }
 
-function TextButton({ text, label, danger = false, disabled, onPress }: { text: string; label: string; danger?: boolean; disabled: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.button, (pressed || disabled) && styles.pressed]}
-      onPress={onPress}
-      disabled={disabled}
-      hitSlop={4}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <Text style={[styles.buttonText, danger && { color: colors.danger }]}>{text}</Text>
-    </Pressable>
-  );
-}
-
-function Notice({ text, button, onPress }: { text: string; button: string; onPress: () => void }) {
-  return (
-    <View style={styles.notice}>
-      <Text style={styles.noticeText} accessibilityRole="alert">
-        {text}
-      </Text>
-      <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button">
-        <Text style={styles.noticeButton}>{button}</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 const PAD = 16;
 
 const styles = StyleSheet.create({
@@ -247,18 +220,4 @@ const styles = StyleSheet.create({
   meta: { color: colors.textSub, fontSize: 12 },
   foot: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6 },
   left: { flex: 1, color: colors.textSub, fontSize: 12 },
-  button: { height: 32, paddingHorizontal: 12, borderRadius: radius.pill, justifyContent: "center", backgroundColor: "rgba(236,236,238,0.08)" },
-  buttonText: { color: colors.text, fontSize: 13, fontWeight: "600" },
-  notice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginTop: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  noticeText: { flex: 1, color: colors.text, fontSize: 13, lineHeight: 19 },
-  noticeButton: { color: colors.text, fontSize: 13, fontWeight: "700", textDecorationLine: "underline" },
 });

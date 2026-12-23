@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { confirmAsk } from "@/lib/dialogs";
+import type { FormationComment } from "@/api/choreography";
+import { askChoice, confirmAsk, tell } from "@/lib/dialogs";
 import { colors } from "@/lib/theme";
 import { timeAgo } from "@/lib/timeAgo";
 import type { Comments } from "@/lib/useComments";
@@ -10,7 +11,7 @@ import { useJob } from "@/lib/useJob";
 /** 서버 COMMENT_TEXT_MAX */
 const TEXT_MAX = 500;
 
-/** 한 대형의 댓글: 볼 수 있는 사람은 누구나 남기고, 쓴 사람과 편집할 수 있는 사람이 지운다 */
+/** 한 대형의 댓글: 볼 수 있는 사람은 누구나 남기고, 쓴 사람과 편집할 수 있는 사람이 지운다. 남의 댓글은 신고 · 차단할 수 있다 */
 export function CommentList({ comments, formationId }: { comments: Comments; formationId: string }) {
   const { list, problem, load, drafts } = comments;
   const shown = list?.filter((c) => c.formationId === formationId) ?? [];
@@ -29,6 +30,24 @@ export function CommentList({ comments, formationId }: { comments: Comments; for
     }, "댓글을 남기지 못했어요.");
   const remove = (id: string) =>
     confirmAsk("댓글 지우기", "지운 댓글은 되돌릴 수 없어요.", "지우기", () => void run(() => comments.remove(id), "댓글을 지우지 못했어요."));
+  const report = (id: string) =>
+    run(async () => {
+      await comments.report(id);
+      tell("신고했어요.", "이 댓글은 이제 보이지 않아요. 운영자가 확인하고 처리할게요.");
+    }, "신고하지 못했어요.");
+  const block = (id: string, name: string) =>
+    run(async () => {
+      await comments.block(id);
+      tell(`${name} 님을 차단했어요.`, "계정 메뉴의 '차단한 사람'에서 풀 수 있어요.");
+    }, "차단하지 못했어요.");
+  const askAbout = (c: FormationComment) => {
+    const name = nameOf(c);
+    askChoice(`${name} 님의 댓글`, "신고하면 운영자가 확인해요. 차단하면 이 사람의 댓글이 모두 보이지 않아요.", [
+      { text: "취소", cancel: true },
+      { text: "신고하기", onPress: () => void report(c._id) },
+      { text: "차단하기", onPress: () => void block(c._id, name) },
+    ]);
+  };
   const canSend = Boolean(text.trim()) && !busy;
 
   return (
@@ -63,21 +82,17 @@ export function CommentList({ comments, formationId }: { comments: Comments; for
             <View key={c._id} style={[styles.item, i > 0 && styles.line]}>
               <View style={styles.meta}>
                 <Text style={styles.name} numberOfLines={1}>
-                  {c.authorName || "알 수 없음"}
+                  {nameOf(c)}
                 </Text>
                 <Text style={styles.when}>{timeAgo(c.createdAt)}</Text>
-                {c.canDelete ? (
-                  <Pressable
-                    style={styles.delete}
-                    onPress={() => remove(c._id)}
-                    disabled={busy}
-                    hitSlop={10}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${c.authorName || "알 수 없음"} 댓글 지우기`}
-                  >
-                    <Ionicons name="trash-outline" size={14} color={colors.textSub} />
-                  </Pressable>
-                ) : null}
+                <View style={styles.tools}>
+                  {c.canDelete ? (
+                    <Tool icon="trash-outline" label={`${nameOf(c)} 댓글 지우기`} disabled={busy} onPress={() => remove(c._id)} />
+                  ) : null}
+                  {c.mine ? null : (
+                    <Tool icon="ellipsis-horizontal" label={`${nameOf(c)} 댓글 신고 · 차단`} disabled={busy} onPress={() => askAbout(c)} />
+                  )}
+                </View>
               </View>
               <Text style={styles.text}>{c.text}</Text>
             </View>
@@ -110,6 +125,16 @@ export function CommentList({ comments, formationId }: { comments: Comments; for
   );
 }
 
+const nameOf = (c: FormationComment) => c.authorName || "알 수 없음";
+
+function Tool({ icon, label, disabled, onPress }: { icon: "trash-outline" | "ellipsis-horizontal"; label: string; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable style={styles.tool} onPress={onPress} disabled={disabled} hitSlop={6} accessibilityRole="button" accessibilityLabel={label}>
+      <Ionicons name={icon} size={14} color={colors.textSub} />
+    </Pressable>
+  );
+}
+
 // 20-memo-mobile.css (.fmMemo__*)
 const styles = StyleSheet.create({
   wrap: { flexShrink: 1, gap: 8 },
@@ -124,7 +149,8 @@ const styles = StyleSheet.create({
   meta: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 22 },
   name: { flexShrink: 1, color: colors.text, fontSize: 13, fontWeight: "700" },
   when: { color: colors.textSub, fontSize: 12 },
-  delete: { marginLeft: "auto", padding: 4 },
+  tools: { marginLeft: "auto", flexDirection: "row", gap: 12 },
+  tool: { padding: 4 },
   text: { marginTop: 2, color: colors.text, fontSize: 15, lineHeight: 22 },
   composer: {
     flexDirection: "row",

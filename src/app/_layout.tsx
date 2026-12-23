@@ -34,6 +34,7 @@ export default function RootLayout() {
             <Stack.Screen name="index" options={{ title: "여기?" }} />
             <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: "목록" }} />
             <Stack.Screen name="trash" options={{ title: "휴지통", headerBackTitle: "목록" }} />
+            <Stack.Screen name="blocks" options={{ title: "차단한 사람", headerBackTitle: "목록" }} />
             <Stack.Screen name="login" options={{ title: "로그인", headerBackTitle: "뒤로" }} />
             <Stack.Screen name="auth" options={{ headerShown: false }} />
           </Stack>

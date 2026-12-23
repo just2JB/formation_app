@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addComment, deleteComment, fetchComments, type FormationComment } from "@/api/choreography";
 import { errorMessage } from "@/api/client";
+import { blockAuthor, reportComment } from "@/api/moderation";
 
 type Options = {
   id: string;
@@ -44,18 +45,29 @@ export function useComments({ id, enabled, flushSave }: Options) {
     },
     [id, flushSave],
   );
-  const remove = useCallback(
+  /** 지우거나 신고한 댓글을 목록에서 뺀다 */
+  const drop = useCallback(async (commentId: string, work: (id: string, commentId: string) => Promise<void>) => {
+    await work(id, commentId);
+    turn.current += 1;
+    setList((now) => now?.filter((c) => c._id !== commentId) ?? null);
+  }, [id]);
+  const remove = useCallback((commentId: string) => drop(commentId, deleteComment), [drop]);
+  const report = useCallback((commentId: string) => drop(commentId, reportComment), [drop]);
+  /** 그 사람의 다른 댓글도 서버가 빼고 준다 */
+  const block = useCallback(
     async (commentId: string) => {
-      await deleteComment(id, commentId);
-      turn.current += 1;
-      setList((now) => now?.filter((c) => c._id !== commentId) ?? null);
+      await drop(commentId, blockAuthor);
+      await load();
     },
-    [id],
+    [drop, load],
   );
 
   /** 댓글이 있는 대형 (타임라인의 점) */
   const commented = useMemo<ReadonlySet<string>>(() => new Set(list?.map((c) => c.formationId)), [list]);
-  return useMemo(() => ({ list, problem, load, add, remove, commented, drafts }), [list, problem, load, add, remove, commented]);
+  return useMemo(
+    () => ({ list, problem, load, add, remove, report, block, commented, drafts }),
+    [list, problem, load, add, remove, report, block, commented],
+  );
 }
 
 export type Comments = ReturnType<typeof useComments>;
