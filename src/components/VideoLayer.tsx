@@ -30,6 +30,8 @@ type Props = {
   onPatch: (part: Partial<StageVideo>) => void;
   /** 다른 영상 고르기 (누른 자리) */
   onReplace: (x: number, y: number) => void;
+  /** 영상 소리를 떼어 음원으로 쓰기 */
+  onTakeSound: () => void;
   onRemove: () => void;
   /** 무대 */
   children: ReactNode;
@@ -178,6 +180,7 @@ function Placed(props: PlacedProps) {
       checked: video.mirror,
       onPress: () => props.onPatch({ mirror: !video.mirror }),
     },
+    { key: "sound", icon: "musical-notes-outline", label: "영상 소리를 음원으로", onPress: props.onTakeSound },
     { key: "replace", icon: "film-outline", label: "다른 영상 고르기", onPress: () => menu && props.onReplace(menu.x, menu.y) },
     {
       key: "remove",

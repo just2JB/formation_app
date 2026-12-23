@@ -18,10 +18,11 @@ import {
   type ViewStyle,
 } from "react-native";
 import Svg from "react-native-svg";
+import { ActionPill } from "@/components/ActionPill";
 import { AddFormationModal } from "@/components/AddFormationModal";
 import { BackupPanel } from "@/components/BackupPanel";
 import { BeatDock } from "@/components/BeatDock";
-import { CountInSettings } from "@/components/CountInSettings";
+import { CountInSettings, countInShown } from "@/components/CountInSettings";
 import { CountInNumber } from "@/components/CountInNumber";
 import { DancerMenu } from "@/components/DancerMenu";
 import { DancerPanelModal } from "@/components/DancerPanelModal";
@@ -32,6 +33,7 @@ import { FormationCardMenu, type CardAction } from "@/components/FormationCardMe
 import { FormationNoteModal } from "@/components/FormationNoteModal";
 import { MarkBar } from "@/components/MarkBar";
 import { MarkGlyph } from "@/components/MarkGlyph";
+import { ModeSwitch } from "@/components/ModeSwitch";
 import { MovingTag } from "@/components/MovingTag";
 import { OptionSheet } from "@/components/OptionSheet";
 import { PlaybackBeatModal, type PlaybackTab } from "@/components/PlaybackBeatModal";
@@ -67,7 +69,8 @@ import { TrackDecoder } from "@/components/TrackDecoder";
 import { VideoLayer, videoSoundOn } from "@/components/VideoLayer";
 import { ZoomValue } from "@/components/ZoomValue";
 import { shareFile } from "@/lib/exportFile";
-import { pickLocalAudio } from "@/lib/localAudio";
+import { deleteLocalAudioFile, pickLocalAudio, soundFromVideo } from "@/lib/localAudio";
+import type { StageVideo } from "@/lib/localVideo";
 import { useEditorShortcuts, type ShortcutContext } from "@/lib/pointerInput";
 import { deleteChoreography, getChoreography, type Choreography } from "@/lib/localChoreo";
 import { confirmAsk, tell } from "@/lib/dialogs";
@@ -81,7 +84,6 @@ import { useStageVideo } from "@/lib/useStageVideo";
 import { useTempoEditor, type TempoChange, type TempoPatch } from "@/lib/useTempoEditor";
 import { BEAT_DISPLAYS, SETTINGS, useSavedFlag, useSavedSetting } from "@/lib/useSavedSetting";
 import {
-  COUNT_5678,
   MARK_COLORS,
   MARK_MAX,
   MARK_SHAPES,
@@ -130,6 +132,7 @@ import {
   updateDancers,
   updateMark,
 } from "@/model/formationModel";
+import { SoundError } from "@/model/videoSound";
 import useEditorHistory from "@/model/useEditorHistory";
 
 type Formation = {
@@ -164,6 +167,18 @@ const HOLD_STEP_MS = 500;
 const JUMP_ANIM_MS = 350;
 const TWEEN_MS = 380;
 const EMPTY_IDS: string[] = [];
+
+/** 영상에서 음원을 떼지 못했을 때. quiet: 영상을 넣으면서 저절로 뗀 것이라, 소리가 없는 영상이면 알리지 않는다 */
+function tellNoSound(error: unknown, quiet = false) {
+  const reason = error instanceof SoundError ? error.reason : null;
+  if (reason === "none") {
+    if (!quiet) tell("소리가 없는 영상이에요", "소리가 있는 영상이나 음원 파일을 골라 주세요.");
+  } else if (reason === "format") {
+    tell("이 영상에서는 음원을 떼지 못해요", "폰으로 찍은 mp4 · mov 영상이면 돼요. 다른 영상을 고르거나 음원 파일을 따로 불러와 주세요.");
+  } else {
+    tell("영상에서 음원을 떼지 못했어요", "저장 공간이 넉넉한지 확인한 뒤 다시 해 주세요.");
+  }
+}
 const sortedKey = (ids: string[]) => [...ids].sort().join(",");
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
@@ -400,9 +415,12 @@ export default function EditorScreen() {
   // 사람 · 동선 끄는 중 / 머무는 시간 끄는 중 (웹 dragging: 그동안 떠 있는 선택 막대를 숨긴다. 방향 원 돌리기는 제외)
   const [dragging, setDragging] = useState(false);
 
-  // 웹 fmTools 상태 그대로 (초기값: showGhost=false, showNext=재생 모드에서만 true)
-  const [showGhost, setShowGhost] = useState(false);
-  const [showNext, setShowNext] = useState(initialMode === "play");
+  // 이전 · 다음 대형 보기: 처음 값은 웹 그대로 (다음 대형은 재생 모드에서만 켜짐).
+  // 웹은 모드를 바꿀 때마다 처음 값으로 되돌리지만, 앱은 모드마다 고른 값을 기억한다
+  const [paths, setPaths] = useState({ edit: { ghost: false, next: false }, play: { ghost: false, next: true } });
+  const { ghost: showGhost, next: showNext } = paths[mode];
+  const toggleGhost = useCallback(() => setPaths((p) => ({ ...p, [mode]: { ...p[mode], ghost: !p[mode].ghost } })), [mode]);
+  const toggleNext = useCallback(() => setPaths((p) => ({ ...p, [mode]: { ...p[mode], next: !p[mode].next } })), [mode]);
   const [snap, setSnap] = useState(true);
   const [multiSelectMode, setMultiSelectMode] = useState(false);
   const [flipped, setFlipped] = useState(false);
@@ -413,6 +431,8 @@ export default function EditorScreen() {
   const [focusMode, setFocusMode] = useState(false);
   // 가로 배치를 벗어나면 무대 손가락 기록을 비운다 (무대가 다시 그려져 끝 알림이 안 올 수 있음)
   const landLayout = landscapeStrip && !focusMode;
+  // 폰 세로: 편집 · 재생 모드가 같은 뼈대를 쓴다
+  const tall = !wide && !landscapeStrip;
   useEffect(() => {
     stageFingersRef.current.clear();
     setStageTouching(false);
@@ -533,6 +553,15 @@ export default function EditorScreen() {
     setTlDown(true);
     return () => setTlDown(before);
   }, [makeRoom]);
+  /** 영상에서 음원을 떼는 중 */
+  const [soundBusy, setSoundBusy] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   /** 영상 고를 곳 메뉴 */
   const [videoSource, setVideoSource] = useState<{ x: number; y: number } | null>(null);
   const playback = usePlayback(localAudioUri, doc ? totalDurationMs(doc) : 0, {
@@ -549,6 +578,8 @@ export default function EditorScreen() {
   const { playing, counting, waiting, timeMs } = playback;
   // 재생 함수 중 늘 같은 것만 콜백 의존성으로 (playback 객체는 그릴 때마다 새로 생긴다)
   const { seek: pbSeek, pause: pbPause, scrub: pbScrub, playNow: pbPlayNow } = playback;
+  const pauseRef = useRef(pbPause);
+  pauseRef.current = pbPause;
 
   const live = useMemo(() => (doc ? stateAt(doc, timeMs, times) : null), [doc, timeMs, times]);
   useEffect(() => {
@@ -1107,21 +1138,20 @@ export default function EditorScreen() {
     [hist, keepLatest],
   );
 
-  // 웹 switchMode 그대로: 고르기 · 메뉴를 닫고, 이전 대형은 끄고, 다음 대형은 재생 모드에서만.
-  // 전체 보기는 그대로 (웹 stageFocus 는 모드와 따로). 재생 · 편집 무대가 따로라 화면은 처음으로
+  // 웹 switchMode: 고르기 · 메뉴를 닫는다. 전체 보기는 그대로 (웹 stageFocus 는 모드와 따로).
+  // 재생 · 편집 무대 크기가 다른 배치에선 화면을 처음으로. 폰 세로는 무대가 같은 자리라 보던 화면 그대로
+  // (좌우 반전은 재생 모드에만 있어서 켜져 있으면 처음으로)
   const switchMode = useCallback(
     (nextMode: "edit" | "play") => {
-      stageView.reset();
+      if (!tall || mirrored) stageView.reset();
       setJump(null);
       setMarkMode(false);
       setSelectedIds(EMPTY_IDS);
       setDancerMenu(null);
       setPoseKey(null);
-      setShowGhost(false);
-      setShowNext(nextMode === "play");
       setMode(nextMode);
     },
-    [stageView],
+    [stageView, tall, mirrored],
   );
 
   /* 웹 fmBar: 제목 · 재생/편집 전환 · 되돌리기/다시 하기. 메모: 재생 · 끄는 프레임마다 헤더를 다시 설정하지 않게 */
@@ -1149,13 +1179,15 @@ export default function EditorScreen() {
       // 무대를 왼쪽 끝에서 끌면 뒤로 가기 쓸기와 겹친다 → 편집 화면에선 끈다 (뒤로는 위 버튼)
       gestureEnabled: false,
       headerTitle: () => (
-        <View style={styles.barTitleWrap} onStartShouldSetResponderCapture={closeMenuOnPress}>
+        <View style={[styles.barTitleWrap, tall && { maxWidth: width - BAR_SIDES }]} onStartShouldSetResponderCapture={closeMenuOnPress}>
           <Pressable onPress={() => editMode && setPrompt({ kind: "title" })} style={{ flexShrink: 1 }}>
             <Text style={styles.barTitle} numberOfLines={1}>
               {docTitle}
             </Text>
           </Pressable>
-          {editMode ? (
+          {tall ? (
+            <ModeSwitch mode={mode} onChange={switchMode} compact={width < 390} />
+          ) : editMode ? (
             <>
               <Pressable style={styles.modeBtn} onPress={() => switchMode("play")}>
                 <Ionicons name="play-circle-outline" size={14} color={colors.text} />
@@ -1180,17 +1212,18 @@ export default function EditorScreen() {
           )}
         </View>
       ),
+      // 폰 세로는 재생 모드에서도 같은 버튼을 같은 자리에 (되돌리기는 흐리게)
       headerRight: () =>
-        editMode && !focusMode ? (
+        (editMode || tall) && !focusMode ? (
           <View style={styles.barRight} onStartShouldSetResponderCapture={closeMenuOnPress}>
             <View style={styles.barGroup}>
               <Pressable
                 onPress={undo}
                 accessibilityRole="button"
                 accessibilityLabel="되돌리기"
-                disabled={!canUndo || playing}
+                disabled={!canUndo || playing || !editMode}
                 hitSlop={8}
-                style={[styles.iconBtn, (!canUndo || playing) && { opacity: 0.3 }]}
+                style={[styles.iconBtn, (!canUndo || playing || !editMode) && { opacity: 0.3 }]}
               >
                 <Ionicons name="arrow-undo" size={18} color={colors.text} />
               </Pressable>
@@ -1198,9 +1231,9 @@ export default function EditorScreen() {
                 onPress={redo}
                 accessibilityRole="button"
                 accessibilityLabel="다시 하기"
-                disabled={!canRedo || playing}
+                disabled={!canRedo || playing || !editMode}
                 hitSlop={8}
-                style={[styles.iconBtn, (!canRedo || playing) && { opacity: 0.3 }]}
+                style={[styles.iconBtn, (!canRedo || playing || !editMode) && { opacity: 0.3 }]}
               >
                 <Ionicons name="arrow-redo" size={18} color={colors.text} />
               </Pressable>
@@ -1227,7 +1260,7 @@ export default function EditorScreen() {
           </View>
         ) : null,
     }),
-    [editMode, focusMode, docTitle, wide, saveLabel, saveFailed, saveNow, undo, redo, canUndo, canRedo, playing, switchMode, closeMenuOnPress, exportButton],
+    [mode, editMode, focusMode, docTitle, wide, tall, width, saveLabel, saveFailed, saveNow, undo, redo, canUndo, canRedo, playing, switchMode, closeMenuOnPress, exportButton],
   );
 
   /* 고른 사람 막대(SelectionBar memo) 콜백: 늘 같은 함수 — 끄는 프레임마다 막대가 다시 그려지지 않게 */
@@ -1461,31 +1494,64 @@ export default function EditorScreen() {
   const addVideo = async (from: "photos" | "files") => {
     if (playing) playback.pause();
     const added = await pickVideo(from);
-    // 음원이 있으면 영상과 시작이 다를 수 있으니 바로 맞추게 한다
-    if (added && localAudioUri) setVideoSyncing(true);
+    if (!added) return;
+    // 음원이 있으면 영상과 시작이 다를 수 있으니 바로 맞추게 하고, 없으면 영상 소리를 음원으로 쓴다
+    if (localAudioUri) setVideoSyncing(true);
+    else await takeVideoSound(added, true);
+  };
+  /** 영상 소리를 떼어 이 대형의 음원으로 연결한다: BPM 찾기 · 박자 카운트 · 파형을 다른 음원과 똑같이 쓴다 */
+  const takeVideoSound = async (from: StageVideo, quiet = false) => {
+    setSoundBusy(true);
+    try {
+      const sound = await soundFromVideo(from.uri, from.name);
+      if (!mounted.current) {
+        deleteLocalAudioFile(sound.uri);
+        return;
+      }
+      linkAudio(sound);
+      // 소리가 시작하는 장면이 음원 0초. 영상 소리는 끈다 (같은 소리가 겹치지 않게)
+      patchVideo({ offsetMs: sound.startMs, sound: null });
+    } catch (error) {
+      if (mounted.current) tellNoSound(error, quiet);
+    } finally {
+      if (mounted.current) setSoundBusy(false);
+    }
+  };
+  const askVideoSound = () => {
+    if (!video || soundBusy) return;
+    if (!localAudioUri) void takeVideoSound(video);
+    else confirmAsk("음원을 바꿀까요?", "지금 연결된 음원 대신 이 영상의 소리를 써요.", "바꾸기", () => void takeVideoSound(video));
   };
   const openVideoSource = (x: number, y: number) => {
+    if (videoBusy || soundBusy) return;
     // 웹 빌드는 파일 고르기 하나뿐이다
     if (Platform.OS === "web") void addVideo("photos");
     else setVideoSource({ x, y });
   };
   const onVideoButton = (e: GestureResponderEvent) => {
-    if (videoBusy) return;
+    if (videoBusy || soundBusy) return;
     if (video) patchVideo({ hidden: !video.hidden });
     else openVideoSource(e.nativeEvent.pageX, e.nativeEvent.pageY);
   };
   const videoValue = videoBusy ? "넣는 중…" : !video ? "불러오기" : video.hidden ? "숨김" : "켜짐";
 
   /* ───────── 로컬 음원 ───────── */
+  const linkAudio = ({ uri, name }: { uri: string; name: string }) => {
+    // 고르거나 떼는 사이에 재생을 눌렀을 수도 있다
+    if (ctxRef.current.playing) pauseRef.current();
+    setLocalAudioUri(uri);
+    setLocalAudioName(name);
+  };
   const handlePickAudio = async () => {
+    if (soundBusy) return;
     try {
-      const picked = await pickLocalAudio();
-      if (!picked) return;
-      if (playing) playback.pause();
-      setLocalAudioUri(picked.uri);
-      setLocalAudioName(picked.name);
-    } catch {
-      tell("음원을 불러오지 못했어요");
+      const picked = await pickLocalAudio(() => setSoundBusy(true));
+      if (picked) linkAudio(picked);
+    } catch (error) {
+      if (error instanceof SoundError) tellNoSound(error);
+      else tell("음원을 불러오지 못했어요");
+    } finally {
+      setSoundBusy(false);
     }
   };
   const handleRemoveAudio = () => {
@@ -1616,8 +1682,7 @@ export default function EditorScreen() {
 
   const currentNote = activeFormation.note ?? "";
   const canBeatCount = Boolean(beatEnabled && doc.bpm);
-  const countUnit = canBeatCount && countInBeats ? "박" : "초";
-  const countShown = countUnit === "초" && countdownSec === COUNT_5678 ? 4 : countdownSec;
+  const { unit: countUnit, value: countShown } = countInShown(countdownSec, canBeatCount && countInBeats);
   const loopReady = playback.loop.start != null && playback.loop.end != null && playback.loop.end > playback.loop.start + 100;
   // 웹 editSelShown = stageEditable && !markMode && 고른 사람 1명 이상 && !playing
   const selShown = stageEditable && !markMode && poseIds.length > 0;
@@ -1625,14 +1690,16 @@ export default function EditorScreen() {
   const selDocked = selShown && !wide && !focusMode;
   const selFloating = selShown && (wide || focusMode) && !dragging;
   // 좁은 화면(< 600)에선 떠 있는 막대가 있을 때 줌 알약을 숨긴다 (23-mobile-selection.css)
-  const stageZoomShown = (wide || !editMode || focusMode) && !(selFloating && width < 600);
+  // 폰 세로는 두 모드 모두 무대 아래 줄에 줌이 있어, 무대 위 알약은 전체 보기에서만
+  const stageZoomShown = (wide || focusMode || (!tall && !editMode)) && !(selFloating && width < 600);
   // 폰 가로 배치 (21-landscape.css). 전체 보기는 무대만 남긴다
   const land = landLayout;
 
   // ───────── 화면 조각: 세로 폰 · PC/패드 · 폰 가로(21-landscape.css)가 같은 조각을 서로 다르게 쌓는다 ─────────
   // 웹 fmTools: 편집 모드 무대 위 도구 줄 (이전 대형 · 다음 대형 · 칸에 맞추기 · 다중 선택)
-  // 마킹 중에도 그대로 (웹 .fmTools 는 편집 모드면 늘 보임: 칸에 맞추기를 마킹 중에도 바꿀 수 있게)
-  const toolsEl = editMode && !focusMode ? (
+  // 마킹 중에도 그대로 (웹 .fmTools 는 편집 모드면 늘 보임: 칸에 맞추기를 마킹 중에도 바꿀 수 있게).
+  // 폰 세로는 웹과 달리 재생 모드에도 둔다: 앞의 셋은 같은 자리, 뒤의 둘만 모드에 따라 바뀐다
+  const toolsEl = (editMode || tall) && !focusMode ? (
     <DismissZone onDismiss={dismissSelection}>
     <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={styles.toolsScroll} contentContainerStyle={[styles.toolsRow, land && styles.toolsRowLand]}>
       <ToolToggle
@@ -1645,26 +1712,45 @@ export default function EditorScreen() {
         icon="layers-outline"
         label="이전 대형"
         on={showGhost}
-        onPress={() => setShowGhost((v) => !v)}
+        onPress={toggleGhost}
       />
       <ToolToggle
         icon="arrow-forward-circle-outline"
         label="다음 대형"
         on={showNext}
-        onPress={() => setShowNext((v) => !v)}
+        onPress={toggleNext}
       />
-      <ToolToggle
-        icon="grid-outline"
-        label="칸에 맞추기"
-        on={snap}
-        onPress={() => setSnap((v) => !v)}
-      />
-      <ToolToggle
-        icon="checkmark-done-outline"
-        label="다중 선택"
-        on={multiSelectMode}
-        onPress={() => setMultiSelectMode((v) => !v)}
-      />
+      {editMode ? (
+        <>
+          <ToolToggle
+            icon="grid-outline"
+            label="칸에 맞추기"
+            on={snap}
+            onPress={() => setSnap((v) => !v)}
+          />
+          <ToolToggle
+            icon="checkmark-done-outline"
+            label="다중 선택"
+            on={multiSelectMode}
+            onPress={() => setMultiSelectMode((v) => !v)}
+          />
+        </>
+      ) : (
+        <>
+          <ToolToggle
+            icon="swap-horizontal-outline"
+            label="좌우 반전"
+            on={mirrored}
+            onPress={() => setMirrored((m) => !m)}
+          />
+          <ToolToggle
+            icon="swap-vertical-outline"
+            label="관객 위로"
+            on={flipped}
+            onPress={() => setFlipped((f) => !f)}
+          />
+        </>
+      )}
     </ScrollView>
     </DismissZone>
   ) : null;
@@ -1715,6 +1801,7 @@ export default function EditorScreen() {
         onSyncing={setVideoSyncing}
         onPatch={patchVideo}
         onReplace={openVideoSource}
+        onTakeSound={askVideoSound}
         onRemove={removeVideo}
       >
         {view3d ? (
@@ -1829,7 +1916,7 @@ export default function EditorScreen() {
               </Text>
               {live?.moving ? <MovingTag /> : null}
             </View>
-            {!editMode ? (
+            {!editMode && !tall ? (
               <Pressable style={styles.playerMemoBtn} onPress={() => setNoteOpen(true)}>
                 <Ionicons name="chatbubble-outline" size={15} color={colors.text} />
                 {currentNote ? <View style={styles.redDot} /> : null}
@@ -1886,10 +1973,11 @@ export default function EditorScreen() {
           />
         ) : null}
 
-        {/* 지금 대형 메모 (웹 .fmStageNote): 재생 모드에선 늘, 편집 모드에선 재생 중에만.
-            좁은 화면에선 카운트와 겹치지 않게 그 아래로 */}
-        {currentNote && (playing || !editMode) && !focusMode ? (
-          <View style={[styles.stageNotePill, count != null && beatDisplay !== 3 && width < 600 && { top: 50 }]} pointerEvents="none">
+        {/* 지금 대형 메모 (웹 .fmStageNote). 웹은 편집 모드에선 재생 중에만 띄우지만, 앱은 멈춰 있을 때도 띄운다.
+            끄는 동안은 숨겨서 옮길 자리를 가리지 않게. 좁은 화면에선 카운트 자리 아래로: 숫자가 나올 때마다
+            오르내리지 않게 카운트가 켜져 있는지로 정한다 */}
+        {currentNote && !focusMode && !dragging ? (
+          <View style={[styles.stageNotePill, canBeatCount && beatDisplay !== 3 && width < 600 && { top: 50 }]} pointerEvents="none">
             <Text style={styles.stageNoteText}>{currentNote}</Text>
           </View>
         ) : null}
@@ -1900,59 +1988,35 @@ export default function EditorScreen() {
   );
 
   // 인원 · 무대 설정 · 메모 (+ 폰 줌) 줄은 마킹 중에도 그대로 (웹 .fmDeck)
-  const dancersPill = (
-    <Pressable style={styles.actionPill} onPress={() => setDancerPanelOpen(true)}>
-      <View style={styles.actionIconCircle}>
-        <Ionicons name="people-outline" size={13} color={colors.text} />
-      </View>
-      <Text style={styles.actionPillText}>인원 {doc.dancers.length}</Text>
-    </Pressable>
-  );
-  const stageSettingsPill = (
-    <Pressable style={styles.actionPill} onPress={() => setStageSettingsOpen(true)}>
-      <View style={styles.actionIconCircle}>
-        <Ionicons name="resize-outline" size={13} color={colors.text} />
-      </View>
-      <Text style={styles.actionPillText}>무대 설정</Text>
-    </Pressable>
-  );
-  const memoPill = (
-    <Pressable style={styles.actionPill} onPress={() => setNoteOpen(true)}>
-      <View style={styles.actionIconCircle}>
-        <Ionicons name="chatbubble-outline" size={13} color={colors.text} />
-      </View>
-      <Text style={styles.actionPillText}>메모</Text>
-      {currentNote ? <View style={styles.redDot} /> : null}
-    </Pressable>
-  );
+  const dancersPill = <ActionPill icon="people-outline" label={`인원 ${doc.dancers.length}`} onPress={() => setDancerPanelOpen(true)} />;
+  const stageSettingsPill = <ActionPill icon="resize-outline" label="무대 설정" onPress={() => setStageSettingsOpen(true)} />;
+  const memoPill = <ActionPill icon="chatbubble-outline" label="메모" dot={Boolean(currentNote)} onPress={() => setNoteOpen(true)} />;
   const videoPill = (
-    <Pressable
-      style={styles.actionPill}
+    <ActionPill
+      icon="videocam-outline"
+      label={videoBusy ? "영상 넣는 중…" : "영상"}
+      on={videoShown}
+      busy={videoBusy}
       onPress={onVideoButton}
-      accessibilityRole="button"
       accessibilityLabel={videoBusy ? "영상 넣는 중" : !video ? "영상 불러오기" : video.hidden ? "영상 보기" : "영상 숨기기"}
-    >
-      <View style={[styles.actionIconCircle, videoShown && styles.actionIconCircleOn]}>
-        {videoBusy ? (
-          <ActivityIndicator size={12} color={colors.text} />
-        ) : (
-          <Ionicons name="videocam-outline" size={13} color={videoShown ? colors.bg : colors.text} />
-        )}
-      </View>
-      <Text style={styles.actionPillText}>{videoBusy ? "영상 넣는 중…" : "영상"}</Text>
-    </Pressable>
+    />
   );
-  const phoneZoomBox = view3d ? null : (
+  // 3D 는 두 손가락으로 확대하므로 전체 보기만 (폰 세로)
+  const phoneZoomBox = view3d && !tall ? null : (
     <View style={styles.zoomBox}>
-      <Pressable style={styles.zoomBtn} onPress={zoomOut} accessibilityRole="button" accessibilityLabel="축소">
-        <Text style={styles.zoomBtnText}>−</Text>
-      </Pressable>
-      <Pressable onPress={stageView.reset}>
-        <ZoomValue store={stageView} style={styles.zoomVal} />
-      </Pressable>
-      <Pressable style={styles.zoomBtn} onPress={zoomIn} accessibilityRole="button" accessibilityLabel="확대">
-        <Text style={styles.zoomBtnText}>+</Text>
-      </Pressable>
+      {view3d ? null : (
+        <>
+          <Pressable style={styles.zoomBtn} onPress={zoomOut} accessibilityRole="button" accessibilityLabel="축소">
+            <Text style={styles.zoomBtnText}>−</Text>
+          </Pressable>
+          <Pressable onPress={stageView.reset}>
+            <ZoomValue store={stageView} style={styles.zoomVal} />
+          </Pressable>
+          <Pressable style={styles.zoomBtn} onPress={zoomIn} accessibilityRole="button" accessibilityLabel="확대">
+            <Text style={styles.zoomBtnText}>+</Text>
+          </Pressable>
+        </>
+      )}
       <Pressable style={styles.zoomBtn} onPress={enterFocus} accessibilityRole="button" accessibilityLabel="무대 전체 보기">
         <Ionicons name="scan-outline" size={14} color={colors.text} />
       </Pressable>
@@ -1978,16 +2042,25 @@ export default function EditorScreen() {
           {phoneZoomBox}
         </View>
       ) : (
+        /* 폰 세로 (웹과 다름): 윗줄은 두 모드가 같고 아랫줄만 바뀐다. 높이가 같아 무대 · 타임라인이 움직이지 않는다 */
         <>
           <View style={styles.actionsRow}>
             {memoPill}
             {videoPill}
-          </View>
-          <View style={styles.actionsRow}>
-            {dancersPill}
-            {stageSettingsPill}
             {phoneZoomBox}
           </View>
+          {editMode ? (
+            <View style={styles.actionsRow}>
+              {dancersPill}
+              {stageSettingsPill}
+            </View>
+          ) : (
+            <View style={styles.actionsRow}>
+              <RateQuickButton pill rate={rate} onOpen={openQuick} />
+              <LoopQuickButton pill on={playback.loop.on} onOpen={openQuick} />
+              <CountInButton pill text={countInLabel(countShown, countUnit)} on={countShown > 0} onOpen={setCountAnchor} />
+            </View>
+          )}
         </>
       )}
     </View>
@@ -2003,7 +2076,7 @@ export default function EditorScreen() {
       timeMs={timeMs}
       playing={playing}
       selectedIndex={activeIndex}
-      canEdit={!playing && !markMode}
+      canEdit={editMode && !playing && !markMode}
       loop={playback.loop}
       tempoMarks={tempoMarks}
       beatGrid={beatEnabled ? grid : null}
@@ -2020,8 +2093,9 @@ export default function EditorScreen() {
   );
 
   // 음원 버튼 글자: 못 불러왔거나 기다리는 중이면 그 상태를 (웹 AudioBar statusText)
-  const audioText =
-    playback.audioState === "error"
+  const audioText = soundBusy
+    ? "음원 떼는 중…"
+    : playback.audioState === "error"
       ? "음원을 불러오지 못했어요"
       : waiting && playback.audioState === "loading"
         ? "불러오는 중…"
@@ -2099,14 +2173,12 @@ export default function EditorScreen() {
     />
   );
 
-  // 웹 fmPlayer__transport (폰 가로에선 맨 아래 칸으로 옮겨 작게: 21-landscape.css).
-  // 좁은 세로 화면(599px 이하): 시간은 위 한 줄(양끝), 버튼은 아래 한 줄 가운데
-  const transportTwoRows = !land && width < 600;
+  // 웹 fmPlayer__transport: PC/패드 · 폰 가로 (폰 가로에선 맨 아래 칸으로 옮겨 작게: 21-landscape.css).
+  // 폰 세로는 편집 모드와 같은 재생 줄(phoneAudioDockEl)을 쓴다
   const playTransportEl = (
-    <View style={[styles.playerTransport, land && styles.playerTransportLand, transportTwoRows && styles.playerTransportRows]}>
+    <View style={[styles.playerTransport, land && styles.playerTransportLand]}>
       <Text style={[styles.playerTime, land && styles.playerTimeLand]}>{formatTime(timeMs)}</Text>
-      {transportTwoRows ? <Text style={[styles.playerTime, { color: colors.textSub }]}>{formatTime(playback.endMs)}</Text> : null}
-      <View style={[styles.playerButtons, transportTwoRows && styles.playerButtonsRow]}>
+      <View style={styles.playerButtons}>
         <RateQuickButton rate={rate} onOpen={openQuick} />
         <LoopQuickButton on={playback.loop.on} onOpen={openQuick} />
         <Pressable
@@ -2134,9 +2206,7 @@ export default function EditorScreen() {
           </Pressable>
         ) : null}
       </View>
-      {transportTwoRows ? null : (
-        <Text style={[styles.playerTime, styles.playerTimeEnd, land && styles.playerTimeLand]}>{formatTime(playback.endMs)}</Text>
-      )}
+      <Text style={[styles.playerTime, styles.playerTimeEnd, land && styles.playerTimeLand]}>{formatTime(playback.endMs)}</Text>
     </View>
   );
 
@@ -2152,7 +2222,7 @@ export default function EditorScreen() {
       </Text>
     ) : null;
 
-  // 웹 fmPlayer__settings (폰만 · PC/패드는 오른쪽 사이드바)
+  // 웹 fmPlayer__settings (폰 가로만 · PC/패드는 오른쪽 사이드바 · 폰 세로는 도구 줄)
   const playTilesEl = (
     <View style={styles.playerTilesGrid}>
       <PlayerTile
@@ -2181,14 +2251,14 @@ export default function EditorScreen() {
         label="이전 대형"
         value={showGhost ? "켜짐" : "꺼짐"}
         on={showGhost}
-        onPress={() => setShowGhost((v) => !v)}
+        onPress={toggleGhost}
       />
       <PlayerTile
         icon="arrow-forward-circle-outline"
         label="다음 대형"
         value={showNext ? "켜짐" : "꺼짐"}
         on={showNext}
-        onPress={() => setShowNext((v) => !v)}
+        onPress={toggleNext}
       />
       <PlayerTile icon="videocam-outline" label="영상" value={videoValue} on={videoShown} onPress={onVideoButton} />
     </View>
@@ -2270,95 +2340,90 @@ export default function EditorScreen() {
               {focusMode ? null : (
               /* ───────── 아래 칸: 누르면 고르기를 푼다 (웹 useDismissOutside) ───────── */
               <DismissZone onDismiss={dismissSelection}>
-              {editMode ? (
-                /* ───────── 웹 편집 모드 하단: PC/패드(wide) vs 폰(narrow) ───────── */
+              {!wide ? (
+                /* ───────── 폰 세로: 두 모드가 같은 뼈대 (웹은 재생 모드가 따로지만, 모드를 바꿔도 자리가 그대로이게) ───────── */
+                <>
+                  {actionsDeckEl}
+                  {phoneTimelineEl}
+                  {phoneAudioDockEl}
+                </>
+              ) : editMode ? (
+                /* ───────── PC/패드 편집 모드: AudioBar(quick 반복·배속 포함) → Timeline (FormationEditor.jsx 데스크톱 순서 그대로) ───────── */
                 <>
                   {actionsDeckEl}
 
-                  {wide ? (
-                    /* PC/패드: AudioBar(quick 반복·배속 포함) → Timeline (FormationEditor.jsx 데스크톱 순서 그대로) */
-                    <>
-                      <View style={[styles.audioDock, styles.audioDockWide]}>
-                        <Text style={styles.audioTime}>
-                          {formatTime(timeMs)} <Text style={styles.audioTimeTotal}>/ {formatTime(playback.endMs)}</Text>
+                  <View style={[styles.audioDock, styles.audioDockWide]}>
+                    <Text style={styles.audioTime}>
+                      {formatTime(timeMs)} <Text style={styles.audioTimeTotal}>/ {formatTime(playback.endMs)}</Text>
+                    </Text>
+
+                    <View style={styles.audioControls}>
+                      <LoopQuickButton on={playback.loop.on} onOpen={openQuick} />
+                      <Pressable
+                        style={[styles.rewindBtn, timeMs <= 0 && !playing && !counting && { opacity: 0.3 }]}
+                        disabled={timeMs <= 0 && !playing && !counting}
+                        onPress={rewind}
+                        accessibilityRole="button"
+                        accessibilityLabel="처음으로"
+                      >
+                        <Ionicons name="play-skip-back" size={16} color={colors.text} />
+                      </Pressable>
+                      <Pressable
+                        style={styles.audioPlayBtn}
+                        onPress={togglePlayOrCount}
+                        accessibilityRole="button"
+                        accessibilityLabel={playLabel}
+                      >
+                        <PlayIcon on={playing || counting} waiting={waiting} size={17} />
+                      </Pressable>
+                      <VolumeButton volume={volume} onVolume={setVolume} onOpen={openQuick} size={32} iconSize={16} />
+                      <RateQuickButton rate={rate} onOpen={openQuick} />
+                    </View>
+
+                    <View style={styles.audioRight}>
+                      <Pressable
+                        style={[styles.trackBtn, Boolean(localAudioName) && styles.trackBtnOn]}
+                        onPress={() => setPlaybackOpen("playback")}
+                      >
+                        <Ionicons name="musical-notes" size={13} color={localAudioName ? colors.text : colors.textSub} />
+                        <Text style={[styles.trackName, Boolean(localAudioName) && { color: colors.text }]} numberOfLines={1}>
+                          {audioText}
                         </Text>
+                        <Ionicons name="options-outline" size={13} color={colors.textSub} />
+                      </Pressable>
+                    </View>
+                  </View>
 
-                        <View style={styles.audioControls}>
-                          <LoopQuickButton on={playback.loop.on} onOpen={openQuick} />
-                          <Pressable
-                            style={[styles.rewindBtn, timeMs <= 0 && !playing && !counting && { opacity: 0.3 }]}
-                            disabled={timeMs <= 0 && !playing && !counting}
-                            onPress={rewind}
-                            accessibilityRole="button"
-                            accessibilityLabel="처음으로"
-                          >
-                            <Ionicons name="play-skip-back" size={16} color={colors.text} />
-                          </Pressable>
-                          <Pressable
-                            style={styles.audioPlayBtn}
-                            onPress={togglePlayOrCount}
-                            accessibilityRole="button"
-                            accessibilityLabel={playLabel}
-                          >
-                            <PlayIcon on={playing || counting} waiting={waiting} size={17} />
-                          </Pressable>
-                          <VolumeButton volume={volume} onVolume={setVolume} onOpen={openQuick} size={32} iconSize={16} />
-                          <RateQuickButton rate={rate} onOpen={openQuick} />
-                        </View>
-
-                        <View style={styles.audioRight}>
-                          <Pressable
-                            style={[styles.trackBtn, Boolean(localAudioName) && styles.trackBtnOn]}
-                            onPress={() => setPlaybackOpen("playback")}
-                          >
-                            <Ionicons name="musical-notes" size={13} color={localAudioName ? colors.text : colors.textSub} />
-                            <Text style={[styles.trackName, Boolean(localAudioName) && { color: colors.text }]} numberOfLines={1}>
-                              {audioText}
-                            </Text>
-                            <Ionicons name="options-outline" size={13} color={colors.textSub} />
-                          </Pressable>
-                        </View>
-                      </View>
-
-                      <Timeline
-                        stage={timelineDoc!.stage}
-                        dancers={timelineDoc!.dancers}
-                        formations={timelineDoc!.formations}
-                        times={timelineTimes}
-                        endMs={playback.endMs}
-                        timeMs={timeMs}
-                        playing={playing}
-                        selectedIndex={activeIndex}
-                        canEdit={!playing && !markMode}
-                        loop={playback.loop}
-                        tempoMarks={tempoMarks}
-                        beatGrid={beatEnabled ? grid : null}
-                        onSeek={scrubByUser}
-                        onSelect={selectFormation}
-                        onAdd={setAddAnchor}
-                        addDisabled={doc.formations.length >= MAX_FORMATIONS}
-                        onCardMenu={openCardMenu}
-                        onReorder={handleReorder}
-                        onHoldPreviewStart={handleHoldPreviewStart}
-                        onHoldPreview={handleHoldPreview}
-                        onHoldPreviewEnd={handleHoldPreviewEnd}
-                      />
-                    </>
-                  ) : (
-                    /* 폰: Timeline → 하단 고정 AudioBar */
-                    <>
-                      {phoneTimelineEl}
-                      {phoneAudioDockEl}
-                    </>
-                  )}
+                  <Timeline
+                    stage={timelineDoc!.stage}
+                    dancers={timelineDoc!.dancers}
+                    formations={timelineDoc!.formations}
+                    times={timelineTimes}
+                    endMs={playback.endMs}
+                    timeMs={timeMs}
+                    playing={playing}
+                    selectedIndex={activeIndex}
+                    canEdit={!playing && !markMode}
+                    loop={playback.loop}
+                    tempoMarks={tempoMarks}
+                    beatGrid={beatEnabled ? grid : null}
+                    onSeek={scrubByUser}
+                    onSelect={selectFormation}
+                    onAdd={setAddAnchor}
+                    addDisabled={doc.formations.length >= MAX_FORMATIONS}
+                    onCardMenu={openCardMenu}
+                    onReorder={handleReorder}
+                    onHoldPreviewStart={handleHoldPreviewStart}
+                    onHoldPreview={handleHoldPreview}
+                    onHoldPreviewEnd={handleHoldPreviewEnd}
+                  />
                 </>
               ) : (
-                /* ───────── 웹 재생 모드(fmPlayer) 하단: 타임라인 + 큰 가운데 재생바 (+ 폰일 때만 하단 타일) ───────── */
+                /* ───────── PC/패드 재생 모드(fmPlayer) 하단: 타임라인 + 큰 가운데 재생바 ───────── */
                 <View style={styles.playerBottom}>
                   {playTimelineEl}
                   {playTransportEl}
                   {audioNoteEl}
-                  {!wide ? playTilesEl : null}
                 </View>
               )}
               </DismissZone>
@@ -2406,14 +2471,14 @@ export default function EditorScreen() {
                 label="이전 대형"
                 value={showGhost ? "켜짐" : "꺼짐"}
                 on={showGhost}
-                onPress={() => setShowGhost((v) => !v)}
+                onPress={toggleGhost}
               />
               <PlayerTile
                 icon="arrow-forward-circle-outline"
                 label="다음 대형"
                 value={showNext ? "켜짐" : "꺼짐"}
                 on={showNext}
-                onPress={() => setShowNext((v) => !v)}
+                onPress={toggleNext}
               />
             </View>
 
@@ -2636,6 +2701,8 @@ export default function EditorScreen() {
           onPickAudio={() => void handlePickAudio()}
           onRemoveAudio={handleRemoveAudio}
           onShareAudio={() => void handleShareAudio()}
+          onVideoSound={video && !localAudioUri ? askVideoSound : null}
+          audioBusy={soundBusy}
           audioFailed={playback.audioState === "error"}
           beatEnabled={beatEnabled}
           onBeatEnabled={setBeatEnabled}
@@ -2799,6 +2866,9 @@ export default function EditorScreen() {
   );
 }
 
+/** 폰 세로 위 막대에서 제목 칸이 쓸 수 없는 폭: 뒤로 56 · 오른쪽 버튼 142 · 여백 24 */
+const BAR_SIDES = 222;
+
 function ToolToggle({
   icon,
   label,
@@ -2811,7 +2881,12 @@ function ToolToggle({
   onPress: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} style={[styles.toolToggle, on && styles.toolToggleOn]}>
+    <Pressable
+      onPress={onPress}
+      style={[styles.toolToggle, on && styles.toolToggleOn]}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+    >
       <Ionicons name={icon} size={14} color={on ? colors.bg : colors.text} />
       <Text style={[styles.toolToggleText, on && styles.toolToggleTextOn]}>{label}</Text>
     </Pressable>
@@ -3111,32 +3186,11 @@ const styles = StyleSheet.create({
   },
   stageNoteText: { color: "#fff", fontSize: 14, lineHeight: 20 },
 
-  // fmActions (11-edit-polish + 20-memo-mobile: 동그란 아이콘 배지 + 옅게 채운 알약)
+  // fmActions (버튼 모양은 ActionPill)
   actionsDeck: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 6, gap: 6, backgroundColor: colors.bg },
   // 21-landscape.css .fmActions { padding-top: 4px } (모바일 아래 2px)
   actionsDeckLand: { paddingTop: 4, paddingBottom: 2 },
   actionsRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  actionPill: {
-    position: "relative",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingLeft: 3,
-    paddingRight: 11,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    backgroundColor: "rgba(236,236,238,0.07)",
-  },
-  actionIconCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  actionIconCircleOn: { backgroundColor: colors.text },
-  actionPillText: { color: colors.text, fontSize: 12, fontWeight: "600" },
   redDot: {
     position: "absolute",
     top: 2,
@@ -3237,8 +3291,6 @@ const styles = StyleSheet.create({
   audioNote: { paddingHorizontal: 16, paddingBottom: 6, color: colors.textSub, fontSize: 12, textAlign: "center" },
   playerTimeLand: { fontSize: 13 },
   playerTimeEnd: { color: colors.textSub, textAlign: "right" },
-  playerTransportRows: { flexWrap: "wrap", rowGap: 2 },
-  playerButtonsRow: { width: "100%", justifyContent: "center" },
   playerButtons: { flexDirection: "row", alignItems: "center", gap: 8 },
   // 07-player.css .fmPlayer__side (폰 가로는 34px)
   sideBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },

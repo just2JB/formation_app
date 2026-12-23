@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";
@@ -56,7 +57,8 @@ export function OptionSheet({ title, onClose, dropTop, above, children }: Props)
       ]
     : [
         styles.sheet,
-        { maxHeight: land ? height - 8 : height * 0.86 },
+        // 아래 시스템 막대는 스크롤 밖에서 비킨다: 안(contentContainer)에 두면 넘칠 때 버튼이 막대 뒤로 지나간다
+        { paddingBottom: insets.bottom, maxHeight: land ? height - 8 : height * 0.86 + insets.bottom },
         (width >= 600 || land) && { width: land ? Math.min(560, width - 24) : 460 },
       ];
 
@@ -71,7 +73,7 @@ export function OptionSheet({ title, onClose, dropTop, above, children }: Props)
           {pop || land ? null : <View style={styles.handle} />}
           <ScrollView
             style={styles.scroll}
-            contentContainerStyle={pop ? styles.popBody : [styles.body, { paddingBottom: 12 + insets.bottom }]}
+            contentContainerStyle={pop ? styles.popBody : styles.body}
             keyboardShouldPersistTaps="handled"
           >
             {children}
@@ -93,21 +95,134 @@ export function OptionCard({ title, line = false, children }: { title: string; l
   );
 }
 
-/** 켜고 끄기 (웹 .fmPill 40×24) */
-export function PillSwitch({ label, value, onChange }: { label: string; value: boolean; onChange: (on: boolean) => void }) {
+/** 타일 줄 (웹 .fmTiles) */
+export function OptionTiles({ children }: { children: ReactNode }) {
+  return <View style={styles.tiles}>{children}</View>;
+}
+
+type TileProps = {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  value: string;
+  /** 켜져 있거나 기본값이 아니면 아이콘 칸을 채운다 */
+  active?: boolean;
+  /** 카드 아래에 설정을 펼치는 타일이면 펼쳤는지 */
+  open?: boolean;
+  /** 채우는 색 (기본 흰색) */
+  tone?: string;
+  onPress: () => void;
+};
+
+/** 동그란 아이콘 + 이름 + 지금 값 (웹 .fmTile) */
+export function OptionTile({ icon, label, value, active = false, open, tone = colors.text, onPress }: TileProps) {
   return (
     <Pressable
-      style={styles.pill}
+      style={styles.tile}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label} ${value}`}
+      aria-expanded={open}
+    >
+      {({ pressed }) => (
+        <>
+          <View
+            style={[
+              styles.tileIcon,
+              active && { backgroundColor: tone },
+              open && { boxShadow: `0 0 0 2px ${colors.surface}, 0 0 0 4px ${colors.text}` },
+              pressed && styles.tileIconPressed,
+            ]}
+          >
+            <Ionicons name={icon} size={20} color={active ? colors.bg : colors.text} />
+          </View>
+          <Text style={styles.tileLabel} numberOfLines={1}>
+            {label}
+          </Text>
+          <Text style={styles.tileValue} numberOfLines={1}>
+            {value}
+          </Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+/** 타일 아래에 펼쳐지는 설정 한 묶음 (웹 .fmOptDetail) */
+export function OptionDetail({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+  return (
+    <View style={styles.detail}>
+      <View style={styles.detailHead}>
+        <Text style={styles.detailTitle}>{title}</Text>
+        {right}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** 하나만 고르는 알약 버튼 줄 (웹 .fmChips · .fmChip--grow) */
+export function ChoiceChips<T extends number>({
+  label,
+  options,
+  value,
+  format,
+  onChange,
+}: {
+  label: string;
+  options: readonly T[];
+  value: number;
+  format: (option: T) => string;
+  onChange: (next: T) => void;
+}) {
+  return (
+    <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {options.map((option) => {
+        const on = Math.abs(option - value) < 0.005;
+        return (
+          <Pressable
+            key={option}
+            style={[styles.chip, on && styles.chipOn]}
+            onPress={() => onChange(option)}
+            accessibilityRole="radio"
+            aria-checked={on}
+          >
+            <Text style={[styles.chipText, on && { color: colors.bg }]} numberOfLines={1}>
+              {format(option)}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+type PillProps = {
+  label: string;
+  value: boolean;
+  onChange: (on: boolean) => void;
+  /** 글자 없이 스위치만 (이름은 읽어 주기만 한다) */
+  bare?: boolean;
+  /** 켜졌을 때 색 (웹 .fmPill--color · .fmPill--loop) */
+  tone?: string;
+  disabled?: boolean;
+};
+
+/** 켜고 끄기 (웹 .fmPill 40×24) */
+export function PillSwitch({ label, value, onChange, bare = false, tone, disabled = false }: PillProps) {
+  return (
+    <Pressable
+      style={[styles.pill, disabled && styles.off]}
       onPress={() => onChange(!value)}
-      hitSlop={4}
+      disabled={disabled}
+      hitSlop={bare ? 10 : 4}
       accessibilityRole="switch"
       accessibilityLabel={label}
-      accessibilityState={{ checked: value }}
+      accessibilityState={{ checked: value, disabled }}
       aria-checked={value}
     >
-      <Text style={[styles.pillText, value && { color: colors.text }]}>{label}</Text>
-      <View style={[styles.track, value && { backgroundColor: colors.text }]}>
-        <View style={[styles.thumb, value && styles.thumbOn]} />
+      {bare ? null : <Text style={[styles.pillText, value && { color: tone ?? colors.text }]}>{label}</Text>}
+      <View style={[styles.track, value && { backgroundColor: tone ?? colors.text }]}>
+        <View style={[styles.thumb, value && styles.thumbOn, value && tone != null && styles.thumbTone]} />
       </View>
     </Pressable>
   );
@@ -143,16 +258,33 @@ const styles = StyleSheet.create({
   },
   handle: { alignSelf: "center", width: 40, height: 4, marginBottom: 12, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.45)" },
   scroll: { flexGrow: 0, flexShrink: 1 },
-  body: { gap: 10, paddingHorizontal: 10 },
+  body: { gap: 10, paddingHorizontal: 10, paddingBottom: 12 },
   popBody: { paddingVertical: 4, paddingHorizontal: 6 },
   card: { paddingTop: 14, paddingHorizontal: 14, paddingBottom: 16 },
   cardSheet: { borderRadius: 16, backgroundColor: ink(0.04) },
   cardPop: {},
   cardLine: { borderTopWidth: 1, borderTopColor: ink(0.08) },
   cardTitle: { marginLeft: 2, marginBottom: 12, color: colors.text, fontSize: 15, fontWeight: "700" },
+  // .fmTiles · .fmTile
+  tiles: { flexDirection: "row", gap: 6 },
+  tile: { flex: 1, minWidth: 0, alignItems: "center", gap: 5, paddingVertical: 2 },
+  tileIcon: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: ink(0.08) },
+  tileIconPressed: { transform: [{ scale: 0.94 }] },
+  tileLabel: { maxWidth: "100%", color: colors.textSub, fontSize: 12 },
+  tileValue: { maxWidth: "100%", marginTop: -3, color: colors.text, fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  // .fmOptDetail
+  detail: { gap: 10, padding: 12, borderRadius: 14, backgroundColor: ink(0.05) },
+  detailHead: { minHeight: 24, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  detailTitle: { color: colors.text, fontSize: 13, fontWeight: "700" },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  chip: { flexGrow: 1, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, alignItems: "center", backgroundColor: ink(0.08) },
+  chipOn: { backgroundColor: colors.text },
+  chipText: { color: colors.text, fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  off: { opacity: 0.4 },
   pill: { flexDirection: "row", alignItems: "center", gap: 8 },
   pillText: { color: colors.textSub, fontSize: 13, fontWeight: "700" },
-  track: { width: 40, height: 24, borderRadius: 999, backgroundColor: colors.surface2 },
+  track: { width: 40, height: 24, borderRadius: 999, backgroundColor: ink(0.16) },
   thumb: { position: "absolute", top: 3, left: 3, width: 18, height: 18, borderRadius: 9, backgroundColor: "#fff" },
   thumbOn: { left: 19, backgroundColor: colors.bg },
+  thumbTone: { backgroundColor: "#fff" },
 });

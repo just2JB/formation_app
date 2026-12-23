@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
 import { MODAL_PROPS } from "@/lib/dialogs";
-import { useKeyboardInset, useModalFocus } from "@/lib/useKeyboardInset";
+import { useBarInsets, useKeyboardInset, useModalFocus } from "@/lib/useKeyboardInset";
 import { useSteadyInput } from "@/lib/useSteadyInput";
 
 type Props = {
@@ -21,6 +21,7 @@ export function TextPrompt({ visible, title, initial = "", placeholder, maxLengt
   const [value, setValue] = useState(initial);
   // 키보드 위 남은 자리의 가운데에 (가로 폰은 자리가 좁아 여백도 줄인다)
   const keyboard = useKeyboardInset();
+  const bars = useBarInsets();
   const { ref: inputRef, onShow, autoFocus } = useModalFocus();
   const steady = useSteadyInput(50);
   useEffect(() => {
@@ -29,7 +30,13 @@ export function TextPrompt({ visible, title, initial = "", placeholder, maxLengt
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} onShow={onShow} {...MODAL_PROPS}>
-      <View style={[styles.backdrop, keyboard > 0 && { paddingTop: 8, paddingBottom: keyboard + 8 }]}>
+      <View
+        style={[
+          styles.backdrop,
+          { paddingLeft: PAD + bars.left, paddingRight: PAD + bars.right },
+          keyboard > 0 && { paddingTop: 8, paddingBottom: keyboard + 8 },
+        ]}
+      >
         <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} />
         <View style={styles.card}>
           <Text style={styles.title}>{title}</Text>
@@ -61,8 +68,11 @@ export function TextPrompt({ visible, title, initial = "", placeholder, maxLengt
   );
 }
 
+/** 창 둘레 여백 */
+const PAD = 24;
+
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", padding: 24 },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", paddingVertical: PAD },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 20, gap: 14 },
   title: { color: colors.text, fontSize: 17, fontWeight: "700" },
   input: {

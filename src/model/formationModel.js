@@ -1753,7 +1753,7 @@ export function swapSelection(doc, index, ids) {
   return setPositions(doc, index, { [a]: { ...positions[b] }, [b]: { ...positions[a] } });
 }
 
-/** 템플릿 자리들을 center 로 옮긴다 (고른 사람들 자리 가운데에 놓을 때). 무대 밖은 안으로 */
+/** 프리셋 자리들을 center 로 옮긴다 (고른 사람들 자리 가운데에 놓을 때). 무대 밖은 안으로 */
 export function centerSpotsOn(spots, center, stage) {
   if (spots.length === 0 || !center) return spots;
   const c = {

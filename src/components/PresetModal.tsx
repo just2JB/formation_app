@@ -34,7 +34,7 @@ type Props = {
   flipped: boolean;
   /** 편집 화면이 3D 보기면 미리보기도 3D 로 시작 */
   view3d?: boolean;
-  /** 지정되면 "고른 사람 템플릿 배치" 모드 */
+  /** 지정되면 "고른 사람 프리셋 배치" 모드 */
   onlyIds?: string[] | null;
   onConfirm: (positions: Record<string, Point>) => void;
   onClose: () => void;
@@ -90,7 +90,7 @@ export function PresetModal({
   onClose,
 }: Props) {
   const { width, height, land } = useEditorLayout();
-  const { bottom: bar } = useBarInsets();
+  const bars = useBarInsets();
   // 좌우 2단은 폭으로만 (16-preset.css @media min-width: 900px — 폰 가로도 넓으면 2단)
   const wide = width >= 820;
   // 가운데 다이얼로그: 폭 600 이상 · 폰 가로 (아래 시트는 10-sheets.css @media max-width: 599px 에서만)
@@ -176,17 +176,27 @@ export function PresetModal({
   const itemTitle = item ? [item.presetLabel, item.label].filter(Boolean).join(" · ") : "—";
   const centerName = activeCenterId ? doc.dancers.find((d) => d.id === activeCenterId)?.name : null;
 
+  // 가운데 창은 시스템 막대 · 노치를 뺀 자리 안에 (안드로이드 가로 화면은 조작 막대가 옆에 온다)
+  const [padV, padH] = land ? [4, 12] : [16, 16];
+  const centerPad = {
+    paddingTop: padV + bars.top,
+    paddingBottom: padV + bars.bottom,
+    paddingLeft: padH + bars.left,
+    paddingRight: padH + bars.right,
+  };
   const dialogStyle = land
     ? {
         // 21-landscape.css .fmPreset { padding: 4px 12px } · .fmPs { width min(980px, 100%) · height min(720px, 100dvh - 24px) }
         width: Math.min(980, width - 24),
         height: Math.min(720, height - 24),
+        ...FIT,
         borderRadius: 22,
       }
     : centered
     ? {
         width: Math.min(980, width - 32),
         height: Math.min(720, height - 32),
+        ...FIT,
         borderRadius: 22,
       }
     : {
@@ -198,13 +208,13 @@ export function PresetModal({
 
   return (
     <Modal visible={visible} transparent animationType={centered ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
-      <View style={[styles.backdrop, centered ? styles.backdropCenter : styles.backdropBottom, land && styles.backdropLand]}>
+      <View style={[styles.backdrop, centered ? [styles.backdropCenter, centerPad] : styles.backdropBottom]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.dialog, dialogStyle]}>
           {/* 헤더 (.fmPs__head) */}
           <View style={styles.head}>
             <View style={styles.titleRow}>
-              <Text style={styles.title}>{onlyIds ? "고른 사람 템플릿 배치" : "프리셋으로 대형 추가"}</Text>
+              <Text style={styles.title}>{onlyIds ? "고른 사람 프리셋 배치" : "프리셋으로 대형 추가"}</Text>
               <Text style={styles.titleCount}>{joined.length}명 참여</Text>
             </View>
             <Pressable style={styles.closeBtn} onPress={onClose} hitSlop={8}>
@@ -517,7 +527,7 @@ export function PresetModal({
           )}
 
           {/* 하단 푸터 (.fmPs__foot): 취소 + 이 대형 추가 */}
-          <View style={[styles.foot, wide && styles.footWide, !centered && { paddingBottom: 12 + bar }]}>
+          <View style={[styles.foot, wide && styles.footWide, !centered && { paddingBottom: 12 + bars.bottom }]}>
             <Pressable style={[styles.footBtn, wide && styles.footBtnWide]} onPress={onClose}>
               <Text style={styles.footBtnText}>취소</Text>
             </Pressable>
@@ -543,10 +553,12 @@ export function PresetModal({
   );
 }
 
+/** 가운데 창: 여백을 뺀 자리보다 커지지 않게 */
+const FIT = { maxWidth: "100%", maxHeight: "100%" } as const;
+
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.62)" },
-  backdropCenter: { alignItems: "center", justifyContent: "center", padding: 16 },
-  backdropLand: { paddingVertical: 4, paddingHorizontal: 12 },
+  backdropCenter: { alignItems: "center", justifyContent: "center" },
   backdropBottom: { justifyContent: "flex-end" },
   dialog: {
     backgroundColor: colors.bg,

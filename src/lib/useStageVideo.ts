@@ -47,20 +47,20 @@ export function useStageVideo(choreoId: string) {
     [flush, show],
   );
 
-  /** 새 영상을 골라 넣었으면 참 */
+  /** 새로 골라 넣은 영상 (고르지 않았거나 못 넣었으면 null) */
   const pick = useCallback(
     async (from: VideoSource) => {
       try {
         const picked = await pickStageVideo(from, () => setBusy(true));
-        if (!picked) return false;
+        if (!picked) return null;
         await saveStageVideo(choreoId, picked);
         if (timer.current) clearTimeout(timer.current);
         timer.current = null;
         if (alive.current) show(picked);
-        return true;
+        return picked;
       } catch {
         tell("영상을 넣지 못했어요", "저장 공간이 넉넉한지 확인한 뒤 다시 골라 주세요.");
-        return false;
+        return null;
       } finally {
         if (alive.current) setBusy(false);
       }

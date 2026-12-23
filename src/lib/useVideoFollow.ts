@@ -99,10 +99,18 @@ export function useVideoFollow(player: VideoPlayer, ready: boolean, options: Opt
         lead = Math.min(MAX_LEAD, Math.max(0, lead - (video - at)));
       }
       const next = followStep(video, at, rate, loud);
-      if (next.seek) jump(at, t);
-      else if (next.rate !== rateNow) {
-        rateNow = next.rate;
-        player.playbackRate = next.rate;
+      if (next.seek) {
+        jump(at, t);
+        return;
+      }
+      // 들리는 것이 영상 소리뿐이면 소리 빠르기는 그대로 두고, 곡 시계를 영상 쪽으로 반씩 옮긴다
+      const half = (video - at) / 2;
+      const steady = loud && next.rate !== rate && clock.nudge(half * 1000);
+      if (steady) last.at += half;
+      const want = steady ? rate : next.rate;
+      if (want !== rateNow) {
+        rateNow = want;
+        player.playbackRate = want;
       }
     };
 

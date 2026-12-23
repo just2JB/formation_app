@@ -1,5 +1,6 @@
 import { useAudioPlayer, type AudioPlayer } from "expo-audio";
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { Platform } from "react-native";
 import type { TempoGrid } from "@/components/BeatWave";
 import { CLICK_FILE_GAIN, clickEvents, clickTrackWav, secondEvents } from "@/model/clickTrack";
 import { dropClickFile, saveClickFile } from "./clickFile";
@@ -28,6 +29,12 @@ export async function untilReady(player: AudioPlayer, limitMs = 1500) {
     // 기다리는 사이 화면을 떠나 재생기가 정리됐다
   }
 }
+
+/**
+ * 속도만 바꾸고 음높이는 그대로 둔다 (박을 맞추는 동안 박 소리가 높아졌다 낮아졌다 하지 않게).
+ * 품질 이름: 웹은 "high" 일 때만 음높이를 지키고, 아이폰은 "medium" 이 짧은 소리를 덜 뭉갠다
+ */
+const setSpeed = (player: AudioPlayer, rate: number) => player.setPlaybackRate(rate, Platform.OS === "web" ? "high" : "medium");
 
 /** 박 소리 음원 앞에 두는 조용한 부분 (첫 박보다 조금 앞에서 틀 수 있게) */
 const PRE_MS = 300;
@@ -98,7 +105,7 @@ export function useClickPlayer(options: Options) {
     if (s.timer) {
       clearTimeout(s.timer);
       s.timer = null;
-      player.setPlaybackRate(1);
+      setSpeed(player, 1);
     }
     player.muted = false;
   }, [player]);
@@ -120,7 +127,7 @@ export function useClickPlayer(options: Options) {
       const old = loaded.current.uri;
       parked.current = null;
       loaded.current = { key, uri, from: zero, rate, end: events.at(-1)?.at ?? from };
-      player.shouldCorrectPitch = false;
+      player.shouldCorrectPitch = true;
       player.replace({ uri });
       // 웹은 음원을 바꾸면 볼륨이 처음 값으로 돌아간다
       player.volume = opt.current.level / CLICK_FILE_GAIN;
@@ -271,14 +278,14 @@ export function useClickPlayer(options: Options) {
       const s = sync.current;
       const span = Math.max(SLEW_MS, Math.abs(error) / 0.6);
       const t0 = now();
-      player.setPlaybackRate(1 - error / span);
+      setSpeed(player, 1 - error / span);
       s.restAt = t0 + span + SETTLE_MS;
       s.timer = setTimeout(() => {
         s.timer = null;
         // 화면이 바빠 늦게 깨어나면 그만큼 지나치게 옮긴 것이라 되돌린다
         const over = error * (1 - (now() - t0) / span);
         if (Math.abs(over) > OK_MS) slew(over);
-        else player.setPlaybackRate(1);
+        else setSpeed(player, 1);
       }, span);
     },
     [player],

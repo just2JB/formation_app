@@ -767,6 +767,7 @@ const styles = StyleSheet.create({
     left: 4,
     bottom: 8,
     width: 48,
+    maxWidth: 48, // 웹 빌드: 한 줄 글자는 너비가 부모(1px)를 못 넘게 잡혀서 풀어 준다
     color: colors.textSub,
     fontSize: 10,
     fontVariant: ["tabular-nums"],

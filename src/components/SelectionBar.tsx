@@ -287,7 +287,7 @@ export const SelectionBar = memo(function SelectionBar({
         : `${rounded > 0 ? "시계" : "반시계"} ${Math.abs(rounded)}칸`;
 
   /* ── 버튼 (웹 BarButton) ── */
-  // '모양' 묶음: 간격 · 회전(두 명은 자리 바꾸기) · 정렬 · 템플릿(3명 이상) · 좌우 / 앞뒤 뒤집기
+  // '모양' 묶음: 간격 · 회전(두 명은 자리 바꾸기) · 정렬 · 프리셋(3명 이상) · 좌우 / 앞뒤 뒤집기
   const shapeBtns = (v: Variant): ReactNode[] => [
     <BarButton
       key="spacing"
@@ -326,7 +326,7 @@ export const SelectionBar = memo(function SelectionBar({
       on={active?.kind === "align"}
       onPress={() => toggleTool("align")}
     />,
-    count >= 3 ? <BarButton key="template" variant={v} icon="grid-outline" label="템플릿" onPress={onTemplate} /> : null,
+    count >= 3 ? <BarButton key="template" variant={v} icon="grid-outline" label="프리셋" onPress={onTemplate} /> : null,
     <BarButton
       key="flipX"
       variant={v}

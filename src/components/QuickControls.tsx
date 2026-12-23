@@ -4,10 +4,12 @@ import { Animated, BackHandler, Easing, Platform, Pressable, StyleSheet, Text, V
 import { colors, radius } from "@/lib/theme";
 import type { LoopRange } from "@/lib/usePlayback";
 import { RATE_MAX, RATE_MIN, clampRate, formatRate, formatTime } from "@/model/formationModel";
+import { ActionPill } from "./ActionPill";
 import { Slider } from "./Slider";
 
 /*
  * 재생 줄 옆 빠른 버튼: 누르면 버튼 위에 말풍선이 뜬다 (웹 QuickControls.jsx · VolumeControl.jsx).
+ * pill: 폰 세로 재생 모드의 무대 아래 줄에 놓는 모양 (인원 · 무대 설정과 같은 알약).
  * 한 번에 하나만 열리고, 바깥을 누르면 닫힌다 (누름은 막지 않는다).
  *
  * 말풍선은 버튼 안이 아니라 화면 맨 위 칸에 그린다: 안드로이드는 부모 칸 밖으로 나간 부분을 누를 수 없다.
@@ -32,15 +34,17 @@ function useAnchor(kind: QuickKind, onOpen: OnOpen) {
 }
 
 /** 구간 반복 버튼 */
-export const LoopQuickButton = memo(function LoopQuickButton({ on, onOpen }: { on: boolean; onOpen: OnOpen }) {
+export const LoopQuickButton = memo(function LoopQuickButton({ on, onOpen, pill }: { on: boolean; onOpen: OnOpen; pill?: boolean }) {
   const { ref, open } = useAnchor("loop", onOpen);
+  const a11y = `구간 반복 (${on ? "켜짐" : "꺼짐"})`;
+  if (pill) return <ActionPill ref={ref} icon="repeat" label="구간 반복" on={on} tone={colors.loop} onPress={open} accessibilityLabel={a11y} />;
   return (
     <Pressable
       ref={ref}
       style={[styles.quick, on && styles.quickLoopOn]}
       onPress={open}
       accessibilityRole="button"
-      accessibilityLabel={`구간 반복 (${on ? "켜짐" : "꺼짐"})`}
+      accessibilityLabel={a11y}
     >
       <Ionicons name="repeat" size={16} color={on ? colors.loop : colors.textSub} />
     </Pressable>
@@ -48,15 +52,17 @@ export const LoopQuickButton = memo(function LoopQuickButton({ on, onOpen }: { o
 });
 
 /** 배속 버튼 */
-export const RateQuickButton = memo(function RateQuickButton({ rate, onOpen }: { rate: number; onOpen: OnOpen }) {
+export const RateQuickButton = memo(function RateQuickButton({ rate, onOpen, pill }: { rate: number; onOpen: OnOpen; pill?: boolean }) {
   const { ref, open } = useAnchor("rate", onOpen);
+  const a11y = `배속 ${formatRate(rate)}`;
+  if (pill) return <ActionPill ref={ref} icon="speedometer-outline" label={a11y} on={rate !== 1} onPress={open} />;
   return (
     <Pressable
       ref={ref}
       style={[styles.quick, rate !== 1 && styles.quickOn]}
       onPress={open}
       accessibilityRole="button"
-      accessibilityLabel={`배속 ${formatRate(rate)}`}
+      accessibilityLabel={a11y}
     >
       <Text style={[styles.quickText, rate !== 1 && { color: colors.text }]}>{formatRate(rate)}</Text>
     </Pressable>
@@ -68,19 +74,26 @@ export const CountInButton = memo(function CountInButton({
   text,
   on,
   onOpen,
+  pill,
 }: {
   text: string;
   on: boolean;
   onOpen: (anchor: QuickAnchor) => void;
+  pill?: boolean;
 }) {
   const ref = useRef<ComponentRef<typeof View>>(null);
+  const open = () => ref.current?.measure((_x, _y, width, _h, left, top) => onOpen({ left, top, width }));
+  const a11y = `시작 카운트 설정 (${text})`;
+  if (pill) {
+    return <ActionPill ref={ref} icon="stopwatch-outline" label={on ? `카운트 ${text}` : "시작 카운트"} on={on} onPress={open} accessibilityLabel={a11y} />;
+  }
   return (
     <Pressable
       ref={ref}
       style={[styles.quick, styles.countIn, on && styles.quickOn]}
-      onPress={() => ref.current?.measure((_x, _y, width, _h, left, top) => onOpen({ left, top, width }))}
+      onPress={open}
       accessibilityRole="button"
-      accessibilityLabel={`시작 카운트 설정 (${text})`}
+      accessibilityLabel={a11y}
     >
       <Ionicons name="stopwatch-outline" size={16} color={on ? colors.text : colors.textSub} />
       {on ? <Text style={[styles.quickText, { color: colors.text }]}>{text}</Text> : null}

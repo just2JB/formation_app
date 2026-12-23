@@ -15,7 +15,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { colors } from "@/lib/theme";
-import { useKeyboardInset } from "@/lib/useKeyboardInset";
+import { useBarInsets, useKeyboardInset } from "@/lib/useKeyboardInset";
 import { useSteadyInput } from "@/lib/useSteadyInput";
 import { DANCER_COLORS, NAME_MAX } from "@/model/formationModel";
 import type { Dancer } from "./Stage";
@@ -50,6 +50,7 @@ const MENU_MIN_H = 250;
 export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove, onPose3d }: Props) {
   const { width: W, height: H } = useWindowDimensions();
   const keyboard = useKeyboardInset();
+  const bars = useBarInsets();
   const boxRef = useRef<ComponentRef<typeof View>>(null);
   const layerRef = useRef<ComponentRef<typeof View>>(null);
   // 부모 칸(헤더 아래)의 자리. 재기 전엔 그리지 않는다.
@@ -126,21 +127,22 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
 
   if (count === 0) return null;
   const sharedColor = dancers.every((d) => d.color === dancers[0].color) ? dancers[0].color : null;
-  const width = Math.min(MENU_W, root.w - EDGE * 2);
-  const left = Math.min(Math.max(EDGE, x - width / 2), root.w - width - EDGE);
+  // 부모 칸은 시스템 막대 밑까지 닿으므로 여기서 비킨다 (안드로이드 가로 화면은 조작 막대가 옆에 온다)
+  const width = Math.min(MENU_W, root.w - bars.left - bars.right - EDGE * 2);
+  const left = Math.min(Math.max(EDGE + bars.left, x - width / 2), root.w - width - EDGE - bars.right);
   // 손가락에 가리지 않게 누른 곳 위로, 자리가 없으면 아래로 (웹: y > window.innerHeight * 0.45)
   const above = y > (root.top + root.h) * 0.45;
   const pressY = y - root.top;
   // 키보드가 올라오면 그 위로 (네이티브: 웹은 Keyboard 이벤트가 없어 늘 0)
-  const floor = keyboard > 0 ? keyboard + EDGE : EDGE;
+  const floor = (keyboard > 0 ? keyboard : bars.bottom) + EDGE;
   const avail = root.h - floor - EDGE;
-  const room = keyboard > 0 ? avail : above ? pressY - 16 - EDGE : root.h - pressY - 16 - EDGE;
+  const room = keyboard > 0 ? avail : above ? pressY - 16 - EDGE : root.h - pressY - 16 - floor;
   const maxHeight = Math.min(avail, Math.max(MENU_MIN_H, room));
   // 웹은 넘쳐도 그대로 두지만, 앱은 헤더 뒤 · 화면 밖으로 잘리므로 칸 안으로 당긴다
   const place =
     keyboard > 0 || above
       ? { bottom: Math.max(floor, Math.min(above ? root.h - pressY + 16 : 0, root.h - EDGE - maxHeight)) }
-      : { top: Math.max(EDGE, Math.min(pressY + 16, root.h - EDGE - maxHeight)) };
+      : { top: Math.max(EDGE, Math.min(pressY + 16, root.h - floor - maxHeight)) };
 
   return (
     <View ref={layerRef} style={styles.layer} onLayout={measure}>
