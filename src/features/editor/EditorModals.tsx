@@ -23,8 +23,8 @@ import { AddFormationModal } from "./panels/AddFormationModal";
 import { BackupPanel } from "./panels/BackupPanel";
 import { DancerPanelModal } from "./panels/DancerPanelModal";
 import { FormationNoteModal } from "./panels/FormationNoteModal";
-import { PresetModal } from "./panels/PresetModal";
 import { StageSettingsModal } from "./panels/StageSettingsModal";
+import { PresetModal } from "./preset/PresetModal";
 import { MarkGlyph } from "./stage/MarkGlyph";
 import { FormationCardMenu } from "./timeline/FormationCardMenu";
 

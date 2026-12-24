@@ -4,13 +4,14 @@ import { useEvent } from "@/lib/hooks/useEvent";
 import { colors } from "@/lib/theme";
 import type { XY } from "@/model/types";
 import { LiveBeat, onFirstBeat } from "./beat/LiveBeat";
-import { FocusName, FocusPlay } from "./FocusOverlay";
+import { FOCUS_LIFT, FocusName, FocusPlay } from "./FocusOverlay";
 import type { EditorState } from "./hooks/useEditor";
 import { CountInNumber } from "./playback/CountInNumber";
 import { Stage } from "./stage/Stage";
+import { StageZoom } from "./stage/StageZoom";
 import type { Flash } from "./stage/useStageFrame";
 import { Formation3DView } from "./stage3d/Formation3DView";
-import { NowName, NowNote, StageZoom } from "./StageInfo";
+import { NowName, NowNote } from "./StageInfo";
 import type { MemoButton } from "./types";
 import { VideoLayer } from "./video/VideoLayer";
 
@@ -181,7 +182,13 @@ export function StagePane({ editor, posePanel, memo, floatingBar }: Props) {
 
         {/* 폰 세로는 무대 아래 줄에 있어 전체 보기에서만. 좁은 화면에서는 떠 있는 막대에 자리를 내준다 */}
         {(wide || full || (!tall && !editMode)) && !(floatingBar && narrow) ? (
-          <StageZoom view={stageView} flat={!view.view3d} full={full} onToggleFull={full ? exitFull : enterFull} />
+          <StageZoom
+            view={stageView}
+            flat={!view.view3d}
+            full={full}
+            lift={full ? FOCUS_LIFT : undefined}
+            onFull={full ? exitFull : enterFull}
+          />
         ) : null}
 
         {floatingBar}

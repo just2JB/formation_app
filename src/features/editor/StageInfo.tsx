@@ -2,9 +2,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
-import { FOCUS_LIFT } from "./FocusOverlay";
-import { STAGE_ZOOM_STEP, type StageViewStore } from "./stage/stageView";
-import { ZoomValue } from "./stage/ZoomValue";
 import { MovingTag } from "./timeline/MovingTag";
 import type { MemoButton } from "./types";
 
@@ -48,42 +45,6 @@ export const NowNote = memo(function NowNote({ text, low }: { text: string; low:
   return (
     <View style={[styles.note, low && { top: 50 }]} pointerEvents="none">
       <Text style={styles.noteText}>{text}</Text>
-    </View>
-  );
-});
-
-type ZoomProps = {
-  view: StageViewStore;
-  /** 3D 는 두 손가락으로 확대하고 숫자가 없다: 전체 보기만 */
-  flat: boolean;
-  full: boolean;
-  onToggleFull: () => void;
-};
-
-/** 무대 오른쪽 아래: 확대 · 축소와 전체 보기. 숫자를 누르면 처음 화면으로 (웹 .fmZoom) */
-export const StageZoom = memo(function StageZoom({ view, flat, full, onToggleFull }: ZoomProps) {
-  return (
-    <View style={[styles.zoom, full && { bottom: FOCUS_LIFT }]}>
-      {flat ? (
-        <>
-          <Pressable style={styles.zoomBtn} onPress={() => view.zoomBy(1 / STAGE_ZOOM_STEP)} accessibilityLabel="축소">
-            <Ionicons name="remove" size={16} color={colors.text} />
-          </Pressable>
-          <Pressable style={styles.zoomValueBtn} onPress={view.reset} accessibilityHint="무대 전체 보기">
-            <ZoomValue store={view} style={styles.zoomValue} />
-          </Pressable>
-          <Pressable style={styles.zoomBtn} onPress={() => view.zoomBy(STAGE_ZOOM_STEP)} accessibilityLabel="확대">
-            <Ionicons name="add" size={16} color={colors.text} />
-          </Pressable>
-        </>
-      ) : null}
-      <Pressable
-        style={[styles.zoomBtn, full && styles.zoomBtnOn]}
-        onPress={onToggleFull}
-        accessibilityLabel={full ? "원래 화면으로" : "무대 전체 보기"}
-      >
-        <Ionicons name={full ? "contract-outline" : "scan-outline"} size={15} color={full ? colors.bg : colors.text} />
-      </Pressable>
     </View>
   );
 });
@@ -135,27 +96,4 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   noteText: { color: "#fff", fontSize: 14, lineHeight: 20 },
-  zoom: {
-    position: "absolute",
-    right: 6,
-    bottom: 6,
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 2,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.surface2,
-  },
-  zoomBtn: { width: 30, height: 30, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  zoomBtnOn: { backgroundColor: colors.text, borderRadius: radius.pill },
-  zoomValueBtn: { height: 30, justifyContent: "center", borderRadius: radius.pill },
-  zoomValue: {
-    minWidth: 48,
-    paddingHorizontal: 4,
-    color: colors.text,
-    fontSize: 12,
-    fontVariant: ["tabular-nums"],
-    textAlign: "center",
-  },
 });
