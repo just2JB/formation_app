@@ -8,7 +8,7 @@ import { useLatest } from "@/lib/hooks/useLatest";
 import { usePan } from "@/lib/hooks/usePan";
 import type { StageVideo } from "@/lib/storage/localVideo";
 import { colors } from "@/lib/theme";
-import { dragSplit, floatRect, moveFloat, resizeFloat, splitKey, splitRects, videoSoundOn } from "@/model/stageVideo";
+import { buttonRoom, dragSplit, floatRect, moveFloat, resizeFloat, splitKey, splitRects, videoSoundOn } from "@/model/stageVideo";
 import type { Ticker } from "@/model/ticker";
 import type { PlaybackClock } from "../playback/usePlayback";
 import { useVideoView, type VideoSide, type VideoView } from "./useVideoView";
@@ -165,6 +165,18 @@ function Placed(props: PlacedProps) {
 
   const menuItems = (): PopMenuItem[] => [
     { key: "sync", icon: "timer-outline", label: "영상 맞추기", onPress: () => onSyncing(true) },
+    // 창이 좁아 버튼으로 두지 못한 것
+    ...(buttonRoom(rect.width) < 2
+      ? [
+          {
+            key: "loud",
+            icon: soundOn ? ("volume-mute-outline" as const) : ("volume-medium-outline" as const),
+            label: soundOn ? "영상 소리 끄기" : "영상 소리 켜기",
+            onPress: onSound,
+          },
+          { key: "hide", icon: "eye-off-outline" as const, label: "영상 숨기기", onPress: onHide },
+        ]
+      : []),
     { key: "float", glyph: <VideoLayoutGlyph place="float" />, label: "띄워 보기", checked: floating, onPress: () => place("float") },
     ...SIDES.map(([key, label]) => ({
       key,

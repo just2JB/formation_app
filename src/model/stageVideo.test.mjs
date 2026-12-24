@@ -5,6 +5,7 @@ import {
   SPLIT_BAR,
   SPLIT_MAX,
   SPLIT_MIN,
+  buttonRoom,
   cleanVideo,
   cleanVideoView,
   dragSplit,
@@ -88,6 +89,17 @@ describe("떠 있는 창", () => {
     const a = floatRect(HOST, small, 9 / 16);
     const b = floatRect(HOST, resizeFloat(HOST, small, 9 / 16, a.width + 10), 9 / 16);
     near(b.width, a.width + 10, 0.5);
+  });
+});
+
+describe("창 위 버튼", () => {
+  it("폭에 들어가는 만큼만, 아무리 좁아도 하나는 둔다", () => {
+    assert.equal(buttonRoom(36), 1);
+    assert.equal(buttonRoom(77), 1);
+    assert.equal(buttonRoom(78), 2);
+    assert.equal(buttonRoom(113), 2);
+    assert.equal(buttonRoom(114), 3);
+    assert.equal(buttonRoom(600), 3);
   });
 });
 

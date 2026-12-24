@@ -128,6 +128,9 @@ export function resizeFloat(host, view, aspect, width, anchor = { x: 0, y: 0 }) 
   );
 }
 
+/** 창 위쪽 줄에 들어가는 버튼 수 (버튼 30 · 사이와 가장자리 6). 가로 폰의 세로 영상처럼 좁으면 하나만 들어간다 */
+export const buttonRoom = (width) => clamp(Math.floor((width - 6) / 36), 1, 3);
+
 /** 이 칸에서 쓰는 나눠 보기 설정 이름 */
 export const splitKey = (host) => (host.w > host.h ? "wide" : "tall");
 

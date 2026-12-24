@@ -8,6 +8,7 @@ import { usePan } from "@/lib/hooks/usePan";
 import { useVideoFile } from "@/lib/media/useVideoFile";
 import type { StageVideo } from "@/lib/storage/localVideo";
 import { colors } from "@/lib/theme";
+import { buttonRoom } from "@/model/stageVideo";
 import type { PlaybackClock } from "../playback/usePlayback";
 import { useVideoFollow } from "./useVideoFollow";
 
@@ -42,7 +43,12 @@ type Props = {
 /** 버튼을 보여 주는 시간 */
 const CONTROLS_MS = 3500;
 /** 이만큼 움직이기 전까지는 누르기로 본다 (px) */
-const SLOP = 6;
+const SLOP = 8;
+/** 버튼에 댄 손가락은 이만큼 끌어야 창이 움직인다 */
+const BUTTON_SLOP = 12;
+/** 모서리 손잡이 크기. 낮은 창에서는 위쪽 버튼을 덮지 않게 줄인다 */
+const GRIP = 40;
+const GRIP_MIN = 20;
 
 /** 웹 빌드에서 창을 끌 때 글자 선택 · 스크롤을 막는다 */
 const WEB_GRAB = Platform.OS === "web" ? ({ touchAction: "none", userSelect: "none", cursor: "grab" } as unknown as ViewStyle) : null;
@@ -156,10 +162,16 @@ export const VideoWindow = memo(function VideoWindow({
   /* ───────── 끌기 ───────── */
   const start = useRef({ moved: false, spread: 0 });
   const body = usePan({
+    onStartShouldSetPanResponderCapture: () => {
+      // 누르는 도중에 버튼이 사라지지 않게 처음부터 다시 센다
+      if (controls.on) showControls(true);
+      return false;
+    },
     // 버튼 위에서 시작해도 끌면 창이 움직인다
-    onMoveShouldSetPanResponderCapture: (_e, g) => floating && Math.hypot(g.dx, g.dy) > SLOP,
-    onPanResponderGrant: () => {
-      start.current = { moved: false, spread: 0 };
+    onMoveShouldSetPanResponderCapture: (_e, g) => floating && Math.hypot(g.dx, g.dy) > BUTTON_SLOP,
+    onPanResponderGrant: (_e, g) => {
+      // 버튼에서 가져왔으면 (이미 움직인 자리가 있다) 바로 끄는 중이다
+      start.current = { moved: g.moveX !== 0 || g.moveY !== 0, spread: 0 };
     },
     onPanResponderMove: (e, g) => {
       if (!floating) return;
@@ -185,6 +197,8 @@ export const VideoWindow = memo(function VideoWindow({
     onPanResponderTerminate: onDragEnd,
   });
 
+  const room = buttonRoom(rect.width);
+  const grip = Math.min(GRIP, Math.max(GRIP_MIN, rect.height - 42));
   const note = state === "error" ? "영상을 재생하지 못했어요.\n다른 영상을 골라 주세요." : where === "before" ? "영상 시작 전" : where === "after" ? "영상 끝" : null;
 
   return (
@@ -201,27 +215,36 @@ export const VideoWindow = memo(function VideoWindow({
 
       {controls.on || state === "error" ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-          <View style={styles.topRow} pointerEvents="box-none">
-            <RoundButton label="영상 숨기기" onPress={onHide}>
-              <Ionicons name="close" size={16} color={colors.text} />
-            </RoundButton>
-            <View style={styles.fill} pointerEvents="none" />
-            <RoundButton label={floating ? "나눠 보기" : "띄워 보기"} onPress={press(onSwitch)}>
-              {switchGlyph}
-            </RoundButton>
+          {/* 좁은 창에서 빠지는 버튼은 메뉴 안에 있다 (VideoLayer) */}
+          <View style={[styles.topRow, room === 1 && styles.topRowOne]} pointerEvents="box-none">
+            {room > 1 ? (
+              <>
+                <RoundButton label="영상 숨기기" onPress={onHide}>
+                  <Ionicons name="close" size={16} color={colors.text} />
+                </RoundButton>
+                <View style={styles.fill} pointerEvents="none" />
+              </>
+            ) : null}
+            {room > 2 ? (
+              <RoundButton label={floating ? "나눠 보기" : "띄워 보기"} onPress={press(onSwitch)}>
+                {switchGlyph}
+              </RoundButton>
+            ) : null}
             <RoundButton label="영상 메뉴" onPress={(x, y) => press(() => onMenu(x, y))()}>
               <Ionicons name="ellipsis-horizontal" size={16} color={colors.text} />
             </RoundButton>
           </View>
-          <View style={styles.bottomRow} pointerEvents="box-none">
-            <RoundButton label={muted ? "영상 소리 켜기" : "영상 소리 끄기"} onPress={press(onSound)}>
-              <Ionicons name={muted ? "volume-mute" : "volume-medium"} size={15} color={colors.text} />
-            </RoundButton>
-          </View>
+          {room > 1 ? (
+            <View style={styles.bottomRow} pointerEvents="box-none">
+              <RoundButton label={muted ? "영상 소리 켜기" : "영상 소리 끄기"} onPress={press(onSound)}>
+                <Ionicons name={muted ? "volume-mute" : "volume-medium"} size={15} color={colors.text} />
+              </RoundButton>
+            </View>
+          ) : null}
         </View>
       ) : null}
       {floating ? (
-        <View style={styles.corner} {...corner} accessibilityLabel="영상 크기 조절">
+        <View style={[styles.corner, { width: grip, height: grip }]} {...corner} accessibilityLabel="영상 크기 조절">
           {controls.on ? <View style={styles.cornerMark} /> : null}
         </View>
       ) : null}
@@ -265,10 +288,11 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   topRow: { position: "absolute", top: 6, left: 6, right: 6, flexDirection: "row", gap: 6 },
+  topRowOne: { left: 0, right: 0, justifyContent: "center" },
   bottomRow: { position: "absolute", left: 6, bottom: 6, flexDirection: "row", gap: 6 },
   btn: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.6)" },
   btnOn: { backgroundColor: "rgba(60,60,64,0.9)" },
-  corner: { position: "absolute", right: 0, bottom: 0, width: 40, height: 40 },
+  corner: { position: "absolute", right: 0, bottom: 0 },
   cornerMark: {
     position: "absolute",
     right: 8,
