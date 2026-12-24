@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formationTimes } from "./formationModel.js";
-import { createStageFrames, fixedFrames, spotKey, spotOf } from "./stageFrames.js";
+import { createStageFrames, fixedFrames, spotKey, spotOf, stageTrails } from "./stageFrames.js";
 import { createTicker } from "./ticker.js";
 
 const doc = {
@@ -66,4 +66,38 @@ test("미리보기 자리는 움직이지 않는다", () => {
   assert.equal(frames.get(), frames.get());
   assert.equal(frames.get().positions, positions);
   frames.subscribe(() => {})();
+});
+
+const [a, b, c] = doc.formations.map((f) => f.positions);
+const trailsAt = (t, rest = {}) =>
+  stageTrails({ formations: doc.formations, spot: spotOf(spotKey(doc, t, times)), showGhost: true, showNext: true, ...rest });
+
+test("멈춰 있으면 이전 대형에서 온 길과 다음 대형으로 갈 길을 준다", () => {
+  const trails = trailsAt(6000);
+  assert.equal(trails.ghost, a);
+  assert.equal(trails.next, c);
+  assert.equal(trails.nextFrom, null);
+  assert.equal(trailsAt(1000).ghost, null);
+  assert.equal(trailsAt(11000).next, null);
+});
+
+test("이동 중이면 지금 가는 길만 준다", () => {
+  const trails = trailsAt(4100);
+  assert.equal(trails.ghost, null);
+  assert.equal(trails.nextFrom, a);
+  assert.equal(trails.next, b);
+});
+
+test("누른 대형으로 옮겨 가는 동안은 떠난 자리만 준다", () => {
+  const from = { p: { x: 9, y: 9 } };
+  const trails = trailsAt(6000, { jump: { kind: "jump", from, curves: null, progress: createTicker(0) } });
+  assert.equal(trails.ghost, from);
+  assert.equal(trails.next, null);
+  assert.equal(trails.curves, null);
+});
+
+test("꺼 둔 동선은 주지 않는다", () => {
+  const trails = trailsAt(6000, { showGhost: false, showNext: false });
+  assert.equal(trails.ghost, null);
+  assert.equal(trails.next, null);
 });

@@ -2,13 +2,14 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "@/lib/theme";
-import { RATE_MAX, RATE_MIN, RATE_PRESETS, RATE_STEP, clampRate, countInLabel, formatRate, formatTime } from "@/model/formationModel";
+import { shownCountIn } from "@/model/countIn";
+import { RATE_MAX, RATE_MIN, RATE_PRESETS, RATE_STEP, clampRate, formatRate, formatTime } from "@/model/formationModel";
 import type { LoopRange } from "@/model/loop";
 import { ActionButton, IconButton } from "../ui/OptionButtons";
 import { ChoiceChips, OptionCard, OptionDetail, OptionTile, OptionTiles, PillSwitch } from "../ui/OptionSheet";
 import { Slider } from "../ui/Slider";
 import { CloudAudioCard, type CloudAudioProps } from "./CloudAudioCard";
-import { CountInSettings, countInShown } from "./CountInSettings";
+import { CountInSettings } from "./CountInSettings";
 
 export type PlaybackCardsProps = {
   rate: number;
@@ -55,7 +56,7 @@ export function PlaybackCards(p: PlaybackCardsProps) {
   const loopReady = loop.start != null && loop.end != null && loop.end > loop.start + 100;
   const loopOn = loop.on && loopReady;
   const canBeatCount = p.beatEnabled && p.bpmNow != null;
-  const count = countInShown(p.countdownSec, canBeatCount && p.countInBeats);
+  const count = shownCountIn(p.countdownSec, canBeatCount && p.countInBeats);
 
   return (
     <>
@@ -81,8 +82,8 @@ export function PlaybackCards(p: PlaybackCardsProps) {
           <OptionTile
             icon="stopwatch-outline"
             label="시작 카운트"
-            value={countInLabel(count.value, count.unit)}
-            active={count.value > 0}
+            value={count.text}
+            active={count.on}
             open={detail === "count"}
             onPress={() => toggle("count")}
           />

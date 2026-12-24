@@ -87,3 +87,26 @@ export function createStageFrames({ doc, times, time, index, follow, motion = nu
     },
   };
 }
+
+/**
+ * 무대에 그릴 앞뒤 대형의 동선.
+ * ghost: 이전 대형 자리 (거기서 curves 로 온다) · next: 다음 대형 자리 (nextCurves 로 간다)
+ * 이동 중이면 그 이동의 출발(nextFrom)과 도착을 next 로 보인다. 누른 대형으로 옮겨 가는 동안(jump)은 떠난 자리만.
+ * @param {{
+ *   formations: { positions: Positions, curves?: Record<string, CurveBend> }[],
+ *   spot: Spot, jump?: StageMotion | null, showGhost: boolean, showNext: boolean,
+ * }} options
+ */
+export function stageTrails({ formations, spot, jump = null, showGhost, showNext }) {
+  const now = formations[spot.index];
+  const left = spot.moving && !jump ? (formations[spot.index - 1]?.positions ?? null) : null;
+  const goal = !showNext || jump ? null : left ? now : (formations[spot.index + 1] ?? null);
+  const came = jump ? jump.from : spot.moving ? null : (formations[spot.index - 1]?.positions ?? null);
+  return {
+    ghost: showGhost ? came : null,
+    curves: jump ? null : (now.curves ?? null),
+    next: goal?.positions ?? null,
+    nextFrom: goal ? left : null,
+    nextCurves: goal?.curves ?? null,
+  };
+}

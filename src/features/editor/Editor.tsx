@@ -43,6 +43,7 @@ import {
 import type { StageVideo } from "@/lib/storage/localVideo";
 import { BEAT_DISPLAYS, SETTINGS, useSavedFlag, useSavedSetting } from "@/lib/storage/useSavedSetting";
 import { colors, radius } from "@/lib/theme";
+import { shownCountIn } from "@/model/countIn";
 import {
   MARK_COLORS,
   MARK_MAX,
@@ -54,7 +55,6 @@ import {
   addDancers,
   addMark,
   clampToStage,
-  countInLabel,
   duplicateFormation,
   formationLabel,
   formationTimes,
@@ -115,7 +115,7 @@ import { PresetModal } from "./panels/PresetModal";
 import { SelectionBar } from "./panels/SelectionBar";
 import { StageSettingsModal } from "./panels/StageSettingsModal";
 import { CountInNumber } from "./playback/CountInNumber";
-import { CountInSettings, countInShown } from "./playback/CountInSettings";
+import { CountInSettings } from "./playback/CountInSettings";
 import { PlayIcon } from "./playback/PlayIcon";
 import {
   CountInButton,
@@ -1697,7 +1697,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
   /** 보기만 하는 사람에게는 메모가 있을 때만 */
   const memoShown = canEdit || Boolean(currentNote);
   const canBeatCount = Boolean(beatEnabled && doc.bpm);
-  const { unit: countUnit, value: countShown } = countInShown(countdownSec, canBeatCount && countInBeats);
+  const countIn = shownCountIn(countdownSec, canBeatCount && countInBeats);
   const loopReady = playback.loop.start != null && playback.loop.end != null && playback.loop.end > playback.loop.start + 100;
   // 웹 editSelShown = stageEditable && !markMode && 고른 사람 1명 이상 && !playing
   const selShown = stageEditable && !markMode && poseIds.length > 0;
@@ -2073,7 +2073,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
             <View style={styles.actionsRow}>
               <RateQuickButton pill rate={rate} onOpen={openQuick} />
               <LoopQuickButton pill on={playback.loop.on} onOpen={openQuick} />
-              <CountInButton pill text={countInLabel(countShown, countUnit)} on={countShown > 0} onOpen={setCountAnchor} />
+              <CountInButton pill text={countIn.text} on={countIn.on} onOpen={setCountAnchor} />
             </View>
           )}
         </>
@@ -2208,7 +2208,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
           <PlayIcon on={playing || counting} waiting={waiting} size={land ? 20 : 24} />
         </Pressable>
         <VolumeButton volume={volume} onVolume={setVolume} onOpen={openQuick} size={land ? 34 : 40} iconSize={land ? 16 : 18} />
-        <CountInButton text={countInLabel(countShown, countUnit)} on={countShown > 0} onOpen={setCountAnchor} />
+        <CountInButton text={countIn.text} on={countIn.on} onOpen={setCountAnchor} />
         {!wide ? (
           <Pressable style={[styles.sideBtn, styles.sideBtnLand]} onPress={() => setPlaybackOpen("playback")}>
             <Ionicons name="options-outline" size={18} color={colors.textSub} />

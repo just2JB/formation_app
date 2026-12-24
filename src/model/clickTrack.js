@@ -3,13 +3,13 @@
  * 웹은 Web Audio 로 박마다 소리를 예약하지만 expo-audio 에는 예약이 없다.
  * 그래서 박 소리만 담은 음원(WAV)을 만들어 두 번째 재생기로 음악과 나란히 튼다.
  */
-import { COUNT_5678, countInLength, gridCount, gridIndexAt, gridTime } from "./formationModel.js";
+import { gridCount, gridIndexAt, gridTime } from "./formationModel.js";
 
 export const CLICK_SAMPLE_RATE = 22050;
 /** 파일에는 두 배로 크게 담고 재생기 볼륨을 절반으로 쓴다 (작은 소리의 잡음을 줄인다) */
 export const CLICK_FILE_GAIN = 2;
 
-/** 웹 FormationEditor.jsx beep() 그대로: count 카운트 · go 마지막 카운트 · tick 박 · accent 8카운트의 1박 */
+/** count 카운트 · go 마지막 카운트 · tick 박 · accent 8카운트의 1박 (웹 clicks.js 와 같은 소리) */
 const SOUNDS = {
   count: { hz: 880, sec: 0.16, peak: 0.45, triangle: false },
   go: { hz: 1320, sec: 0.16, peak: 0.45, triangle: false },
@@ -36,50 +36,6 @@ export function clickSound(kind) {
   }
   cache[kind] = out;
   return out;
-}
-
-/**
- * 박자로 세는 시작 카운트 계획 (웹 planCountIn). 셀 수 없으면 null.
- * from: 음악을 틀 위치 · countIn: 셀 박 (앞에 셀 박이 없으면 null → 그냥 from 부터)
- */
-export function planCountIn({ grid, startAt, endMs, option }) {
-  if (!grid || option <= 0) return null;
-  let start = startAt;
-  let index = gridIndexAt(start, grid);
-  if (gridTime(index + 1, grid) - start < start - gridTime(index, grid)) index += 1;
-  while (gridTime(index, grid) < 0) index += 1;
-  const snapped = gridTime(index, grid);
-  if (snapped < endMs) start = snapped;
-  else index = gridIndexAt(start, grid);
-  let first = index - countInLength(option);
-  // 5·6·7·8: 시작 위치 앞의 5박부터 8까지 센다
-  let fromFive = false;
-  if (option === COUNT_5678) {
-    // 5~8 네 박을 다 셀 수 있게 시작보다 4박 이상 앞의 5박 (6·7·8박에서 시작하면 한 마디 앞)
-    let five = index - 4;
-    while (five >= index - 11 && gridCount(five, grid).beat !== 5) five -= 1;
-    if (five >= index - 11 && gridTime(five, grid) >= 0 && gridCount(five + 3, grid).beat === 8) {
-      first = five;
-      fromFive = true;
-    }
-  }
-  while (first < index && gridTime(first, grid) < 0) first += 1;
-  // 앞에 셀 박이 없다 (곡 맨 앞): 그냥 시작
-  if (first >= index) return { from: start, countIn: null };
-  return {
-    // 첫 카운트 박을 넘어가는 순간을 잡도록 살짝 앞에서 출발
-    from: Math.max(0, gridTime(first, grid) - 150),
-    countIn: {
-      until: start,
-      first,
-      // 5부터 셀 때는 8까지만 (그 뒤 시작 전 박은 메트로놈만)
-      go: fromFive ? Math.min(index - 1, first + 3) : index - 1,
-      option,
-      // 5·6·7·8: 곡 맨 앞이라 박이 모자라면 뒤쪽 숫자(7·8 등)만 센다
-      fixed: option === COUNT_5678 && !fromFive,
-      skip: 4 - (index - first),
-    },
-  };
 }
 
 /**

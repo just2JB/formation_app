@@ -1,38 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { COUNT_5678, gridCount, gridIndexAt, tempoGrid } from "./formationModel.js";
-import { CLICK_SAMPLE_RATE, clickEvents, clickSound, clickTrackWav, planCountIn, secondEvents } from "./clickTrack.js";
+import { CLICK_SAMPLE_RATE, clickEvents, clickSound, clickTrackWav, secondEvents } from "./clickTrack.js";
+import { planCountIn } from "./countIn.js";
+import { gridIndexAt, tempoGrid } from "./formationModel.js";
 
 const grid = tempoGrid(120, 1000, []); // 박 0 = 1초, 0.5초 간격
-
-describe("박자로 세는 시작 카운트", () => {
-  it("시작 앞 4박을 센다", () => {
-    const p = planCountIn({ grid, startAt: 5000, endMs: 60000, option: 4 });
-    assert.equal(p.from, 3000 - 150);
-    assert.deepEqual([p.countIn.first, p.countIn.go, p.countIn.until], [4, 7, 5000]);
-  });
-  it("시작 위치를 가까운 박에 맞춘다", () => {
-    assert.equal(planCountIn({ grid, startAt: 5200, endMs: 60000, option: 4 }).countIn.until, 5000);
-    assert.equal(planCountIn({ grid, startAt: 5300, endMs: 60000, option: 4 }).countIn.until, 5500);
-  });
-  it("곡 맨 앞이라 박이 모자라면 있는 만큼만, 없으면 바로 시작", () => {
-    const early = planCountIn({ grid: tempoGrid(120, 0, []), startAt: 1000, endMs: 60000, option: 4 });
-    assert.deepEqual([early.countIn.first, early.countIn.go], [0, 1]);
-    assert.equal(planCountIn({ grid: tempoGrid(120, 0, []), startAt: 0, endMs: 60000, option: 4 }).countIn, null);
-  });
-  it("5·6·7·8 은 앞의 5박부터 8박까지", () => {
-    const p = planCountIn({ grid, startAt: 9000, endMs: 60000, option: COUNT_5678 }); // 9초 = 박 16 (1박)
-    assert.equal(gridCount(p.countIn.first, grid).beat, 5);
-    assert.equal(p.countIn.go, p.countIn.first + 3);
-    const mid = planCountIn({ grid, startAt: 10000, endMs: 60000, option: COUNT_5678 }); // 박 18 = 3박
-    assert.equal(gridCount(mid.countIn.first, grid).beat, 5);
-    assert.equal(mid.countIn.first, 12);
-  });
-  it("템포가 없거나 카운트를 안 쓰면 null", () => {
-    assert.equal(planCountIn({ grid: null, startAt: 0, endMs: 1000, option: 4 }), null);
-    assert.equal(planCountIn({ grid, startAt: 0, endMs: 1000, option: 0 }), null);
-  });
-});
 
 describe("박 소리 목록", () => {
   it("8박마다 강세, 곡 끝까지", () => {

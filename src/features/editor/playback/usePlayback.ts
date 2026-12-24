@@ -2,8 +2,8 @@ import { setAudioModeAsync, useAudioPlayer, type AudioPlayer } from "expo-audio"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { useLatest } from "@/lib/hooks/useLatest";
-import { planCountIn } from "@/model/clickTrack";
-import { COUNT_5678, countInLength, countInNumber, gridCount, gridIndexAt } from "@/model/formationModel";
+import { countInAt, countInDone, countInSeconds, planCountIn } from "@/model/countIn";
+import { countInLength, countInNumber } from "@/model/formationModel";
 import { NO_LOOP, activeLoop, loopStartPoint, withLoopOn, withLoopPoint, type LoopRange } from "@/model/loop";
 import { createSongClock } from "@/model/songClock";
 import { createTicker } from "@/model/ticker";
@@ -101,7 +101,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   /** 재생을 눌렀지만 아직 소리가 나오기 전 (음원 불러오기 · 시작 준비) */
   const [waiting, setWaiting] = useState(false);
   const slowTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** 음원을 불러오는 중에 눌렀으면, 준비되는 대로 틀 방법 (웹 pendingPlayRef) */
+  /** 음원을 불러오는 중에 눌렀으면, 준비되는 대로 틀 방법 */
   const pending = useRef<"play" | "now" | null>(null);
 
   useEffect(() => {
@@ -166,7 +166,6 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   const beatRef = useLatest({ grid, metronome, countInBeats, rate });
   /** 박자로 세는 중이면 그 계획 */
   const countIn = useRef<CountInPlan | null>(null);
-  const lastCount = useRef<number | null>(null);
   /** 재생기들이 틀 준비를 하는 중 (그동안 시계는 멈춰 둔다) */
   const holding = useRef(false);
 
@@ -282,7 +281,6 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
       holding.current = true;
       slowTimer.current = setTimeout(() => setWaiting(true), SLOW_START_MS);
       countIn.current = plan;
-      lastCount.current = null;
       setPlaying(true);
       frame.current = requestAnimationFrame(tickRef.current);
 
@@ -319,11 +317,10 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
     [audioReady, beatRef, clicks, moveAudio, playAudio, player, rateRef, rejoinClicks, stopFrame, time],
   );
 
-  /** 초로 세는 시작 카운트: 멈춘 채 세고 끝나면 start 부터 (웹 countBySeconds) */
+  /** 초로 세는 시작 카운트: 멈춘 채 세고 끝나면 start 부터 */
   const countBySeconds = useCallback(
     async (start: number) => {
-      // 초로 셀 때는 5·6·7·8 이 없다: 4초로 센다
-      const option = countdownRef.current === COUNT_5678 ? 4 : countdownRef.current;
+      const option = countInSeconds(countdownRef.current);
       const total = countInLength(option);
       stopFrame();
       const no = startNo.current;
@@ -379,17 +376,11 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
     const plan = countIn.current;
     if (plan) {
       const g = beatRef.current.grid;
-      if (!g || t >= plan.until - 15) {
+      if (!g || countInDone(plan, t)) {
         countIn.current = null;
         setCountInDisplay(null);
       } else {
-        const index = gridIndexAt(t, g);
-        if (index !== lastCount.current && index >= plan.first) {
-          lastCount.current = index;
-          // 5·6·7·8 이면 박 위치와 상관없이 5부터, 아니면 8카운트 안의 박 번호
-          if (index > plan.go) setCountInDisplay(null);
-          else setCountInDisplay(plan.fixed ? countInNumber(plan.option, index - plan.first + plan.skip) : gridCount(index, g).beat);
-        }
+        setCountInDisplay(countInAt(plan, t, g));
       }
     }
     clicks.follow(heardNow, audioReady ? undefined : nudgeClock);
@@ -514,7 +505,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   }, [clicks, countInBeats, countdownSec, grid]);
 
   /**
-   * 재생 중에 끌어 옮기기 (웹 handleScrub): 옮기는 동안은 소리를 멈춰 두고, 손을 멈추면 새 위치에서 이어 튼다.
+   * 재생 중에 끌어 옮기기: 옮기는 동안은 소리를 멈춰 두고, 손을 멈추면 새 위치에서 이어 튼다.
    * 멈춰 있을 때는 위치만 옮긴다.
    */
   const scrub = useCallback(

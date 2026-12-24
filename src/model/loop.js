@@ -1,6 +1,6 @@
 /** 구간 반복 (A-B): 대형 재생과 플레이어가 같이 쓴다 */
 
-/** 반복 구간의 가장 짧은 길이 (웹 MIN_LOOP_MS) */
+/** 반복 구간의 가장 짧은 길이 */
 export const MIN_LOOP_MS = 500;
 
 /** @typedef {{ start: number | null, end: number | null, on: boolean }} LoopRange */
@@ -9,7 +9,7 @@ export const MIN_LOOP_MS = 500;
 export const NO_LOOP = { start: null, end: null, on: false };
 
 /**
- * 켜져 있고 두 점이 다 있으며 곡 안에서 시작하는 반복 (웹 isLoopActive)
+ * 켜져 있고 두 점이 다 있으며 곡 안에서 시작하는 반복
  * @param {LoopRange} loop
  * @param {number} endMs
  * @returns {{ start: number, end: number } | null}
@@ -19,7 +19,7 @@ export function activeLoop(loop, endMs) {
 }
 
 /**
- * 한 점을 지금 위치로 (웹 setLoopPoint): 너무 가깝거나 뒤바뀌면 반대쪽 점을 지운다.
+ * 한 점을 지금 위치로: 너무 가깝거나 뒤바뀌면 반대쪽 점을 지운다.
  * 두 점이 처음 다 찍히면 바로 반복을 켠다.
  * @param {LoopRange} prev
  * @param {"start" | "end"} which
