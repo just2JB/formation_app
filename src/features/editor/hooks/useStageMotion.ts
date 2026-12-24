@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { StageMotion } from "@/model/stageFrames";
 import { createTicker } from "@/model/ticker";
 
-/** 누른 대형으로 옮겨 가기 · 고친 자리로 옮겨 가기에 걸리는 시간 (웹 FormationEditor.jsx) */
+/** 누른 대형으로 옮겨 가기 · 고친 자리로 옮겨 가기에 걸리는 시간 (웹과 같은 값) */
 const MOTION_MS = { jump: 350, tween: 380 };
 
 /**

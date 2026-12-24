@@ -29,7 +29,7 @@ npm test            # 대형 계산 단위 테스트 (웹과 같은 테스트)
   - `choreo/[id]` 대형 편집 · 재생. id가 `local_…`이면 기기 대형, 24자리 16진수면 클라우드 대형
   - `login` 로그인 (클라우드를 쓸 때만) · `auth` 브라우저 창에서 돌아오는 자리 (`+native-intent.tsx` 참고)
 - `src/features/` 기능마다 폴더 하나: `home` 목록 · `player` 영상과 음원만 재생 · `settings` · `trash` · `auth`
-  - `editor` 편집기. `stage`(SVG 무대) · `stage3d` · `timeline` · `beat`(박자) · `playback`(재생) · `video` · `panels`(편집 창) · `export`(내보내기) · `hooks`(편집과 저장) · `ui`(편집기 안에서 같이 쓰는 것)
+  - `editor` 편집기. `stage`(SVG 무대) · `stage3d` · `timeline` · `beat`(박자) · `playback`(재생) · `video` · `selection`(고른 사람 막대) · `preset`(프리셋 창) · `panels`(나머지 편집 창) · `export`(내보내기) · `hooks`(편집과 저장) · `ui`(편집기 안에서 같이 쓰는 것)
 - `src/components/` 여러 기능이 같이 쓰는 화면 조각
 - `src/lib/` 화면이 아닌 일. `storage`(폰 저장소) · `cloud`(서버와 맞추기) · `account`(로그인) · `media`(파일 고르기 · 권한 · 소리 분석) · `hooks`, 켤 때 읽는 것은 `boot.ts`
 - `src/api/` 서버 부르기

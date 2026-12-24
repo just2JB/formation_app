@@ -23,7 +23,7 @@ function useWebLandQuery(): boolean | null {
 }
 
 /**
- * 편집 화면 배치 판정 (웹 FormationEditor.jsx NARROW_QUERY = `(max-width: 899px), ${LAND_QUERY}`):
+ * 편집 화면 배치 판정:
  * - land: 폰 가로 화면 (21-landscape.css)
  * - wide: PC/패드 배치. 폰 가로는 폭이 넓어도(예: 932) 폰 배치 그대로
  */

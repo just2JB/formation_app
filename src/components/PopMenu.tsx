@@ -41,7 +41,7 @@ const FRAME = 18;
 const TITLE_H = 26;
 const ITEM_H = 43;
 
-/** 웹 StageMenu.jsx 이식: 누른 자리에 뜨는 메뉴. 손가락에 가리지 않게 누른 곳 위로, 자리가 없으면 아래로 */
+/** 누른 자리에 뜨는 메뉴 (웹 PopMenu.jsx). 손가락에 가리지 않게 누른 곳 위로, 자리가 없으면 아래로 */
 export function PopMenu({ x, y, label, title, items, onClose, children }: Props) {
   const { width, height } = useWindowDimensions();
   const insets = useBarInsets();

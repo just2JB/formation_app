@@ -19,7 +19,7 @@ type Options = {
 };
 
 /**
- * 템포 구간 편집 (웹 FormationEditor.jsx changeBpm · markBeatOne · nudgeBeat · moveSection · addSection · analyzeBeat 이식).
+ * 템포 구간 편집 (웹 beat/useTempoEditor.js).
  * i: 구간 번호 (0 = 곡 처음 bpm · beatOffsetMs, 1~ = tempoChanges[i-1]).
  * 구간마다 BPM · 1박(곡 전체 기준 ms)이 따로 있어서, 한 구간을 고쳐도 다른 구간 박은 그대로다.
  * 돌려주는 함수는 늘 같은 것이라 재생 중에도 받는 쪽을 다시 그리지 않는다.

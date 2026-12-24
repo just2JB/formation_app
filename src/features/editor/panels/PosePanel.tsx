@@ -16,7 +16,7 @@ type Props = {
 };
 
 /**
- * 웹 FormationEditor.jsx facingPanel + PoseControls.jsx 그대로 (24-note-3d.css .fm3dPose):
+ * 웹 PosePanel.jsx 그대로 (24-note-3d.css .fm3dPose):
  * 제목 · 닫기, 몸 높이 (서기 · 숙이기 · 앉기 · 눕기), "돌려서 방향 바꾸기" 안내.
  * 방향은 무대 위 원을 돌려서 정한다.
  */
