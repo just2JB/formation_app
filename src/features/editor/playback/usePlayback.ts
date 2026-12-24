@@ -4,7 +4,7 @@ import { useLatest } from "@/lib/hooks/useLatest";
 import type { FollowClock } from "@/lib/media/useVideoFollow";
 import { countInAt, countInDone, countInSeconds, planCountIn } from "@/model/countIn";
 import { countInLength, countInNumber } from "@/model/formationModel";
-import { NO_LOOP, activeLoop, loopStartPoint, withLoopOn, withLoopPoint, type LoopRange } from "@/model/loop";
+import { NEAR_END_MS, NO_LOOP, activeLoop, loopStartPoint, withLoopOn, withLoopPoint, type LoopRange } from "@/model/loop";
 import { createHeardLine } from "@/model/soundSync";
 import { createTicker } from "@/model/ticker";
 import type { TempoGrid } from "@/model/types";
@@ -408,7 +408,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   /** 재생 버튼을 눌렀을 때 시작할 자리: 끝이면 처음, 반복 구간 밖이면 반복 시작 */
   const startPoint = useCallback(() => {
     const t = time.get();
-    return loopStartPoint(t >= audioEndRef.current - 50 ? 0 : t, loopRef.current, endRef.current);
+    return loopStartPoint(t >= audioEndRef.current - NEAR_END_MS ? 0 : t, loopRef.current, endRef.current);
   }, [audioEndRef, endRef, loopRef, time]);
 
   const audioLoading = audioState === "loading";

@@ -8,8 +8,8 @@
 /** 옮길 수 있는 만큼 · 한 칸 (ms) */
 export const SYNC_MAX_MS = 500;
 export const SYNC_STEP_MS = 10;
-/** 이보다 오래된 기록은 다시 볼 일이 없다 */
-const KEEP_MS = SYNC_MAX_MS + 100;
+/** 이보다 오래된 기록은 다시 볼 일이 없다. 소리 장치가 알려 주는 지연(웹)까지 더해 보므로 넉넉히 둔다 */
+const KEEP_MS = 1200;
 
 /** 쓸 수 있는 값으로 (못 쓰면 null). + 면 소리를 앞당기고 - 면 늦춘다 */
 export function cleanSync(raw) {
