@@ -58,6 +58,7 @@ export function useAutosave({ id, doc, extra, unsaved = false, save, keep, delay
   const docRef = useLatest(doc);
   const extraRef = useLatest(extra);
   const pausedRef = useLatest(paused);
+  /** 저장돼 있는 문서. 모르면 null */
   const savedRef = useRef<unknown>(unsaved ? null : doc);
   const savedExtraKeyRef = useRef(extraKey);
   const [state, setState] = useState<SaveState>(unsaved ? "dirty" : "saved");
@@ -108,6 +109,8 @@ export function useAutosave({ id, doc, extra, unsaved = false, save, keep, delay
       savedExtraKeyRef.current = curKey;
     } catch (error) {
       ok = false;
+      // 기기에만 남았거나 서버가 받고 답만 못 왔을 수 있다. 되돌려서 앞의 것과 같아져도 다시 저장하게 한다
+      savedRef.current = null;
       setState(error instanceof SaveError ? error.kind : "error");
     }
     runningRef.current = null;

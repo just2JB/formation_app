@@ -78,6 +78,7 @@ function PresetThumb({ spots, active }: { spots: Point[]; active: boolean }) {
  * 웹 PresetModal.jsx + 16-preset.css 이식:
  * - PC/패드(width >= 820): 가운데 둥근 다이얼로그(max 980×720) · 좌(큰 무대 미리보기) / 우(모양·댄서 설정) 2단
  * - 폰(width < 820): 위 미리보기 / 아래 고르기 (폭 599 까지는 아래에서 올라오는 94% 시트, 그 위는 가운데 창)
+ * - 폰 가로: 높이가 모자라 2단으로 나누고, 단추(취소 · 추가)는 제목 줄에 둔다
  */
 export function PresetModal({
   visible,
@@ -90,12 +91,13 @@ export function PresetModal({
   onConfirm,
   onClose,
 }: Props) {
-  const { width, height, land } = useEditorLayout();
+  const { width, height, wide, land } = useEditorLayout();
   const bars = useBarInsets();
-  // 좌우 2단은 폭으로만 (16-preset.css @media min-width: 900px — 폰 가로도 넓으면 2단)
-  const wide = width >= 820;
+  const columns = wide || land;
+  // 좁은 폰 가로는 세 장이 한 줄에 들어가지 않는다
+  const pairs = land && width < 728;
   // 가운데 다이얼로그: 폭 600 이상 · 폰 가로 (아래 시트는 10-sheets.css @media max-width: 599px 에서만)
-  const centered = wide || land || width >= 600;
+  const centered = columns || width >= 600;
 
   const [joinedIds, setJoinedIds] = useState<string[]>(() => onlyIds ?? doc.dancers.map((d) => d.id));
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -178,6 +180,31 @@ export function PresetModal({
   const itemTitle = item ? [item.presetLabel, item.label].filter(Boolean).join(" · ") : "—";
   const centerName = activeCenterId ? doc.dancers.find((d) => d.id === activeCenterId)?.name : null;
 
+  const blocked = !item || joined.length === 0;
+  const actions = (
+    <>
+      <Pressable style={[styles.footBtn, columns && styles.footBtnWide, land && styles.headBtn]} onPress={onClose}>
+        <Text style={styles.footBtnText}>취소</Text>
+      </Pressable>
+      <Pressable
+        style={[
+          styles.footBtn,
+          styles.footBtnPrimary,
+          columns && styles.footBtnPrimaryWide,
+          land && styles.headBtn,
+          blocked && { opacity: 0.4 },
+        ]}
+        disabled={blocked}
+        onPress={() => {
+          onConfirm(positions);
+          onClose();
+        }}
+      >
+        <Text style={styles.footBtnPrimaryText}>{onlyIds ? "이렇게 배치" : "이 대형 추가"}</Text>
+      </Pressable>
+    </>
+  );
+
   // 가운데 창은 시스템 막대 · 노치를 뺀 자리 안에 (안드로이드 가로 화면은 조작 막대가 옆에 온다)
   const [padV, padH] = land ? [4, 12] : [16, 16];
   const centerPad = {
@@ -219,9 +246,13 @@ export function PresetModal({
               <Text style={styles.title}>{onlyIds ? "고른 사람 프리셋 배치" : "프리셋으로 대형 추가"}</Text>
               <Text style={styles.titleCount}>{joined.length}명 참여</Text>
             </View>
-            <Pressable style={styles.closeBtn} onPress={onClose} hitSlop={8}>
-              <Ionicons name="close" size={19} color={colors.text} />
-            </Pressable>
+            {land ? (
+              actions
+            ) : (
+              <Pressable style={styles.closeBtn} onPress={onClose} hitSlop={8}>
+                <Ionicons name="close" size={19} color={colors.text} />
+              </Pressable>
+            )}
           </View>
 
           {doc.dancers.length === 0 ? (
@@ -229,10 +260,10 @@ export function PresetModal({
               <Text style={styles.emptyText}>먼저 댄서를 추가해 주세요.</Text>
             </View>
           ) : (
-            <View style={[styles.body, wide && styles.bodyWide]}>
-              {/* 왼쪽(PC/패드) · 위(폰): 큰 무대 미리보기 + 간격 + 캡션 */}
-              <View style={[styles.previewCol, wide && styles.previewColWide]}>
-                <View style={[styles.stageBox, wide ? styles.stageBoxWide : land ? styles.stageBoxLand : styles.stageBoxNarrow]}>
+            <View style={[styles.body, columns && styles.bodyWide]}>
+              {/* 왼쪽(PC/패드 · 폰 가로) · 위(폰): 큰 무대 미리보기 + 간격 + 캡션 */}
+              <View style={[styles.previewCol, columns && styles.previewColWide]}>
+                <View style={[styles.stageBox, columns ? styles.stageBoxWide : styles.stageBoxNarrow]}>
                   {show3d ? (
                     <Formation3DView
                       stage={doc.stage}
@@ -366,9 +397,9 @@ export function PresetModal({
                 </View>
               </View>
 
-              {/* 오른쪽(PC/패드) · 아래(폰): 모양 고르기 / 댄서 설정 서브뷰 */}
+              {/* 오른쪽(PC/패드 · 폰 가로) · 아래(폰): 모양 고르기 / 댄서 설정 서브뷰 */}
               <ScrollView
-                style={[styles.controlsCol, wide && styles.controlsColWide]}
+                style={styles.controlsCol}
                 contentContainerStyle={styles.controlsContent}
                 showsVerticalScrollIndicator={false}
               >
@@ -490,7 +521,7 @@ export function PresetModal({
                               return (
                                 <Pressable
                                   key={opt.key}
-                                  style={[styles.card, on && styles.cardOn]}
+                                  style={[styles.card, pairs && styles.cardPair, on && styles.cardOn]}
                                   onPress={() => setItemKey(opt.key)}
                                 >
                                   <PresetThumb spots={opt.spots} active={on} />
@@ -528,26 +559,9 @@ export function PresetModal({
           )}
 
           {/* 하단 푸터 (.fmPs__foot): 취소 + 이 대형 추가 */}
-          <View style={[styles.foot, wide && styles.footWide, !centered && { paddingBottom: 12 + bars.bottom }]}>
-            <Pressable style={[styles.footBtn, wide && styles.footBtnWide]} onPress={onClose}>
-              <Text style={styles.footBtnText}>취소</Text>
-            </Pressable>
-            <Pressable
-              style={[
-                styles.footBtn,
-                styles.footBtnPrimary,
-                wide && styles.footBtnPrimaryWide,
-                (!item || joined.length === 0) && { opacity: 0.4 },
-              ]}
-              disabled={!item || joined.length === 0}
-              onPress={() => {
-                onConfirm(positions);
-                onClose();
-              }}
-            >
-              <Text style={styles.footBtnPrimaryText}>{onlyIds ? "이렇게 배치" : "이 대형 추가"}</Text>
-            </Pressable>
-          </View>
+          {land ? null : (
+            <View style={[styles.foot, columns && styles.footWide, !centered && { paddingBottom: 12 + bars.bottom }]}>{actions}</View>
+          )}
         </View>
       </View>
     </Modal>
@@ -602,8 +616,6 @@ const styles = StyleSheet.create({
   },
   stageBoxWide: { flex: 1 },
   stageBoxNarrow: { height: 220 },
-  // 05-timeline.css .fmPreset__stage: height min(36vh, 320px) · min-height 180 (폰 가로 높이 500 이하면 늘 180)
-  stageBoxLand: { height: 180 },
   // 16-preset.css .fmPs__view3d: 오른쪽 위 6px · 30px 알약
   view3d: {
     position: "absolute",
@@ -699,7 +711,6 @@ const styles = StyleSheet.create({
   compareText: { color: colors.textSub, fontSize: 12, fontWeight: "600" },
   compareTextOn: { color: colors.bg },
   controlsCol: { flex: 1 },
-  controlsColWide: { flex: 1 },
   controlsContent: { paddingHorizontal: 12, paddingTop: 2, paddingBottom: 14, gap: 10 },
   sectionCard: {
     backgroundColor: colors.surface,
@@ -735,6 +746,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 2,
   },
+  cardPair: { width: "46%", maxWidth: "50%" },
   cardOn: { backgroundColor: colors.text },
   cardName: { color: colors.text, fontSize: 12, fontWeight: "700", textAlign: "center", marginTop: 2 },
   cardSub: { color: colors.textSub, fontSize: 11, textAlign: "center" },
@@ -790,6 +802,7 @@ const styles = StyleSheet.create({
   footBtnWide: { flex: 0, minWidth: 110 },
   footBtnPrimary: { flex: 2, backgroundColor: colors.text },
   footBtnPrimaryWide: { flex: 0, minWidth: 160 },
+  headBtn: { flexGrow: 0, flexShrink: 0, flexBasis: "auto", minWidth: 0, paddingVertical: 8 },
   footBtnText: { color: colors.text, fontSize: 14, fontWeight: "700" },
   footBtnPrimaryText: { color: colors.bg, fontSize: 14, fontWeight: "700" },
 });
