@@ -16,7 +16,8 @@ export async function pickShareFile(): Promise<string | null> {
   });
   const asset = result.canceled ? null : result.assets?.[0];
   if (!asset) return null;
-  if ((asset.size ?? 0) > MAX_BYTES) throw new Error("대형 파일이 아니에요.");
-  if (Platform.OS === "web") return asset.file ? asset.file.text() : null;
-  return new File(asset.uri).text();
+  const file = Platform.OS === "web" ? asset.file : new File(asset.uri);
+  // 고르는 화면이 크기를 알려 주지 않는 앱도 있다
+  if (Math.max(asset.size ?? 0, file?.size ?? 0) > MAX_BYTES) throw new Error("대형 파일이 아니에요.");
+  return file ? file.text() : null;
 }

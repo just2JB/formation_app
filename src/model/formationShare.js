@@ -68,6 +68,8 @@ export function parseShareFile(text) {
 
 /* 웹은 서버(utils/choreography.js cleanChoreographyPayload)가 모양을 믿지 않고 다시 만든다. 앱은 서버가 없어 여기서 한다 */
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+/** 자리는 { [댄서 id]: 위치 } 로 담는다. 객체에 원래 있는 이름(__proto__ · constructor …)은 id 로 받지 않는다 */
+const isCleanId = (id) => ID_RE.test(id) && !(id in {});
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 const HOLD_MS_MAX = 10 * 60 * 1000;
 const TRANSITION_MS_MAX = 60 * 1000;
@@ -84,7 +86,7 @@ const asObject = (raw) => (raw && typeof raw === "object" ? raw : {});
 
 function uniqueIds(list, message) {
   const ids = list.map((raw) => String(raw?.id ?? ""));
-  if (ids.some((id) => !ID_RE.test(id)) || new Set(ids).size !== ids.length) throw new Error(message);
+  if (!ids.every(isCleanId) || new Set(ids).size !== ids.length) throw new Error(message);
   return ids;
 }
 

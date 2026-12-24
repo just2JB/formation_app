@@ -59,9 +59,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const finishReturn = useCallback(async ({ ticket, linkTicket, error }: ReturnParams) => {
     const verifier = await takeVerifier();
-    if (error) throw new Error(error);
-    // 이미 쓴 주소로 다시 열렸다
+    // 로그인하러 간 적이 없다: 이미 쓴 주소로 다시 열렸거나 남이 보낸 주소다. 주소에 적힌 말(error)은 보여 주지 않는다
     if (!verifier) return;
+    if (error) throw new Error(error);
     if (ticket) {
       const next = await authApi.exchange(ticket, verifier);
       openCloud(next._id);
