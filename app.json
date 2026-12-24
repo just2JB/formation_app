@@ -58,7 +58,8 @@
         {
           "backgroundColor": "#0b0b0c"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "scheme": "yeogi",
     "experiments": {
