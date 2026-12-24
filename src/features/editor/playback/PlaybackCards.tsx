@@ -1,25 +1,27 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Slider } from "@/components/Slider";
 import { colors } from "@/lib/theme";
 import { shownCountIn } from "@/model/countIn";
 import { RATE_MAX, RATE_MIN, RATE_PRESETS, RATE_STEP, clampRate, formatRate, formatTime } from "@/model/formationModel";
+import { syncMark } from "@/model/soundSync";
 import { useBpmNow } from "../beat/useBpmNow";
 import type { EditorState } from "../hooks/useEditor";
 import { IconButton } from "../ui/OptionButtons";
 import { ChoiceChips, OptionCard, OptionDetail, OptionTile, OptionTiles, PillSwitch } from "../ui/OptionSheet";
-import { Slider } from "../ui/Slider";
 import { AudioCard } from "./AudioCard";
 import { CloudAudioCard } from "./CloudAudioCard";
 import { CountInSettings } from "./CountInSettings";
+import { SyncDetail } from "./SyncDetail";
 import type { Transport } from "./useTransport";
 
-type Detail = "rate" | "loop" | "count";
+type Detail = "rate" | "loop" | "count" | "sync";
 
-/** 재생 옵션과 음원 카드 (웹 PlaybackSettings.jsx · PlaybackSheet.jsx): 타일을 누르면 카드 아래에 그 설정만 펼친다 (한 번에 하나) */
+/** 재생 옵션 · 음원 카드 (웹 PlaybackSettings.jsx · PlaybackSheet.jsx): 타일을 누르면 카드 아래에 그 설정만 펼친다 (한 번에 하나) */
 export function PlaybackCards({ editor, onOpenBeat }: { editor: EditorState; onOpenBeat: () => void }) {
   const { canEdit, settings, beat, transport, audio, media } = editor;
   const { video } = editor.stageVideo;
-  const { rate, setRate } = settings;
+  const { rate, setRate, soundSync, setSoundSync } = settings;
   const { loop } = transport;
   const [detail, setDetail] = useState<Detail | null>(null);
   const toggle = (key: Detail) => setDetail((d) => (d === key ? null : key));
@@ -64,12 +66,21 @@ export function PlaybackCards({ editor, onOpenBeat }: { editor: EditorState; onO
             active={beat.enabled}
             onPress={onOpenBeat}
           />
+          <OptionTile
+            icon="headset-outline"
+            label="소리 싱크"
+            value={syncMark(soundSync)}
+            active={soundSync !== 0}
+            open={detail === "sync"}
+            onPress={() => toggle("sync")}
+          />
         </OptionTiles>
         {detail ? (
           <View style={styles.detail}>
             {detail === "rate" ? <RateDetail rate={rate} onRate={setRate} /> : null}
             {detail === "loop" ? <LoopDetail play={transport} /> : null}
             {detail === "count" ? <CountInSettings settings={settings} beat={beat} /> : null}
+            {detail === "sync" ? <SyncDetail ms={soundSync} onChange={setSoundSync} /> : null}
           </View>
         ) : null}
       </OptionCard>

@@ -127,7 +127,7 @@ export function OptionTile({ icon, label, value, active = false, open, tone = co
           >
             <Ionicons name={icon} size={20} color={active ? colors.bg : colors.text} />
           </View>
-          <Text style={styles.tileLabel} numberOfLines={1}>
+          <Text style={styles.tileLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
             {label}
           </Text>
           <Text style={styles.tileValue} numberOfLines={1}>
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
   cardLine: { borderTopWidth: 1, borderTopColor: ink(0.08) },
   cardTitle: { marginLeft: 2, marginBottom: 12, color: colors.text, fontSize: 15, fontWeight: "700" },
   // .fmTiles · .fmTile
-  tiles: { flexDirection: "row", gap: 6 },
+  tiles: { flexDirection: "row", gap: 4 },
   tile: { flex: 1, minWidth: 0, alignItems: "center", gap: 5, paddingVertical: 2 },
   tileIcon: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: ink(0.08) },
   tileIconPressed: { transform: [{ scale: 0.94 }] },

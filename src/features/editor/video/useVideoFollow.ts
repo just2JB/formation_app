@@ -55,12 +55,14 @@ function follow(player: VideoPlayer, now: () => Options, onWhere: (where: VideoW
 
   const look = () => {
     const { clock, rate, offsetMs, durationMs, loud } = now();
-    const spot = videoAt(clock.now(), offsetMs, durationMs);
+    // 소리를 내는 영상은 음악처럼 소리 쪽 시각에, 그림만 보이는 영상은 화면에 맞춘다
+    const song = loud ? clock.sound : clock;
+    const spot = videoAt(song.now(), offsetMs, durationMs);
     const at = spot.at;
     onWhere(spot.where as VideoWhere);
     const t = Date.now();
 
-    if (!clock.running() || spot.where !== "in") {
+    if (!song.running() || spot.where !== "in") {
       if (on) {
         player.pause();
         on = false;
@@ -108,7 +110,7 @@ function follow(player: VideoPlayer, now: () => Options, onWhere: (where: VideoW
     }
     // 들리는 것이 영상 소리뿐이면 소리 빠르기는 그대로 두고, 곡 시계를 영상 쪽으로 반씩 옮긴다
     const half = (video - at) / 2;
-    const steady = loud && next.rate !== rate && clock.nudge(half * 1000);
+    const steady = loud && next.rate !== rate && clock.sound.nudge(half * 1000);
     if (steady) last.at += half;
     const want = steady ? rate : next.rate;
     if (want !== rateNow) {

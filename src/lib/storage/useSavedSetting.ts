@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useSyncExternalStore } from "react";
 import { COUNTDOWN_OPTIONS, clampRate } from "@/model/formationModel";
+import { cleanSync } from "@/model/soundSync";
 import { readKeys } from "./readKeys";
 
 type Setting = { key: string; fallback: number; /** 쓸 수 있는 값으로 고친다 (못 쓰면 null) */ clean: (raw: number) => number | null };
@@ -23,6 +24,8 @@ export const SETTINGS = {
   rate: { key: "yeogi.local.rate.v1", fallback: 1, clean: (n) => (Number.isFinite(n) ? clampRate(n) : null) },
   countdown: { key: "yeogi.local.countdown.v1", fallback: 0, clean: oneOf(COUNTDOWN_OPTIONS) },
   countInBeats: { key: "yeogi.local.countInBeats.v1", fallback: 0, clean: oneOf([0, 1]) },
+  /** 소리 싱크 (ms). 듣는 기기에 따라 다르므로 대형이 아니라 이 기기에 남긴다 */
+  soundSync: { key: "yeogi.local.soundSync.v1", fallback: 0, clean: cleanSync },
   beat: { key: "yeogi.local.beat.v1", fallback: 0, clean: oneOf([0, 1]) },
   beatDisplay: { key: "yeogi.local.beatDisplay.v1", fallback: 0, clean: oneOf([0, 1, 2, 3]) },
   flashOne: { key: "yeogi.local.flashOne.v1", fallback: 0, clean: oneOf([0, 1]) },

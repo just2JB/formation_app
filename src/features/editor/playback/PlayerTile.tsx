@@ -9,14 +9,16 @@ type Props = {
   /** 지금 값 (켜짐 · BPM 등) */
   value?: string;
   on: boolean;
+  /** 아래에 설정을 펼치는 타일이면 펼쳤는지 */
+  open?: boolean;
   onPress: (e: GestureResponderEvent) => void;
 };
 
 /** 재생 모드의 설정 타일 */
-export function PlayerTile({ icon, label, value, on, onPress }: Props) {
+export function PlayerTile({ icon, label, value, on, open, onPress }: Props) {
   return (
-    <Pressable onPress={onPress} style={styles.tile}>
-      <View style={[styles.icon, on && styles.iconOn]}>
+    <Pressable onPress={onPress} style={styles.tile} aria-expanded={open}>
+      <View style={[styles.icon, on && styles.iconOn, open && styles.iconOpen]}>
         <Ionicons name={icon} size={16} color={on ? colors.bg : colors.text} />
       </View>
       <Text style={styles.label} numberOfLines={1}>
@@ -66,6 +68,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   iconOn: { backgroundColor: colors.text },
+  iconOpen: { boxShadow: `0 0 0 2px ${colors.bg}, 0 0 0 4px ${colors.text}` },
   label: { color: colors.text, fontSize: 11, fontWeight: "600" },
   value: { color: colors.textSub, fontSize: 10 },
 });

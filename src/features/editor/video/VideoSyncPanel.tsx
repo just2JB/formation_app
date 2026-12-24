@@ -1,12 +1,12 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Reveal } from "@/components/Reveal";
+import { Slider } from "@/components/Slider";
 import { useTicker } from "@/lib/hooks/useTicker";
 import type { StageVideo } from "@/lib/storage/localVideo";
 import { colors } from "@/lib/theme";
 import { formatTime } from "@/model/formationModel";
 import { VIDEO_OFFSET_MAX } from "@/model/stageVideo";
 import type { Ticker } from "@/model/ticker";
-import { Slider } from "../ui/Slider";
 
 const STEPS: [number, string][] = [
   [-1000, "−1초"],

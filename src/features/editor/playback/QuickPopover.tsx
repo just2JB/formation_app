@@ -1,10 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, BackHandler, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Slider } from "@/components/Slider";
 import { useAppear } from "@/lib/hooks/useAppear";
 import { colors, radius } from "@/lib/theme";
 import { RATE_MAX, RATE_MIN, clampRate, formatRate, formatTime } from "@/model/formationModel";
-import { Slider } from "../ui/Slider";
 import type { QuickAnchor, QuickKind } from "./QuickButtons";
 import type { PlaybackSettings } from "./usePlaybackSettings";
 import type { Transport } from "./useTransport";

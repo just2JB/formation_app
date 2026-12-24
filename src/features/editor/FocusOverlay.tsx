@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Reveal } from "@/components/Reveal";
+import { Slider } from "@/components/Slider";
 import { useTicker } from "@/lib/hooks/useTicker";
 import { colors } from "@/lib/theme";
 import { formatTime } from "@/model/formationModel";
@@ -9,7 +10,6 @@ import type { Ticker } from "@/model/ticker";
 import { PlayIcon } from "./playback/PlayIcon";
 import { TimeText } from "./playback/TimeText";
 import { MovingTag } from "./timeline/MovingTag";
-import { Slider } from "./ui/Slider";
 
 /** 재생 조절 알약이 차지하는 높이: 줌 알약 · 고른 사람 막대는 이 위로 올린다 (웹 bottom: 96px) */
 export const FOCUS_LIFT = 96;

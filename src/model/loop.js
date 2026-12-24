@@ -2,6 +2,8 @@
 
 /** 반복 구간의 가장 짧은 길이 */
 export const MIN_LOOP_MS = 500;
+/** 끝에 이만큼 가까우면 끝에 있는 것으로 본다 */
+const NEAR_END_MS = 50;
 
 /** @typedef {{ start: number | null, end: number | null, on: boolean }} LoopRange */
 
@@ -59,9 +61,9 @@ export function withLoopOn(prev, on) {
  * @param {number} endMs
  */
 export function loopStartPoint(atMs, loop, endMs) {
-  const at = atMs >= endMs - 50 ? 0 : atMs;
+  const at = atMs >= endMs - NEAR_END_MS ? 0 : atMs;
   const range = activeLoop(loop, endMs);
-  return range && (at < range.start || at >= range.end) ? range.start : at;
+  return range && (at < range.start || at >= range.end - NEAR_END_MS) ? range.start : at;
 }
 
 /**

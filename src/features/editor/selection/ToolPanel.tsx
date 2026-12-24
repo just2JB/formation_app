@@ -3,10 +3,10 @@ import { useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { PopMenu } from "@/components/PopMenu";
 import { Reveal } from "@/components/Reveal";
+import { Slider } from "@/components/Slider";
 import { colors, radius } from "@/lib/theme";
 import { SPACING_PRESETS } from "@/model/formationModel";
 import type { Dancer } from "@/model/types";
-import { Slider } from "../ui/Slider";
 import type { BarVariant } from "./BarButton";
 import type { SelectionTool } from "./useSelectionTool";
 

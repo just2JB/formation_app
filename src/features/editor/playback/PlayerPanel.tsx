@@ -1,13 +1,15 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { memo } from "react";
+import { memo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { colors, radius } from "@/lib/theme";
 import { RATE_PRESETS, formatRate, formatTime } from "@/model/formationModel";
+import { syncMark } from "@/model/soundSync";
 import type { BeatSettings } from "../beat/useBeatSettings";
 import type { ViewOptions } from "../hooks/useViewOptions";
 import { DismissZone } from "../ui/DismissZone";
 import { CountInSettings } from "./CountInSettings";
 import { PlayerTile, ViewTiles } from "./PlayerTile";
+import { SyncDetail } from "./SyncDetail";
 import type { PlaybackSettings } from "./usePlaybackSettings";
 import type { Transport } from "./useTransport";
 
@@ -50,7 +52,8 @@ export const PlayerPanel = memo(function PlayerPanel({
   onExport,
   onShareAudio,
 }: Props) {
-  const { rate, setRate } = settings;
+  const { rate, setRate, soundSync, setSoundSync } = settings;
+  const [syncOpen, setSyncOpen] = useState(false);
   return (
     <DismissZone onDismiss={onDismiss} style={styles.panel}>
       <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
@@ -79,6 +82,14 @@ export const PlayerPanel = memo(function PlayerPanel({
         <View style={styles.tiles}>
           <PlayerTile icon="pulse-outline" label="박자 카운트" value={bpm ? `${bpm} BPM` : "설정"} on={beat.countGrid != null} onPress={onOpenBeat} />
           <PlayerTile
+            icon="headset-outline"
+            label="소리 싱크"
+            value={syncMark(soundSync)}
+            on={soundSync !== 0}
+            open={syncOpen}
+            onPress={() => setSyncOpen((v) => !v)}
+          />
+          <PlayerTile
             icon="musical-notes"
             label="음원"
             value={linked ? "연결됨" : canEdit ? "불러오기" : "없음"}
@@ -87,6 +98,7 @@ export const PlayerPanel = memo(function PlayerPanel({
           />
           <PlayerTile icon="videocam-outline" label="영상" value={video.text} on={video.shown} onPress={onVideo} />
         </View>
+        {syncOpen ? <SyncDetail ms={soundSync} onChange={setSoundSync} /> : null}
 
         <Text style={styles.title}>더 보기</Text>
         <View style={styles.tiles}>

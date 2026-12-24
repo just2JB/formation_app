@@ -72,6 +72,7 @@ export function useEditor({ id, initialMode, opened, onLost }: EditorProps) {
     countInBeats: settings.countInBeats,
     volume: settings.volume,
     rate: settings.rate,
+    soundSync: settings.soundSync,
     tailMs: video ? Math.max(0, video.durationMs - video.offsetMs) : 0,
     fetching: audio.loading,
   });

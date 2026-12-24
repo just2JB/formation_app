@@ -1,9 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Slider } from "@/components/Slider";
 import { BEAT_DISPLAYS, SETTINGS } from "@/lib/storage/useSavedSetting";
 import { colors, radius } from "@/lib/theme";
 import { PillSwitch } from "../ui/OptionSheet";
-import { Slider } from "../ui/Slider";
 import type { BeatSettings } from "./useBeatSettings";
 
 /** 박 소리: 끔 · 음악과 함께 · 음악 끄고 박 소리만 */
