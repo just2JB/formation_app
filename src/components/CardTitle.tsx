@@ -13,7 +13,8 @@ type Props = {
   title: string;
   tag?: CardTag | null;
   onPress: () => void;
-  onMenu: (x: number, y: number) => void;
+  /** 없으면 메뉴 버튼을 두지 않는다 */
+  onMenu?: (x: number, y: number) => void;
 };
 
 /** 목록 카드의 제목 줄: 이름 · 상태 그림 · 메뉴 버튼 */
@@ -24,15 +25,17 @@ export function CardTitle({ title, tag, onPress, onMenu }: Props) {
         {title}
       </Text>
       {tag ? <Ionicons name={tag.icon} size={14} color={colors.textSub} accessibilityLabel={tag.text} /> : null}
-      <Pressable
-        style={({ pressed }) => [styles.more, pressed && { opacity: 0.6 }]}
-        onPress={(e) => onMenu(e.nativeEvent.pageX, e.nativeEvent.pageY)}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel={`${title} 메뉴`}
-      >
-        <Ionicons name="ellipsis-horizontal" size={17} color={colors.textSub} />
-      </Pressable>
+      {onMenu ? (
+        <Pressable
+          style={({ pressed }) => [styles.more, pressed && { opacity: 0.6 }]}
+          onPress={(e) => onMenu(e.nativeEvent.pageX, e.nativeEvent.pageY)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${title} 메뉴`}
+        >
+          <Ionicons name="ellipsis-horizontal" size={17} color={colors.textSub} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

@@ -18,6 +18,8 @@ export function cleanPlayerItem(raw) {
     id: raw.id,
     /** 앱 폴더 안의 파일 이름 (웹 빌드는 blob: 주소) */
     file: raw.file,
+    /** 든 폴더 (playerFolder). 폴더 밖이면 null */
+    folder: typeof raw.folder === "string" && raw.folder ? raw.folder : null,
     /** 목록에 보일 장면. 영상만 */
     thumb: typeof raw.thumb === "string" && raw.thumb ? raw.thumb : null,
     /** 소리의 크기 (0~99 를 WAVE_SIZE 칸). 음원만 */

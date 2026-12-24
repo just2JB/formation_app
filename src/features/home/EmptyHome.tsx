@@ -30,14 +30,15 @@ export function EmptyHome({ busy, onCreate, onImport }: Props) {
         { text: "새 대형", onPress: onCreate },
         { text: "파일에서 가져오기", onPress: onImport },
       ]}
-    >
-      <View style={styles.stage}>
-        <StagePreview preview={SAMPLE} />
-      </View>
-    </EmptyPage>
+      art={(width) => (
+        <View style={[styles.stage, { width }]}>
+          <StagePreview preview={SAMPLE} />
+        </View>
+      )}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  stage: { width: "100%", maxWidth: 320, aspectRatio: PREVIEW_ASPECT, borderRadius: radius.lg, overflow: "hidden" },
+  stage: { aspectRatio: PREVIEW_ASPECT, borderRadius: radius.lg, overflow: "hidden" },
 });

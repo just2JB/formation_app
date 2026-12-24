@@ -58,19 +58,27 @@ export function usePlayerItem(id: string): PlayerItem | null {
 export const patchPlayerItem = (id: string, patch: PlayerPatch) =>
   change((items) => items.map((item) => (item.id === id ? (toItem({ ...item, ...patch }) ?? item) : item)));
 
-export async function removePlayerItem({ id }: PlayerItem): Promise<void> {
-  let gone: PlayerItem | undefined;
+/** 폴더에 든 파일들의 id */
+export const playerItemsIn = (folder: string) => (shelf.get() ?? []).filter((item) => item.folder === folder).map((item) => item.id);
+
+/** 폴더로 옮긴다 (null: 폴더 밖으로) */
+export const movePlayerItems = (ids: string[], folder: string | null) =>
+  change((items) => items.map((item) => (ids.includes(item.id) ? { ...item, folder } : item)));
+
+export async function removePlayerItems(ids: string[]): Promise<void> {
+  let gone: PlayerItem[] = [];
   await change((items) => {
-    gone = items.find((item) => item.id === id);
-    return items.filter((item) => item.id !== id);
+    gone = items.filter((item) => ids.includes(item.id));
+    return items.filter((item) => !ids.includes(item.id));
   });
-  if (!gone) return;
-  dropFile(gone.uri);
-  if (gone.thumbUri) dropFile(gone.thumbUri);
+  for (const { uri, thumbUri } of gone) {
+    dropFile(uri);
+    if (thumbUri) dropFile(thumbUri);
+  }
 }
 
 /** 골라서 앱에 넣는다 (고르지 않았으면 null). onKeep: 다 골라서 넣기 시작할 때 (오래 걸릴 수 있다) */
-export async function addPlayerItem(from: MediaSource, onKeep: () => void): Promise<PlayerItem | null> {
+export async function addPlayerItem(from: MediaSource, folder: string | null, onKeep: () => void): Promise<PlayerItem | null> {
   const picked = await (from === "photos" ? pickVideoFromPhotos() : pickMediaFile(["audio/*", "video/*"], ""));
   if (!picked) return null;
   onKeep();
@@ -84,7 +92,7 @@ export async function addPlayerItem(from: MediaSource, onKeep: () => void): Prom
   }
   const { aspect, durationMs } = picked;
   const id = newMediaName("item", "p").replace(/\.p$/, "");
-  const item = toItem({ id, file, video, bytes, aspect, durationMs, name: fileTitle(picked.name), openedAt: Date.now() });
+  const item = toItem({ id, file, folder, video, bytes, aspect, durationMs, name: fileTitle(picked.name), openedAt: Date.now() });
   if (!item) return null;
   await change((items) => [item, ...items]);
   if (video) void addShot(item);

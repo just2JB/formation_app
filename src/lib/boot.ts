@@ -3,6 +3,7 @@ import { cloudLinks } from "./cloud/cloudCopy";
 import { loadCloudList } from "./cloud/cloudList";
 import { loadShelf } from "./storage/choreoShelf";
 import { stageVideos } from "./storage/localVideo";
+import { loadPlayerFolders } from "./storage/playerFolders";
 import { loadPlayer } from "./storage/playerShelf";
 import { loadSettings } from "./storage/useSavedSetting";
 
@@ -25,6 +26,7 @@ export const booting: Promise<void> = Promise.race([
     cloudLinks.load(),
     stageVideos.load(),
     loadPlayer(),
+    loadPlayerFolders(),
   ]),
   new Promise((resolve) => setTimeout(resolve, LIMIT_MS)),
 ]).then(() => {

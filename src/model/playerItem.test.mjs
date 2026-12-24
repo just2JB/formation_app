@@ -17,10 +17,12 @@ describe("플레이어 목록", () => {
     assert.equal(item.wave, null);
     assert.deepEqual(item.loop, { start: null, end: null, on: false });
     assert.equal(cleanPlayerItem(base).name, "음원");
+    assert.equal(cleanPlayerItem(base).folder, null);
+    assert.equal(cleanPlayerItem({ ...base, folder: 3 }).folder, null);
   });
 
   it("한 번 고친 것은 다시 고쳐도 같다", () => {
-    const item = cleanPlayerItem({ ...base, name: "연습", rate: 0.75, atMs: 1200, loop: { start: 1000, end: 5000, on: true }, wave: Array(WAVE_SIZE).fill(50) });
+    const item = cleanPlayerItem({ ...base, folder: "f1", name: "연습", rate: 0.75, atMs: 1200, loop: { start: 1000, end: 5000, on: true }, wave: Array(WAVE_SIZE).fill(50) });
     assert.deepEqual(cleanPlayerItem(JSON.parse(JSON.stringify(item))), item);
   });
 

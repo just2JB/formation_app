@@ -7,6 +7,8 @@ import { colors, PAGE, radius } from "@/lib/theme";
 type Props = {
   /** 제목 자리. 글이면 제목 모양으로 */
   title: ReactNode;
+  /** 제목 앞의 버튼: 뒤로 · 닫기 */
+  lead?: ButtonProps;
   /** 오래 걸리는 일을 하는 동안 보일 말 */
   doing?: string | null;
   /** 오른쪽 버튼들 (HeaderIcon · HeaderButton) */
@@ -16,7 +18,7 @@ type Props = {
 };
 
 /** 탭 화면의 맨 위 줄 */
-export function PageHeader({ title, doing, children, max = PAGE.max }: Props) {
+export function PageHeader({ title, lead, doing, children, max = PAGE.max }: Props) {
   const { insets } = usePageLayout();
   return (
     <View
@@ -26,9 +28,14 @@ export function PageHeader({ title, doing, children, max = PAGE.max }: Props) {
       ]}
     >
       <View style={styles.bar}>
+        {lead ? (
+          <View style={styles.lead}>
+            <HeaderIcon size={24} {...lead} />
+          </View>
+        ) : null}
         <View style={styles.title}>
           {typeof title === "string" ? (
-            <Text style={headerTitle} accessibilityRole="header">
+            <Text style={headerTitle} numberOfLines={1} accessibilityRole="header">
               {title}
             </Text>
           ) : (
@@ -56,7 +63,7 @@ type ButtonProps = {
   disabled?: boolean;
 };
 
-export function HeaderIcon({ icon, label, onPress, disabled = false }: ButtonProps) {
+export function HeaderIcon({ icon, label, onPress, disabled = false, size = 20 }: ButtonProps & { size?: number }) {
   return (
     <Pressable
       style={({ pressed }) => [styles.icon, (pressed || disabled) && styles.dim]}
@@ -66,7 +73,7 @@ export function HeaderIcon({ icon, label, onPress, disabled = false }: ButtonPro
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Ionicons name={icon} size={20} color={colors.text} />
+      <Ionicons name={icon} size={size} color={colors.text} />
     </Pressable>
   );
 }
@@ -101,6 +108,8 @@ export const headerTitle = { color: colors.text, fontSize: 22, lineHeight: 30, f
 const styles = StyleSheet.create({
   wrap: { width: "100%", alignSelf: "center" },
   bar: { flexDirection: "row", alignItems: "center", height: 60, gap: 4 },
+  // 그림의 왼쪽 끝이 아래 카드들과 맞게
+  lead: { marginLeft: -10 },
   title: { flex: 1, minWidth: 0 },
   icon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   button: {

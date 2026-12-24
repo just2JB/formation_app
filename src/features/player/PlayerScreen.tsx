@@ -11,7 +11,7 @@ import { useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
 import { useLeave } from "@/lib/hooks/useLeave";
 import { useAwake } from "@/lib/media/useAwake";
-import { loadPlayer, patchPlayerItem, removePlayerItem, usePlayerItem, type PlayerItem } from "@/lib/storage/playerShelf";
+import { loadPlayer, patchPlayerItem, removePlayerItems, usePlayerItem, type PlayerItem } from "@/lib/storage/playerShelf";
 import { colors } from "@/lib/theme";
 import { PlayerControls } from "./PlayerControls";
 import { BigTime, SeekBar } from "./SeekBar";
@@ -59,11 +59,13 @@ function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
   const insets = useBarInsets();
   const [mirror, setMirror] = useState(item.mirror);
   const removed = useRef(false);
-  const menu = useMediaMenu(() => {
-    removed.current = true;
-    leave();
-    // 화면이 닫혀 재생기가 파일을 놓은 뒤에 지운다
-    setTimeout(() => void removePlayerItem(item).catch(() => {}), 600);
+  const menu = useMediaMenu({
+    onRemove: () => {
+      removed.current = true;
+      leave();
+      // 화면이 닫혀 재생기가 파일을 놓은 뒤에 지운다
+      setTimeout(() => void removePlayerItems([item.id]).catch(() => {}), 600);
+    },
   });
 
   /* ───────── 전체 화면: 영상 위에 버튼을 겹치고, 재생 중에는 저절로 숨긴다 ───────── */
