@@ -194,8 +194,10 @@ export function createMediaEngine(picture, start) {
     if (!state.playing) {
       // 소리를 앞당겨 두었으면 멈춘 자리는 화면이 정한다
       if (late()) return;
-      line.start(ms);
-      ticker.set(ms);
+      // 끝까지 간 뒤에는 전체 길이보다 조금 뒤를 말하기도 한다 (안드로이드)
+      const at = within(ms);
+      line.start(at);
+      ticker.set(at);
       return;
     }
     if (waiting != null) {

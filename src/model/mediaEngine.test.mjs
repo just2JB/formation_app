@@ -163,6 +163,14 @@ describe("영상 · 음원 재생", () => {
     assert.equal(again.engine.getState().playing, true);
   });
 
+  it("끝난 뒤에 전체 길이보다 뒤를 알려 와도 끝을 넘어 보이지 않는다", () => {
+    const { player, engine, at } = open({}, { duration: 13.991 });
+    at(13900);
+    player.emit("playToEnd");
+    at(14000);
+    assert.equal(engine.ticker.get(), 13991);
+  });
+
   it("막대를 끄는 동안 소식을 듣지 않고, 놓으면 그 자리에서 이어 튼다", () => {
     const { player, engine, at } = open();
     at(1000);
