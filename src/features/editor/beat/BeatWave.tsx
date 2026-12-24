@@ -1,6 +1,7 @@
 import { memo, useMemo, useRef, useState } from "react";
-import { PanResponder, Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import Svg, { G, Path, Rect, Text as SvgText } from "react-native-svg";
+import { usePan } from "@/lib/hooks/usePan";
 import { useTicker } from "@/lib/hooks/useTicker";
 import { useTrack } from "@/lib/media/trackAnalysis";
 import { colors } from "@/lib/theme";
@@ -115,6 +116,9 @@ const BeatTile = memo(function BeatTile({
   );
 });
 
+/** 끄는 동안 기억하는 것: 누른 자리 · 그때의 재생 위치와 보이는 시작 · 잡은 것 (1박 선의 구간 / 구간 경계) */
+type Drag = { x: number; time: number; start: number; moved: boolean; sec: number | null; bound: number | null };
+
 type Props = {
   audioUri: string | null;
   /** tempoGrid() 결과 (템포 구간 포함, 없으면 null) */
@@ -166,7 +170,6 @@ export function BeatWave({ audioUri, grid, time, onSeek, onShift, onMoveBoundary
     return null;
   };
 
-  type Drag = { x: number; time: number; start: number; moved: boolean; sec: number | null; bound: number | null };
   const drag = useRef<Drag | null>(null);
   const down = (x: number, y: number) => {
     // 아래쪽 절반은 구간 경계, 위쪽 절반은 1박 선을 먼저 잡는다
@@ -205,21 +208,15 @@ export function BeatWave({ audioUri, grid, time, onSeek, onShift, onMoveBoundary
     else if (d.bound != null) onMoveBoundary(d.bound, Math.max(0, Math.round((grid?.[d.bound]?.at ?? 0) + ms)));
     else if (d.sec != null && ms) onShift(d.sec, ms);
   };
-  const handlers = useRef({ down, move, up, cancel });
-  handlers.current = { down, move, up, cancel };
-  const [pan] = useState(() =>
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      // 옆으로 끌기 전에는 세로 스크롤에 양보한다 (웹 touch-action: pan-y)
-      onPanResponderTerminationRequest: () => !drag.current?.moved,
-      onShouldBlockNativeResponder: () => false,
-      onPanResponderGrant: (e) => handlers.current.down(e.nativeEvent.locationX, e.nativeEvent.locationY),
-      onPanResponderMove: (_e, g) => handlers.current.move(g.dx),
-      onPanResponderRelease: (_e, g) => handlers.current.up(g.dx),
-      onPanResponderTerminate: () => handlers.current.cancel(),
-    }),
-  );
+  const pan = usePan({
+    // 옆으로 끌기 전에는 세로 스크롤에 양보한다 (웹 touch-action: pan-y)
+    onPanResponderTerminationRequest: () => !drag.current?.moved,
+    onShouldBlockNativeResponder: () => false,
+    onPanResponderGrant: (e) => down(e.nativeEvent.locationX, e.nativeEvent.locationY),
+    onPanResponderMove: (_e, g) => move(g.dx),
+    onPanResponderRelease: (_e, g) => up(g.dx),
+    onPanResponderTerminate: cancel,
+  });
 
   // 보이는 칸만 (옆 칸 끝의 박 글자가 걸쳐 보일 수 있어 여백만큼 더)
   const tiles: number[] = [];
@@ -235,7 +232,7 @@ export function BeatWave({ audioUri, grid, time, onSeek, onShift, onMoveBoundary
       onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
       accessible
       accessibilityLabel="음원 파형과 박 눈금. 빨간 1박 선을 끌어 박 위치를 옮겨요"
-      {...pan.panHandlers}
+      {...pan}
     >
       <View style={styles.pass}>
         <View style={[styles.strip, { transform: [{ translateX: -(viewStart / span) * width }] }]}>

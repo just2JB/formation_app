@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { useLatest } from "@/lib/hooks/useLatest";
 import { loadTrack } from "@/lib/media/trackAnalysis";
 import { detectBeat } from "@/model/beatDetect";
 import { TEMPO_GAP_MS, cleanBpm, earliestBarOffset, gridSectionAt, sectionBarOffset, tempoGrid } from "@/model/formationModel";
@@ -24,15 +25,14 @@ type Options = {
  * 돌려주는 함수는 늘 같은 것이라 재생 중에도 받는 쪽을 다시 그리지 않는다.
  */
 export function useTempoEditor(options: Options) {
-  const ref = useRef(options);
-  ref.current = options;
+  const optionsRef = useLatest(options);
   const [task, setTask] = useState({ analyzing: false, message: "" });
   const busy = useRef(false);
   const say = useCallback((message: string) => setTask((t) => (t.message === message ? t : { ...t, message })), []);
 
   const actions = useMemo(() => {
-    const doc = () => ref.current.getDoc();
-    const patch = (p: TempoPatch) => ref.current.onPatch(p);
+    const doc = () => optionsRef.current.getDoc();
+    const patch = (p: TempoPatch) => optionsRef.current.onPatch(p);
     const setSection = (d: TempoDoc, i: number, p: Partial<TempoChange>) =>
       patch({ tempoChanges: d.tempoChanges.map((c, k) => (k === i - 1 ? { ...c, ...p } : c)) });
 
@@ -75,7 +75,7 @@ export function useTempoEditor(options: Options) {
       const d = doc();
       if (!d?.bpm) return;
       say("");
-      setOne(d, i, ref.current.getTimeMs());
+      setOne(d, i, optionsRef.current.getTimeMs());
     };
     /** 구간 i 의 박만 deltaMs 만큼 */
     const nudgeBeat = (deltaMs: number, i = 0) => {
@@ -93,7 +93,7 @@ export function useTempoEditor(options: Options) {
       const at = Math.round(atMs);
       const prev = i === 1 ? 0 : d.tempoChanges[i - 2].atMs;
       const next = d.tempoChanges[i]?.atMs ?? Infinity;
-      if (at - prev < TEMPO_GAP_MS || next - at < TEMPO_GAP_MS || at >= ref.current.endMs) {
+      if (at - prev < TEMPO_GAP_MS || next - at < TEMPO_GAP_MS || at >= optionsRef.current.endMs) {
         say("곡 처음 · 앞뒤 구간과 0.5초 넘게 떨어져야 해요.");
         return;
       }
@@ -105,9 +105,9 @@ export function useTempoEditor(options: Options) {
     const addSection = (): number | null => {
       const d = doc();
       if (!d?.bpm) return null;
-      const atMs = Math.round(ref.current.getTimeMs());
+      const atMs = Math.round(optionsRef.current.getTimeMs());
       const bounds = [0, ...d.tempoChanges.map((c) => c.atMs)];
-      if (atMs >= ref.current.endMs || bounds.some((b) => Math.abs(b - atMs) < TEMPO_GAP_MS)) {
+      if (atMs >= optionsRef.current.endMs || bounds.some((b) => Math.abs(b - atMs) < TEMPO_GAP_MS)) {
         say("곡 처음 · 다른 구간과 0.5초 넘게 떨어져야 해요.");
         return null;
       }
@@ -123,7 +123,7 @@ export function useTempoEditor(options: Options) {
 
     /** 구간 i 의 템포를 음원에서 찾는다 */
     const analyze = async (i = 0) => {
-      const uri = ref.current.audioUri;
+      const uri = optionsRef.current.audioUri;
       const d = doc();
       if (!uri || !d || busy.current) return;
       const fromMs = i === 0 ? 0 : (d.tempoChanges[i - 1]?.atMs ?? 0);
@@ -137,7 +137,7 @@ export function useTempoEditor(options: Options) {
         if (!result) throw new Error("no beat");
         // 기다리는 사이 음원이나 그 구간이 바뀌었으면 버린다
         const latest = doc();
-        if (latest && ref.current.audioUri === uri) {
+        if (latest && optionsRef.current.audioUri === uri) {
           if (i === 0) {
             patch({ bpm: result.bpm, beatOffsetMs: earliestBarOffset(result.offsetMs, result.bpm) });
             message = `${result.bpm} BPM · 빠르기가 다르면 ×2 · ÷2`;
@@ -148,14 +148,14 @@ export function useTempoEditor(options: Options) {
         }
       } catch {
         // 기다리는 사이 음원이 바뀌었으면 알릴 것이 없다
-        if (ref.current.audioUri === uri) message = "음원을 분석하지 못했어요. BPM을 직접 넣어 주세요.";
+        if (optionsRef.current.audioUri === uri) message = "음원을 분석하지 못했어요. BPM을 직접 넣어 주세요.";
       }
       busy.current = false;
       setTask({ analyzing: false, message });
     };
 
     return { changeBpm, markBeatOne, nudgeBeat, moveSection, addSection, removeSection, analyze };
-  }, [say]);
+  }, [say, optionsRef]);
 
   return { actions, ...task };
 }

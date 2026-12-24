@@ -237,7 +237,6 @@ function DocPrompt({ prompt, doc, onTitle, onHold, onDancerName, onAddDancers, o
   };
   return (
     <TextPrompt
-      visible
       {...promptOf(prompt, doc)}
       keyboardType={prompt.kind === "hold" ? "decimal-pad" : "default"}
       onCancel={onClose}

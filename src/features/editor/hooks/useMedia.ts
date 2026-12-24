@@ -5,11 +5,11 @@ import { useEvent } from "@/lib/hooks/useEvent";
 import type { MediaSource } from "@/lib/media/pickMedia";
 import { deleteLocalAudioFile, pickLocalAudio, soundFromVideo } from "@/lib/storage/localAudio";
 import type { StageVideo } from "@/lib/storage/localVideo";
+import { videoSoundOn } from "@/model/stageVideo";
 import { SoundError } from "@/model/videoSound";
 import { shareFile } from "../export/exportFile";
 import type { Playback } from "../playback/usePlayback";
 import type { useStageVideo } from "../video/useStageVideo";
-import { videoSoundOn } from "../video/VideoLayer";
 import type { LinkedTrack } from "./useLinkedAudio";
 
 /** 영상에서 음원을 떼지 못했을 때. quiet: 영상을 넣으면서 저절로 뗀 것이라, 소리가 없는 영상이면 알리지 않는다 */

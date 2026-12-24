@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "r
 import { colors, radius } from "@/lib/theme";
 import { shownCountIn } from "@/model/countIn";
 import type { EditorScreenShape } from "./hooks/useEditorScreen";
-import { CountInButton, LoopQuickButton, RateQuickButton, type QuickAnchor, type QuickKind } from "./playback/QuickControls";
+import { CountInButton, LoopQuickButton, RateQuickButton, type QuickAnchor, type QuickKind } from "./playback/QuickButtons";
 import type { PlaybackSettings } from "./playback/usePlaybackSettings";
 import { STAGE_ZOOM_STEP } from "./stage/stageView";
 import { ZoomValue } from "./stage/ZoomValue";

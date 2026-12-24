@@ -16,7 +16,7 @@ export type Person = {
   z: number;
   facing: number;
   level: number;
-  /** 만취 포즈 (숨은 기능) */
+  /** 만세 (숨은 기능) */
   cheers?: boolean;
 };
 

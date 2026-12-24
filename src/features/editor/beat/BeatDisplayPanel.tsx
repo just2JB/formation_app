@@ -4,40 +4,27 @@ import { BEAT_DISPLAYS, SETTINGS } from "@/lib/storage/useSavedSetting";
 import { colors, radius } from "@/lib/theme";
 import { PillSwitch } from "../ui/OptionSheet";
 import { Slider } from "../ui/Slider";
-
-export type BeatDisplayProps = {
-  /** BEAT_DISPLAYS 에서 몇 번째인지 */
-  beatDisplay: number;
-  onBeatDisplay: (index: number) => void;
-  flashOne: boolean;
-  onFlashOne: (on: boolean) => void;
-  metronome: boolean;
-  onMetronome: (on: boolean) => void;
-  musicOff: boolean;
-  onMusicOff: (on: boolean) => void;
-  clickVolume: number;
-  onClickVolume: (next: number) => void;
-  hasBpm: boolean;
-};
+import type { BeatSettings } from "./useBeatSettings";
 
 /** 박 소리: 끔 · 음악과 함께 · 음악 끄고 박 소리만 */
 const SOUND_MODES = ["off", "on", "only"] as const;
 const SOUND_LABELS = ["끔", "음악 + 메트로놈", "메트로놈만"];
 
 /** 박자 카운트 "표시 · 소리" (웹 BeatModal.jsx display 탭) */
-export function BeatDisplayPanel(p: BeatDisplayProps) {
-  const sound = p.musicOff ? "only" : p.metronome ? "on" : "off";
+export function BeatDisplayPanel({ beat }: { beat: BeatSettings }) {
+  const { clickVolume, setClickVolume } = beat;
+  const sound = beat.musicOff ? "only" : beat.metronome ? "on" : "off";
   return (
     <View style={styles.panel}>
       <View style={styles.group}>
         <Text style={styles.label}>카운트 표시</Text>
-        <Segments label="카운트 표시" options={BEAT_DISPLAYS.map(([, text]) => text)} picked={p.beatDisplay} onPick={p.onBeatDisplay} />
+        <Segments label="카운트 표시" options={BEAT_DISPLAYS.map(([, text]) => text)} picked={beat.displayAt} onPick={beat.setDisplayAt} />
       </View>
       <View style={styles.flash}>
         <Text style={[styles.flashText, { flex: 1 }]}>1박마다 무대 테두리 깜빡이기</Text>
-        <PillSwitch label="1박마다 무대 테두리 깜빡이기" bare value={p.flashOne} onChange={p.onFlashOne} />
+        <PillSwitch label="1박마다 무대 테두리 깜빡이기" bare value={beat.flashOne} onChange={beat.setFlashOne} />
       </View>
-      {p.hasBpm ? (
+      {beat.grid ? (
         <>
           <View style={styles.group}>
             <Text style={styles.label}>박 소리</Text>
@@ -46,8 +33,8 @@ export function BeatDisplayPanel(p: BeatDisplayProps) {
               options={SOUND_LABELS}
               picked={SOUND_MODES.indexOf(sound)}
               onPick={(i) => {
-                p.onMetronome(SOUND_MODES[i] !== "off");
-                p.onMusicOff(SOUND_MODES[i] === "only");
+                beat.setMetronome(SOUND_MODES[i] !== "off");
+                beat.setMusicOff(SOUND_MODES[i] === "only");
               }}
             />
           </View>
@@ -57,13 +44,13 @@ export function BeatDisplayPanel(p: BeatDisplayProps) {
               <Pressable
                 style={styles.mute}
                 accessibilityRole="button"
-                accessibilityLabel={p.clickVolume > 0 ? "메트로놈 음소거" : "메트로놈 소리 켜기"}
-                onPress={() => p.onClickVolume(p.clickVolume > 0 ? 0 : SETTINGS.clickVolume.fallback)}
+                accessibilityLabel={clickVolume > 0 ? "메트로놈 음소거" : "메트로놈 소리 켜기"}
+                onPress={() => setClickVolume(clickVolume > 0 ? 0 : SETTINGS.clickVolume.fallback)}
               >
-                <Ionicons name={p.clickVolume > 0 ? "volume-medium-outline" : "volume-mute-outline"} size={17} color={colors.text} />
+                <Ionicons name={clickVolume > 0 ? "volume-medium-outline" : "volume-mute-outline"} size={17} color={colors.text} />
               </Pressable>
-              <Slider style={{ flex: 1 }} value={p.clickVolume} onChange={p.onClickVolume} label="메트로놈 볼륨" />
-              <Text style={styles.volumeValue}>{Math.round(p.clickVolume * 100)}</Text>
+              <Slider style={{ flex: 1 }} value={clickVolume} onChange={setClickVolume} label="메트로놈 볼륨" />
+              <Text style={styles.volumeValue}>{Math.round(clickVolume * 100)}</Text>
             </View>
           </View>
         </>

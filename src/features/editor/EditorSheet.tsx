@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useEffect, useRef, type ReactNode } from "react";
-import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";
+import { useAppear } from "@/lib/hooks/useAppear";
 import { landSheetSize, useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
@@ -22,16 +23,7 @@ export function EditorSheet({ title, side = "left", onClose, children }: Props) 
   const right = side === "right";
 
   // 벽 쪽에서 24 만큼 밀려 들어온다 (fmSheetLeft / fmSheetRight 0.2s)
-  const slide = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!wide) return;
-    Animated.timing(slide, {
-      toValue: 1,
-      duration: 200,
-      easing: Easing.bezier(0.22, 1, 0.36, 1),
-      useNativeDriver: Platform.OS !== "web",
-    }).start();
-  }, [slide, wide]);
+  const slide = useAppear(200, wide);
 
   const bottom = keyboard > 0 ? keyboard : insets.bottom;
   const panelStyle = wide

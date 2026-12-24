@@ -51,7 +51,6 @@ export const PlayerPanel = memo(function PlayerPanel({
   onShareAudio,
 }: Props) {
   const { rate, setRate } = settings;
-  const canBeatCount = beat.countGrid != null;
   return (
     <DismissZone onDismiss={onDismiss} style={styles.panel}>
       <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
@@ -74,17 +73,11 @@ export const PlayerPanel = memo(function PlayerPanel({
 
         <LoopRow play={play} />
 
-        <CountInSettings
-          countdownSec={settings.countdownSec}
-          onCountdownSec={settings.setCountdownSec}
-          countInBeats={settings.countInBeats}
-          onCountInBeats={settings.setCountInBeats}
-          canBeatCount={canBeatCount}
-        />
+        <CountInSettings settings={settings} beat={beat} />
 
         <Text style={styles.title}>박자 · 음원 · 영상</Text>
         <View style={styles.tiles}>
-          <PlayerTile icon="pulse-outline" label="박자 카운트" value={bpm ? `${bpm} BPM` : "설정"} on={canBeatCount} onPress={onOpenBeat} />
+          <PlayerTile icon="pulse-outline" label="박자 카운트" value={bpm ? `${bpm} BPM` : "설정"} on={beat.countGrid != null} onPress={onOpenBeat} />
           <PlayerTile
             icon="musical-notes"
             label="음원"
@@ -108,8 +101,8 @@ export const PlayerPanel = memo(function PlayerPanel({
 /** 구간 반복: 켜기 · 시작과 끝 */
 function LoopRow({ play }: { play: Transport }) {
   const { loop, setLoopPoint, setLoopOn, clearLoop } = play;
-  const ready = loop.start != null && loop.end != null && loop.end > loop.start + 100;
-  const on = loop.on && ready;
+  const { on } = loop;
+  const ready = loop.start != null && loop.end != null;
   const at = (ms: number | null) => (ms != null ? formatTime(ms) : "—");
   return (
     <>
@@ -118,7 +111,7 @@ function LoopRow({ play }: { play: Transport }) {
         <Pressable
           style={[styles.pill, on && styles.pillLoop, !ready && { opacity: 0.4 }]}
           disabled={!ready}
-          onPress={() => setLoopOn(!loop.on)}
+          onPress={() => setLoopOn(!on)}
         >
           <Text style={[styles.pillText, on && { color: "#04121c" }]}>{on ? "켜짐" : "꺼짐"}</Text>
         </Pressable>

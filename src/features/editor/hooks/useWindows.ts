@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useEvent } from "@/lib/hooks/useEvent";
 import type { XY } from "@/model/types";
 import type { PlaybackTab } from "../beat/PlaybackBeatModal";
-import type { QuickAnchor, QuickKind } from "../playback/QuickControls";
+import type { QuickAnchor, QuickKind } from "../playback/QuickButtons";
 
 /** 글자를 적는 창 */
 export type Prompt =

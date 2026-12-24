@@ -5,7 +5,7 @@ import { useAwake } from "@/lib/media/useAwake";
 import { formationTimes, totalDurationMs } from "@/model/formationModel";
 import { useBeatSettings } from "../beat/useBeatSettings";
 import { useTempoEditor } from "../beat/useTempoEditor";
-import type { QuickAnchor } from "../playback/QuickControls";
+import type { QuickAnchor } from "../playback/QuickButtons";
 import { usePlayback } from "../playback/usePlayback";
 import { usePlaybackSettings } from "../playback/usePlaybackSettings";
 import { useTransport } from "../playback/useTransport";

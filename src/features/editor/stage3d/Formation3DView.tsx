@@ -1,12 +1,12 @@
 import { Component, Suspense, lazy, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { colors } from "@/lib/theme";
-import type { Formation3DProps } from "./Formation3D";
+import type { Formation3DProps } from "./types";
 
 // three.js 는 커서 3D 보기를 켤 때만 읽는다
 const Formation3D = lazy(() => import("./Formation3D"));
 
-/** 3D 를 그리다 오류가 나도 편집기 전체가 멈추지 않게, 3D 자리만 안내로 바꾼다 (웹 Formation3DBoundary.jsx) */
+/** 3D 를 그리다 오류가 나도 편집기 전체가 멈추지 않게, 3D 자리만 안내로 바꾼다 */
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {

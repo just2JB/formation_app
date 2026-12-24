@@ -15,6 +15,7 @@ import {
   splitKey,
   splitRects,
   videoAt,
+  videoSoundOn,
   videoUsedElsewhere,
 } from "./stageVideo.js";
 
@@ -109,6 +110,17 @@ describe("나눠 보기", () => {
     near(dragSplit(HOST, { side: "top", ratio: 0.4 }, 0, 46.6), 0.5);
     near(dragSplit(HOST, { side: "bottom", ratio: 0.4 }, 0, 46.6), 0.3);
     assert.equal(dragSplit(HOST, { side: "left", ratio: 0.4 }, -9999, 0), SPLIT_MIN);
+  });
+});
+
+describe("영상 소리", () => {
+  it("고른 적이 없으면 음원이 없을 때만 낸다", () => {
+    assert.equal(videoSoundOn({}, false), true);
+    assert.equal(videoSoundOn({}, true), false);
+  });
+  it("고른 것이 있으면 음원이 있든 없든 그대로", () => {
+    assert.equal(videoSoundOn({ sound: true }, true), true);
+    assert.equal(videoSoundOn({ sound: false }, false), false);
   });
 });
 

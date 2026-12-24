@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { StyleSheet, TextInput } from "react-native";
 import { PopMenu, type PopMenuItem } from "@/components/PopMenu";
+import { useEvent } from "@/lib/hooks/useEvent";
 import { colors } from "@/lib/theme";
 import { NAME_MAX } from "@/model/formationModel";
 
@@ -21,13 +22,13 @@ export type CardAction = "copy" | "hold" | "prev" | "next" | "delete";
 /** 웹 FormationTimeline.jsx 카드 메뉴 이식: 이름 칸 · 바로 뒤에 복사 · 지우기 (+ 길이 · 옮기기: 웹은 끌어서만) */
 export function FormationCardMenu({ x, y, index, count, name, full, holdMs, onDone, onClose }: Props) {
   const [draft, setDraft] = useState(name);
-  const sent = useRef(false);
-  const done = (action: CardAction | null) => {
-    if (sent.current) return;
-    sent.current = true;
+  const sentRef = useRef(false);
+  const done = useEvent((action: CardAction | null) => {
+    if (sentRef.current) return;
+    sentRef.current = true;
     const next = draft.trim();
     onDone(action, next === name ? null : next);
-  };
+  });
   const item = (key: CardAction, icon: PopMenuItem["icon"], label: string, extra?: Partial<PopMenuItem>): PopMenuItem => ({
     key,
     icon,

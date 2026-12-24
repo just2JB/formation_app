@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
-import { PanResponder, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { useEvent } from "@/lib/hooks/useEvent";
+import { usePan } from "@/lib/hooks/usePan";
 import { colors } from "@/lib/theme";
 
 type Props = {
@@ -29,25 +31,17 @@ export function Slider({ value, onChange, onEnd, min = 0, max = 1, step = 0.05, 
     const next = snap(min + ((x - THUMB / 2) / span) * (max - min));
     if (next !== value) onChange(next);
   };
-  const moveRef = useRef(move);
-  moveRef.current = move;
-  const endRef = useRef(onEnd);
-  endRef.current = onEnd;
+  const end = useEvent(() => onEnd?.());
   const startX = useRef(0);
-  const [pan] = useState(() =>
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (e) => {
-        startX.current = e.nativeEvent.locationX;
-        moveRef.current(startX.current);
-      },
-      onPanResponderMove: (_e, g) => moveRef.current(startX.current + g.dx),
-      onPanResponderRelease: () => endRef.current?.(),
-      onPanResponderTerminate: () => endRef.current?.(),
-    }),
-  );
+  const pan = usePan({
+    onPanResponderGrant: (e) => {
+      startX.current = e.nativeEvent.locationX;
+      move(startX.current);
+    },
+    onPanResponderMove: (_e, g) => move(startX.current + g.dx),
+    onPanResponderRelease: end,
+    onPanResponderTerminate: end,
+  });
   const at = ((value - min) / (max - min)) * Math.max(0, width - THUMB);
 
   return (
@@ -64,9 +58,9 @@ export function Slider({ value, onChange, onEnd, min = 0, max = 1, step = 0.05, 
       onAccessibilityAction={(e) => {
         onChange(snap(value + (e.nativeEvent.actionName === "increment" ? step : -step)));
         // 바뀐 값이 반영된 뒤에
-        setTimeout(() => endRef.current?.(), 0);
+        setTimeout(end, 0);
       }}
-      {...pan.panHandlers}
+      {...pan}
     >
       {/* 누른 자리(locationX)를 이 칸 기준으로 받으려고 안쪽은 누름을 받지 않는다 */}
       <View style={[styles.track, styles.pass]} />

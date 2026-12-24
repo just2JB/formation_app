@@ -1,7 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";
+import { useAppear } from "@/lib/hooks/useAppear";
+import { useEvent } from "@/lib/hooks/useEvent";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
 
@@ -55,33 +57,23 @@ export function PopMenu({ x, y, label, title, items, onClose, children }: Props)
   const slid = !children && need > room ? Math.max(insets.top + EDGE, Math.min(y - need / 2, floor - need)) : null;
   const maxHeight = slid == null ? room : floor - slid;
 
-  const pop = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(pop, {
-      toValue: 1,
-      duration: 140,
-      easing: Easing.bezier(0.22, 1, 0.36, 1),
-      useNativeDriver: Platform.OS !== "web",
-    }).start();
-  }, [pop]);
+  const pop = useAppear(140);
 
   // iOS 는 창이 다 닫히기 전에 다른 창(파일 고르기 등)을 띄우면 같이 닫힌다 → 닫힌 뒤에 한다
   const [chosen, setChosen] = useState<PopMenuItem | null>(null);
-  const done = useRef(false);
-  const finish = (item: PopMenuItem) => {
-    if (done.current) return;
-    done.current = true;
+  const doneRef = useRef(false);
+  const finish = useEvent((item: PopMenuItem) => {
+    if (doneRef.current) return;
+    doneRef.current = true;
     item.onPress();
     onClose();
-  };
-  const finishRef = useRef(finish);
-  finishRef.current = finish;
+  });
   useEffect(() => {
     if (!chosen) return undefined;
     // 닫혔다는 알림(onDismiss)이 안 오는 경우에도 눌린 것은 한다
-    const timer = setTimeout(() => finishRef.current(chosen), DISMISS_WAIT_MS);
+    const timer = setTimeout(() => finish(chosen), DISMISS_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [chosen]);
+  }, [chosen, finish]);
 
   return (
     <Modal

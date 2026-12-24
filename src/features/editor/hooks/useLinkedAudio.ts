@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { NO_AUDIO } from "@/lib/storage/localAudio";
-import type { CloudAudioProps } from "../playback/CloudAudioCard";
+import type { AudioShelf } from "../playback/CloudAudioCard";
 import type { OpenedDoc } from "../types";
 import { useCloudAudio } from "./useCloudAudio";
 import type { Edits } from "./useEdits";
@@ -33,7 +33,7 @@ export function useLinkedAudio({ id, opened, edits }: Options) {
     else attach(null);
   });
   /** 올려 둔 음원에서 고르기 (기기 대형이면 null) */
-  const shelf = useMemo<CloudAudioProps | null>(
+  const shelf = useMemo<AudioShelf | null>(
     () =>
       onDevice
         ? null

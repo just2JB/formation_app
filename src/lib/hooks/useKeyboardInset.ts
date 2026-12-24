@@ -12,9 +12,10 @@ const KEYBOARD_MIN = 100;
  */
 export function useBarInsets(): EdgeInsets {
   const insets = useSafeAreaInsets();
-  const last = useRef(insets);
-  if (insets.bottom < KEYBOARD_MIN) last.current = insets;
-  return last.current;
+  const [last, setLast] = useState(insets);
+  if (insets.bottom >= KEYBOARD_MIN) return last;
+  if (last !== insets) setLast(insets);
+  return insets;
 }
 
 /**

@@ -12,7 +12,7 @@ import {
   VolumeButton,
   type QuickAnchor,
   type QuickKind,
-} from "./QuickControls";
+} from "./QuickButtons";
 import { RewindButton } from "./RewindButton";
 import { TimeText } from "./TimeText";
 import type { PlaybackSettings } from "./usePlaybackSettings";

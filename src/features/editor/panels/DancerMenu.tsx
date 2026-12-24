@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 
 import {
   Animated,
   BackHandler,
-  Easing,
   Keyboard,
   Platform,
   Pressable,
@@ -14,6 +13,8 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { useAppear } from "@/lib/hooks/useAppear";
+import { useEvent } from "@/lib/hooks/useEvent";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
 import { useSteadyInput } from "@/lib/hooks/useSteadyInput";
 import { colors } from "@/lib/theme";
@@ -57,28 +58,17 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
   // 창 크기 · measureInWindow 로 계산하지 않는다: 안드로이드에선 시스템 막대를 뺀 값이라 누른 자리(pageY)와 어긋난다
   const [root, setRoot] = useState({ top: 0, w: 0, h: 0 });
   const measure = () => layerRef.current?.measure((_x, _y, w, h, _pageX, top) => setRoot({ top, w, h }));
+  const ready = root.h > 0;
   // 웹 fmMotionPop: 0.14s 투명 · 0.94 배에서
-  const [pop] = useState(() => new Animated.Value(0));
+  const pop = useAppear(140, ready);
   const [popStyle] = useState(() => ({
     opacity: pop,
     transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }],
   }));
-  const ready = root.h > 0;
-  useEffect(() => {
-    if (!ready) return undefined;
-    const run = Animated.timing(pop, {
-      toValue: 1,
-      duration: 140,
-      easing: Easing.bezier(0.22, 1, 0.36, 1),
-      useNativeDriver: Platform.OS !== "web",
-    });
-    run.start();
-    return () => run.stop();
-  }, [ready, pop]);
   const count = dancers.length;
   // 쓰다 만 이름: 메뉴 항목(빼기 · 3D 설정)을 누르면 먼저 반영한다 (웹은 입력칸이 먼저 blur 되어 반영)
-  const flushers = useRef(new Set<() => void>());
-  const flushNames = () => flushers.current.forEach((f) => f());
+  const [flushers] = useState(() => new Set<() => void>());
+  const flushNames = () => flushers.forEach((flush) => flush());
 
   // 웹 DancerMenu.jsx 그대로: 바깥을 누르는 순간 · Esc 로 닫는다 (누름은 막지 않는다)
   useEffect(() => {
@@ -160,7 +150,7 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
             {dancers.map((dancer) => (
               <View key={dancer.id} style={styles.nameRow}>
                 <View style={[styles.swatchDot, { backgroundColor: dancer.color }]} />
-                <DancerNameInput dancer={dancer} onRename={onRename} flushers={flushers.current} />
+                <DancerNameInput dancer={dancer} onRename={onRename} flushers={flushers} />
               </View>
             ))}
           </View>
@@ -234,43 +224,39 @@ function DancerNameInput({
   const [value, setValue] = useState(dancer.name);
   const [focused, setFocused] = useState(false);
   const steady = useSteadyInput(33);
-  // 사라질 때 쓰는 최신 값 (쓴 뒤 아직 반영 안 됨 = dirty)
-  const latest = useRef({ value, dancer, onRename, dirty: false });
-  latest.current.value = value;
-  latest.current.dancer = dancer;
-  latest.current.onRename = onRename;
+  /** 쓴 이름이 아직 반영되지 않았다 */
+  const dirtyRef = useRef(false);
   // 되돌리기로 이름이 바뀌면 입력칸도 다시 채운다
-  useEffect(() => {
+  const [saved, setSaved] = useState(dancer.name);
+  if (saved !== dancer.name) {
+    setSaved(dancer.name);
     setValue(dancer.name);
-    latest.current.dirty = false;
+  }
+  useEffect(() => {
+    dirtyRef.current = false;
   }, [dancer.name]);
-  const commit = () => {
-    const L = latest.current;
-    L.dirty = false;
-    const next = L.value.trim().slice(0, NAME_MAX);
-    if (!next) {
-      setValue(L.dancer.name);
-      return;
-    }
-    if (next !== L.dancer.name) L.onRename(L.dancer.id, next);
-  };
+  const commit = useEvent(() => {
+    dirtyRef.current = false;
+    const next = value.trim().slice(0, NAME_MAX);
+    if (!next) setValue(dancer.name);
+    else if (next !== dancer.name) onRename(dancer.id, next);
+  });
   // layout effect: 화면을 나갈 때(뒤로) 편집기의 마지막 저장(useAutosave 정리)보다 먼저 이름을 넘긴다
   useLayoutEffect(() => {
     const flush = () => {
-      if (latest.current.dirty) commit();
+      if (dirtyRef.current) commit();
     };
     flushers.add(flush);
     return () => {
       flushers.delete(flush);
       flush();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flushers]);
+  }, [flushers, commit]);
   return (
     <TextInput
       value={value}
       onChangeText={(t) => {
-        latest.current.dirty = true;
+        dirtyRef.current = true;
         setValue(t);
       }}
       maxLength={NAME_MAX}

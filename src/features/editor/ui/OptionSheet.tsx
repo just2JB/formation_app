@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";
+import { useAppear } from "@/lib/hooks/useAppear";
 import { useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
@@ -25,16 +26,7 @@ export function OptionSheet({ title, onClose, dropTop, above, children }: Props)
   const [host, setHost] = useState<{ w: number; h: number } | null>(null);
 
   // 떠오르기 (fmPopUp 0.18s)
-  const rise = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!pop) return;
-    Animated.timing(rise, {
-      toValue: 1,
-      duration: 180,
-      easing: Easing.bezier(0.22, 1, 0.36, 1),
-      useNativeDriver: Platform.OS !== "web",
-    }).start();
-  }, [pop, rise]);
+  const rise = useAppear(180, pop);
 
   const panel = pop
     ? [

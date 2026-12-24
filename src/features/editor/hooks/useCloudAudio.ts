@@ -57,17 +57,24 @@ export function useCloudAudio({ choreoId, enabled, owner, assetId, onAttach }: O
   const fileId = file?.assetId;
   const load = useCallback(async () => {
     if (!enabled || !assetId || fileId === assetId) return;
-    setFailedId(null);
-    try {
-      const uri = await cloudAudioFile(assetId);
-      if (alive.current) setFile({ assetId, uri });
-    } catch {
-      if (alive.current) setFailedId(assetId);
-    }
+    await cloudAudioFile(assetId).then(
+      (uri) => alive.current && setFile({ assetId, uri }),
+      () => alive.current && setFailedId(assetId),
+    );
   }, [enabled, assetId, fileId]);
   useEffect(() => {
     void load();
   }, [load]);
+  const reload = useCallback(() => {
+    setFailedId(null);
+    return load();
+  }, [load]);
+  // 다른 음원을 붙였다가 되돌리면, 앞서 못 받았던 음원도 다시 받는 중으로 보인다
+  const [wanted, setWanted] = useState(assetId);
+  if (wanted !== assetId) {
+    setWanted(assetId);
+    setFailedId(null);
+  }
 
   const refreshList = useCallback(async () => {
     if (!enabled) return;
@@ -133,7 +140,7 @@ export function useCloudAudio({ choreoId, enabled, owner, assetId, onAttach }: O
     sending: sending ? sending.ratio : null,
     list,
     refreshList,
-    reload: load,
+    reload,
     upload,
     remove,
   };

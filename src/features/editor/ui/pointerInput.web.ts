@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ComponentRef, type RefObject } from "react";
+import { useEffect, type ComponentRef, type RefObject } from "react";
 import type { ScrollView, View } from "react-native";
+import { useLatest } from "@/lib/hooks/useLatest";
 import { SNAP_STEP } from "@/model/formationModel";
 import type { ShortcutContext, StageMouse, TimelineWheel } from "./pointerInput";
 
@@ -8,8 +9,7 @@ const wheelUnit = (e: WheelEvent) => (e.deltaMode === 1 ? 16 : e.deltaMode === 2
 
 /** 웹 FormationStage.jsx 휠 · 오른쪽 버튼. 페이지가 같이 스크롤되지 않도록 passive: false 로 직접 단다 */
 export function useStageMouse(ref: RefObject<ComponentRef<typeof View> | null>, on: StageMouse): void {
-  const latest = useRef(on);
-  latest.current = on;
+  const onRef = useLatest(on);
   useEffect(() => {
     const el = ref.current as unknown as HTMLElement | null;
     if (!el) return undefined;
@@ -20,14 +20,14 @@ export function useStageMouse(ref: RefObject<ComponentRef<typeof View> | null>, 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const unit = wheelUnit(e);
-      if (e.ctrlKey || e.metaKey) latest.current.zoomAt(Math.exp(-e.deltaY * unit * 0.01), ...local(e));
-      else latest.current.panBy(-e.deltaX * unit, -e.deltaY * unit);
+      if (e.ctrlKey || e.metaKey) onRef.current.zoomAt(Math.exp(-e.deltaY * unit * 0.01), ...local(e));
+      else onRef.current.panBy(-e.deltaX * unit, -e.deltaY * unit);
     };
     const onContext = (e: MouseEvent) => {
       e.preventDefault();
       // 터치로 꾹 누르기는 영역 고르기 (메뉴 없음)
       if ((e as PointerEvent).pointerType === "touch") return;
-      latest.current.context(...local(e), e.pageX, e.pageY);
+      onRef.current.context(...local(e), e.pageX, e.pageY);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     el.addEventListener("contextmenu", onContext);
@@ -35,13 +35,12 @@ export function useStageMouse(ref: RefObject<ComponentRef<typeof View> | null>, 
       el.removeEventListener("wheel", onWheel);
       el.removeEventListener("contextmenu", onContext);
     };
-  }, [ref]);
+  }, [ref, onRef]);
 }
 
 /** 웹 FormationTimeline.jsx onWheel */
 export function useTimelineWheel(ref: RefObject<ComponentRef<typeof ScrollView> | null>, on: TimelineWheel): void {
-  const latest = useRef(on);
-  latest.current = on;
+  const onRef = useLatest(on);
   useEffect(() => {
     const el = ref.current?.getScrollableNode() as HTMLElement | undefined;
     if (!el) return undefined;
@@ -49,16 +48,16 @@ export function useTimelineWheel(ref: RefObject<ComponentRef<typeof ScrollView> 
       const unit = wheelUnit(e);
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        latest.current.zoomBy(Math.exp(-e.deltaY * unit * 0.01));
+        onRef.current.zoomBy(Math.exp(-e.deltaY * unit * 0.01));
         return;
       }
       e.preventDefault();
       const by = Math.abs(e.deltaX) >= Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      latest.current.scrollTo(el.scrollLeft + by * unit);
+      onRef.current.scrollTo(el.scrollLeft + by * unit);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [ref]);
+  }, [ref, onRef]);
 }
 
 function isTyping(target: EventTarget | null) {

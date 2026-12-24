@@ -1,62 +1,32 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "@/lib/theme";
 import { shownCountIn } from "@/model/countIn";
 import { RATE_MAX, RATE_MIN, RATE_PRESETS, RATE_STEP, clampRate, formatRate, formatTime } from "@/model/formationModel";
-import type { LoopRange } from "@/model/loop";
-import { ActionButton, IconButton } from "../ui/OptionButtons";
+import { useBpmNow } from "../beat/useBpmNow";
+import type { EditorState } from "../hooks/useEditor";
+import { IconButton } from "../ui/OptionButtons";
 import { ChoiceChips, OptionCard, OptionDetail, OptionTile, OptionTiles, PillSwitch } from "../ui/OptionSheet";
 import { Slider } from "../ui/Slider";
-import { CloudAudioCard, type CloudAudioProps } from "./CloudAudioCard";
+import { AudioCard } from "./AudioCard";
+import { CloudAudioCard } from "./CloudAudioCard";
 import { CountInSettings } from "./CountInSettings";
-
-export type PlaybackCardsProps = {
-  rate: number;
-  onRate: (next: number) => void;
-  loop: LoopRange;
-  onLoopPoint: (which: "start" | "end") => void;
-  onLoopToggle: (on: boolean) => void;
-  onLoopClear: () => void;
-  countdownSec: number;
-  onCountdownSec: (opt: number) => void;
-  countInBeats: boolean;
-  onCountInBeats: (on: boolean) => void;
-  beatEnabled: boolean;
-  /** 지금 재생 위치의 BPM (템포를 정하지 않았으면 null) */
-  bpmNow: number | null;
-  onOpenBeat: () => void;
-  // 기기 대형의 음원 (클라우드 대형이면 cloudAudio 도 함께)
-  audioName: string | null;
-  onPickAudio: () => void;
-  onRemoveAudio: () => void;
-  onShareAudio: () => void;
-  /** 붙여 둔 영상의 소리를 음원으로 (영상이 없거나 이미 음원이 있으면 null) */
-  onVideoSound: (() => void) | null;
-  /** 영상에서 음원을 떼거나 클라우드에 올리는 중 */
-  audioBusy: boolean;
-  /** 그동안 보일 말 (클라우드 음원을 받는 중에도) */
-  audioText: string | null;
-  /** 연결된 음원 파일을 열지 못했다 */
-  audioFailed: boolean;
-  /** 보기 전용이면 false: 재생 설정만 바꿀 수 있다 */
-  canEdit: boolean;
-  /** 클라우드 대형: 올려 둔 음원에서 고른다. 기기 대형이면 null */
-  cloudAudio: CloudAudioProps | null;
-};
+import type { Transport } from "./useTransport";
 
 type Detail = "rate" | "loop" | "count";
 
-/** 웹 PlaybackSettings.jsx + AudioBar.jsx 음원 카드 이식: 타일을 누르면 카드 아래에 그 설정만 펼친다 (한 번에 하나) */
-export function PlaybackCards(p: PlaybackCardsProps) {
-  const { rate, loop } = p;
+/** 재생 옵션과 음원 카드 (웹 PlaybackSettings.jsx · PlaybackSheet.jsx): 타일을 누르면 카드 아래에 그 설정만 펼친다 (한 번에 하나) */
+export function PlaybackCards({ editor, onOpenBeat }: { editor: EditorState; onOpenBeat: () => void }) {
+  const { canEdit, settings, beat, transport, audio, media } = editor;
+  const { video } = editor.stageVideo;
+  const { rate, setRate } = settings;
+  const { loop } = transport;
   const [detail, setDetail] = useState<Detail | null>(null);
   const toggle = (key: Detail) => setDetail((d) => (d === key ? null : key));
 
-  const loopReady = loop.start != null && loop.end != null && loop.end > loop.start + 100;
-  const loopOn = loop.on && loopReady;
-  const canBeatCount = p.beatEnabled && p.bpmNow != null;
-  const count = shownCountIn(p.countdownSec, canBeatCount && p.countInBeats);
+  const bpmNow = useBpmNow(transport.time, beat.grid);
+  const count = shownCountIn(settings.countdownSec, beat.countGrid != null && settings.countInBeats);
+  const onVideoSound = video && !audio.name ? () => media.askSound(video) : null;
 
   return (
     <>
@@ -73,8 +43,8 @@ export function PlaybackCards(p: PlaybackCardsProps) {
           <OptionTile
             icon="repeat"
             label="구간 반복"
-            value={loopOn ? "켜짐" : loopReady ? "꺼짐" : "설정"}
-            active={loopOn}
+            value={loop.on ? "켜짐" : isLoopReady(transport) ? "꺼짐" : "설정"}
+            active={loop.on}
             tone={colors.loop}
             open={detail === "loop"}
             onPress={() => toggle("loop")}
@@ -90,56 +60,23 @@ export function PlaybackCards(p: PlaybackCardsProps) {
           <OptionTile
             icon="pulse-outline"
             label="박자 카운트"
-            value={p.beatEnabled ? (p.bpmNow != null ? String(p.bpmNow) : "켜짐") : "꺼짐"}
-            active={p.beatEnabled}
-            onPress={p.onOpenBeat}
+            value={beat.enabled ? (bpmNow != null ? String(bpmNow) : "켜짐") : "꺼짐"}
+            active={beat.enabled}
+            onPress={onOpenBeat}
           />
         </OptionTiles>
         {detail ? (
           <View style={styles.detail}>
-            {detail === "rate" ? <RateDetail rate={rate} onRate={p.onRate} /> : null}
-            {detail === "loop" ? (
-              <OptionDetail
-                title="구간 반복"
-                right={
-                  <PillSwitch label="구간 반복" bare value={loopOn} disabled={!loopReady} tone={colors.loop} onChange={p.onLoopToggle} />
-                }
-              >
-                <View style={styles.row}>
-                  <LoopPoint label="시작" ms={loop.start} onPress={() => p.onLoopPoint("start")} />
-                  <LoopPoint label="끝" ms={loop.end} onPress={() => p.onLoopPoint("end")} />
-                  {loop.start != null || loop.end != null ? (
-                    <IconButton icon="close" label="반복 구간 지우기" onPress={p.onLoopClear} />
-                  ) : null}
-                </View>
-                <Text style={styles.hint}>누르면 지금 위치로 정해져요.</Text>
-              </OptionDetail>
-            ) : null}
-            {detail === "count" ? (
-              <CountInSettings
-                countdownSec={p.countdownSec}
-                onCountdownSec={p.onCountdownSec}
-                countInBeats={p.countInBeats}
-                onCountInBeats={p.onCountInBeats}
-                canBeatCount={canBeatCount}
-              />
-            ) : null}
+            {detail === "rate" ? <RateDetail rate={rate} onRate={setRate} /> : null}
+            {detail === "loop" ? <LoopDetail play={transport} /> : null}
+            {detail === "count" ? <CountInSettings settings={settings} beat={beat} /> : null}
           </View>
         ) : null}
       </OptionCard>
-      {p.cloudAudio ? (
-        <CloudAudioCard
-          {...p.cloudAudio}
-          canEdit={p.canEdit}
-          progress={p.audioText}
-          busy={p.audioBusy}
-          failed={p.audioFailed}
-          onPickAudio={p.onPickAudio}
-          onShareAudio={p.onShareAudio}
-          onVideoSound={p.onVideoSound}
-        />
+      {audio.shelf ? (
+        <CloudAudioCard shelf={audio.shelf} media={media} canEdit={canEdit} onVideoSound={onVideoSound} />
       ) : (
-        <AudioCard {...p} />
+        <AudioCard name={audio.name} media={media} onVideoSound={onVideoSound} />
       )}
     </>
   );
@@ -159,6 +96,26 @@ function RateDetail({ rate, onRate }: { rate: number; onRate: (next: number) => 
   );
 }
 
+/** 반복 구간의 두 점을 다 찍었다 */
+const isLoopReady = ({ loop }: Transport) => loop.start != null && loop.end != null;
+
+/** 시작 · 끝을 누르면 지금 위치가 그 점이 된다 */
+function LoopDetail({ play }: { play: Transport }) {
+  const { loop, setLoopPoint, setLoopOn, clearLoop } = play;
+  return (
+    <OptionDetail
+      title="구간 반복"
+      right={<PillSwitch label="구간 반복" bare value={loop.on} disabled={!isLoopReady(play)} tone={colors.loop} onChange={setLoopOn} />}
+    >
+      <View style={styles.row}>
+        <LoopPoint label="시작" ms={loop.start} onPress={() => setLoopPoint("start")} />
+        <LoopPoint label="끝" ms={loop.end} onPress={() => setLoopPoint("end")} />
+        {loop.start != null || loop.end != null ? <IconButton icon="close" label="반복 구간 지우기" onPress={clearLoop} /> : null}
+      </View>
+    </OptionDetail>
+  );
+}
+
 function LoopPoint({ label, ms, onPress }: { label: string; ms: number | null; onPress: () => void }) {
   return (
     <Pressable
@@ -168,53 +125,18 @@ function LoopPoint({ label, ms, onPress }: { label: string; ms: number | null; o
       accessibilityLabel={`반복 ${label} 찍기`}
     >
       <Text style={styles.loopLabel}>{label}</Text>
-      <Text style={styles.value}>{ms != null ? formatTime(ms) : "—"}</Text>
+      <Text style={ms != null ? styles.value : styles.loopLabel}>{ms != null ? formatTime(ms) : "지금 위치로"}</Text>
     </Pressable>
-  );
-}
-
-/** 이 대형에 연결한 음원 (기기 파일 하나) */
-function AudioCard({ audioName, audioBusy, audioFailed, onPickAudio, onRemoveAudio, onShareAudio, onVideoSound }: PlaybackCardsProps) {
-  return (
-    <OptionCard title="음원" line>
-      {audioBusy ? (
-        <Text style={styles.note}>영상에서 음원 떼는 중</Text>
-      ) : audioName ? (
-        <View style={styles.track}>
-          <Ionicons name="musical-notes" size={15} color={colors.textSub} />
-          <Text style={styles.trackName} numberOfLines={1}>
-            {audioName}
-          </Text>
-          {audioFailed ? null : <IconButton icon="download-outline" label="음원 받기" onPress={onShareAudio} />}
-        </View>
-      ) : (
-        <Text style={styles.note}>음원 없음</Text>
-      )}
-      {audioFailed ? <Text style={styles.failed}>음원을 불러오지 못했어요. 파일을 다시 골라 주세요.</Text> : null}
-      <View style={[styles.actions, audioBusy && styles.off]}>
-        <ActionButton
-          icon="folder-open-outline"
-          text={audioName ? "다른 음원 고르기" : "음원 · 영상 불러오기"}
-          primary={!audioName}
-          disabled={audioBusy}
-          onPress={onPickAudio}
-        />
-        {onVideoSound ? <ActionButton icon="videocam-outline" text="영상 소리 쓰기" disabled={audioBusy} onPress={onVideoSound} /> : null}
-        {audioName ? <ActionButton icon="close" text="연결 해제" disabled={audioBusy} onPress={onRemoveAudio} /> : null}
-      </View>
-    </OptionCard>
   );
 }
 
 const ink = (a: number) => `rgba(236,236,238,${a})`;
 
-// 10-sheets.css (.fmOptDetail · .fmLoopPoints · .fmAudioCard · .fmBtn--small)
+// 10-sheets.css (.fmOptDetail · .fmLoopPoints)
 const styles = StyleSheet.create({
   detail: { marginTop: 14 },
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
   value: { color: colors.text, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
-  hint: { color: colors.textSub, fontSize: 12, lineHeight: 17 },
-  off: { opacity: 0.4 },
   pressed: { backgroundColor: ink(0.16) },
   loopPoint: {
     flex: 1,
@@ -228,18 +150,4 @@ const styles = StyleSheet.create({
     backgroundColor: ink(0.08),
   },
   loopLabel: { color: colors.textSub, fontSize: 12 },
-  track: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    minHeight: 44,
-    paddingLeft: 12,
-    paddingRight: 6,
-    borderRadius: 12,
-    backgroundColor: ink(0.08),
-  },
-  trackName: { flex: 1, color: colors.text, fontSize: 14, fontWeight: "600" },
-  note: { marginLeft: 2, color: colors.textSub, fontSize: 13, lineHeight: 18 },
-  failed: { marginTop: 8, marginLeft: 2, color: colors.danger, fontSize: 12 },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
 });

@@ -1,4 +1,4 @@
-import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
+import { AxiosError, create, isAxiosError, type InternalAxiosRequestConfig } from "axios";
 import Constants from "expo-constants";
 
 /**
@@ -41,7 +41,10 @@ export type Account = {
 
 type RefreshResponse = { accessToken?: string; token?: string };
 
-export const api = axios.create({ baseURL: serverUrl, withCredentials: true, timeout: TIMEOUT_MS });
+const OPTIONS = { baseURL: serverUrl, withCredentials: true, timeout: TIMEOUT_MS };
+export const api = create(OPTIONS);
+/** 로그인을 잇는 요청만 보낸다: 아래에서 api 에 다는 처리(토큰 붙이기 · 401 이면 다시)가 없다 */
+const bare = create(OPTIONS);
 
 let refreshPromise: Promise<void> | null = null;
 let onSignedOut: (() => void) | null = null;
@@ -52,8 +55,8 @@ export const setSignedOutHandler = (handler: (() => void) | null) => {
 
 /** 액세스 토큰을 새로 받는다. 동시에 여러 번 불러도 요청은 하나만 */
 function refreshSession(): Promise<void> {
-  refreshPromise ??= axios
-    .post<RefreshResponse>(`${serverUrl}/api/formation-auth/refresh`, {}, { withCredentials: true, timeout: TIMEOUT_MS })
+  refreshPromise ??= bare
+    .post<RefreshResponse>("/api/formation-auth/refresh", {})
     .then(({ data }) => {
       const token = data.accessToken || data.token;
       if (!token) throw new Error("No access token in refresh response");
@@ -111,7 +114,7 @@ export function isNetworkError(error: unknown) {
 /** 알림에 보일 말: 서버가 준 말, 연결이 끊겼으면 그 말, 우리가 만든 오류면 그 말 */
 export function errorMessage(error: unknown, fallback = "문제가 생겼어요. 잠시 뒤 다시 해 주세요.") {
   if (isNetworkError(error)) return "서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.";
-  if (axios.isAxiosError<{ message?: string }>(error)) {
+  if (isAxiosError<{ message?: string }>(error)) {
     if (isSignedOut(error) && !isPublicPath(error.config?.url)) return "로그인이 풀렸어요. 다시 로그인해 주세요.";
     return error.response?.data?.message || fallback;
   }

@@ -28,6 +28,9 @@ export function cleanVideo(raw) {
   };
 }
 
+/** 영상 소리: 고른 적이 없으면 연결한 음원이 없을 때만 낸다 */
+export const videoSoundOn = (video, hasMusic) => video.sound ?? !hasMusic;
+
 /** 이 파일을 쓰는 다른 대형이 있는지 (복사한 대형은 같은 파일을 같이 쓴다) */
 export function videoUsedElsewhere(shelf, id, uri) {
   return Object.entries(shelf).some(([other, video]) => other !== id && video?.uri === uri);

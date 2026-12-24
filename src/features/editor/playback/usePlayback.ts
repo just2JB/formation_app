@@ -8,7 +8,8 @@ import { NO_LOOP, activeLoop, loopStartPoint, withLoopOn, withLoopPoint, type Lo
 import { createSongClock } from "@/model/songClock";
 import { createTicker } from "@/model/ticker";
 import type { TempoGrid } from "@/model/types";
-import { untilReady, useClickPlayer, type CountInPlan } from "./useClickPlayer";
+import { untilReady, type CountInPlan } from "./clickPlayer";
+import { useClickPlayer } from "./useClickPlayer";
 
 export type AudioState = "none" | "loading" | "ready" | "error";
 export type Playback = ReturnType<typeof usePlayback>;

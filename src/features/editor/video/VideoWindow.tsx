@@ -1,7 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
+import type { VideoPlayer } from "expo-video";
 import { memo, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { ActivityIndicator, PanResponder, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { VideoPicture, type VideoPictureRef } from "@/components/VideoPicture";
+import { useEvent } from "@/lib/hooks/useEvent";
+import { usePan } from "@/lib/hooks/usePan";
 import { useVideoFile } from "@/lib/media/useVideoFile";
 import type { StageVideo } from "@/lib/storage/localVideo";
 import { colors } from "@/lib/theme";
@@ -47,9 +50,33 @@ const WEB_GRAB = Platform.OS === "web" ? ({ touchAction: "none", userSelect: "no
 const spread = (touches: readonly { pageX: number; pageY: number }[]) =>
   touches.length < 2 ? 0 : Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
 
+/** 소리 켜기와 겹쳐 다른 앱 소리를 잘못 끊지 않게, 섞는 방법을 먼저 정한다 */
+function tune(player: VideoPlayer, { muted, volume, withMusic }: Pick<Props, "muted" | "volume" | "withMusic">) {
+  player.audioMixingMode = withMusic || muted ? "mixWithOthers" : "auto";
+  player.muted = muted;
+  player.volume = volume;
+}
+
 /** 무대에 같이 띄우는 영상. 곡 시계만 보고 스스로 따라가므로 재생 프레임마다 다시 그리지 않는다 */
-export const VideoWindow = memo(function VideoWindow(props: Props) {
-  const { video, rect, floating, clock, rate, muted, volume, withMusic, switchGlyph, onSwitch, onSound, onHide, onMenu, onKnown } = props;
+export const VideoWindow = memo(function VideoWindow({
+  video,
+  rect,
+  floating,
+  clock,
+  rate,
+  muted,
+  volume,
+  withMusic,
+  switchGlyph,
+  onSwitch,
+  onSound,
+  onHide,
+  onMenu,
+  onKnown,
+  onDrag,
+  onResize,
+  onDragEnd,
+}: Props) {
   const { player, onPlaced } = useVideoFile(video.uri, true, (p) => {
     p.loop = false;
     p.muted = true;
@@ -60,18 +87,12 @@ export const VideoWindow = memo(function VideoWindow(props: Props) {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const viewRef = useRef<VideoPictureRef>(null);
 
-  // 틀 때 소리 켜기와 겹쳐 다른 앱 소리를 잘못 끊지 않게 섞는 방법을 먼저 정한다
-  useEffect(() => {
-    player.audioMixingMode = withMusic || muted ? "mixWithOthers" : "auto";
-    player.muted = muted;
-    player.volume = volume;
-  }, [player, muted, volume, withMusic]);
+  useEffect(() => tune(player, { muted, volume, withMusic }), [player, muted, volume, withMusic]);
 
-  const known = useRef(onKnown);
-  known.current = onKnown;
+  const known = useEvent(onKnown);
   useEffect(() => {
     const learn = (sec: number) => {
-      if (Number.isFinite(sec) && sec > 0) known.current({ durationMs: Math.round(sec * 1000) });
+      if (Number.isFinite(sec) && sec > 0) known({ durationMs: Math.round(sec * 1000) });
     };
     const onStatus = (status: string) => {
       if (status === "readyToPlay") {
@@ -86,23 +107,23 @@ export const VideoWindow = memo(function VideoWindow(props: Props) {
       a.remove();
       b.remove();
     };
-  }, [player]);
+  }, [player, known]);
 
   /** 실제 화면 비율 (세로로 찍은 영상은 돌려서 보여 준 뒤의 비율) */
   const onFirstFrame = useCallback(() => {
     setState("ready");
     if (Platform.OS === "web") {
       const el = (viewRef.current as unknown as { nativeRef?: { current?: HTMLVideoElement | null } } | null)?.nativeRef?.current;
-      if (el?.videoWidth) known.current({ aspect: el.videoWidth / el.videoHeight, durationMs: Math.round(el.duration * 1000) || 0 });
+      if (el?.videoWidth) known({ aspect: el.videoWidth / el.videoHeight, durationMs: Math.round(el.duration * 1000) || 0 });
       return;
     }
     // 안드로이드는 넣을 때 재 둔다 (localVideo measureAspect)
     if (Platform.OS !== "ios") return;
     player
       .generateThumbnailsAsync(0, { maxWidth: 160, maxHeight: 160 })
-      .then(([shot]) => shot && shot.width > 0 && shot.height > 0 && known.current({ aspect: shot.width / shot.height }))
+      .then(([shot]) => shot && shot.width > 0 && shot.height > 0 && known({ aspect: shot.width / shot.height }))
       .catch(() => {});
-  }, [player]);
+  }, [player, known]);
 
   const where = useVideoFollow(player, state === "ready", {
     clock,
@@ -113,67 +134,61 @@ export const VideoWindow = memo(function VideoWindow(props: Props) {
   });
 
   /* ───────── 버튼 ───────── */
-  const [controls, setControls] = useState(true);
-  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const showControls = useCallback((on: boolean) => {
-    if (hideTimer.current) clearTimeout(hideTimer.current);
-    hideTimer.current = on ? setTimeout(() => setControls(false), CONTROLS_MS) : null;
-    setControls(on);
-  }, []);
+  // 잠시 보였다가 저절로 사라진다. 보이게 할 때마다 새 값을 넣어 처음부터 다시 센다
+  const [controls, setControls] = useState({ on: true });
+  const showControls = (on: boolean) => setControls({ on });
   useEffect(() => {
-    showControls(true);
-    return () => {
-      if (hideTimer.current) clearTimeout(hideTimer.current);
-    };
-  }, [floating, showControls]);
+    if (!controls.on) return undefined;
+    const timer = setTimeout(() => setControls({ on: false }), CONTROLS_MS);
+    return () => clearTimeout(timer);
+  }, [controls]);
+  // 띄워 보기 ↔ 나눠 보기를 바꾸면 다시 보인다
+  const [shownAs, setShownAs] = useState(floating);
+  if (shownAs !== floating) {
+    setShownAs(floating);
+    setControls({ on: true });
+  }
   const press = (act: () => void) => () => {
     showControls(true);
     act();
   };
 
   /* ───────── 끌기 ───────── */
-  const live = useRef({ ...props, controls, showControls });
-  live.current = { ...props, controls, showControls };
   const start = useRef({ moved: false, spread: 0 });
-  const [body] = useState(() =>
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      // 버튼 위에서 시작해도 끌면 창이 움직인다
-      onMoveShouldSetPanResponderCapture: (_e, g) => live.current.floating && Math.hypot(g.dx, g.dy) > SLOP,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => {
-        start.current = { moved: false, spread: 0 };
-      },
-      onPanResponderMove: (e, g) => {
-        if (!live.current.floating) return;
-        const now = spread(e.nativeEvent.touches);
-        if (now > 0 && start.current.spread === 0) start.current.spread = now;
-        if (!start.current.moved && now === 0 && Math.hypot(g.dx, g.dy) <= SLOP) return;
-        start.current.moved = true;
-        live.current.onDrag({ dx: g.dx, dy: g.dy, scale: now > 0 ? now / start.current.spread : 1 });
-      },
-      onPanResponderRelease: () => {
-        if (start.current.moved) live.current.onDragEnd();
-        else live.current.showControls(!live.current.controls);
-      },
-      onPanResponderTerminate: () => start.current.moved && live.current.onDragEnd(),
-    }),
-  );
-  const [corner] = useState(() =>
-    PanResponder.create({
-      onStartShouldSetPanResponderCapture: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => live.current.showControls(true),
-      onPanResponderMove: (_e, g) => live.current.onResize(g.dx, g.dy),
-      onPanResponderRelease: () => live.current.onDragEnd(),
-      onPanResponderTerminate: () => live.current.onDragEnd(),
-    }),
-  );
+  const body = usePan({
+    // 버튼 위에서 시작해도 끌면 창이 움직인다
+    onMoveShouldSetPanResponderCapture: (_e, g) => floating && Math.hypot(g.dx, g.dy) > SLOP,
+    onPanResponderGrant: () => {
+      start.current = { moved: false, spread: 0 };
+    },
+    onPanResponderMove: (e, g) => {
+      if (!floating) return;
+      const now = spread(e.nativeEvent.touches);
+      if (now > 0 && start.current.spread === 0) start.current.spread = now;
+      if (!start.current.moved && now === 0 && Math.hypot(g.dx, g.dy) <= SLOP) return;
+      start.current.moved = true;
+      onDrag({ dx: g.dx, dy: g.dy, scale: now > 0 ? now / start.current.spread : 1 });
+    },
+    onPanResponderRelease: () => {
+      if (start.current.moved) onDragEnd();
+      else showControls(!controls.on);
+    },
+    onPanResponderTerminate: () => {
+      if (start.current.moved) onDragEnd();
+    },
+  });
+  const corner = usePan({
+    onStartShouldSetPanResponderCapture: () => true,
+    onPanResponderGrant: () => showControls(true),
+    onPanResponderMove: (_e, g) => onResize(g.dx, g.dy),
+    onPanResponderRelease: onDragEnd,
+    onPanResponderTerminate: onDragEnd,
+  });
 
   const note = state === "error" ? "영상을 재생하지 못했어요.\n다른 영상을 골라 주세요." : where === "before" ? "영상 시작 전" : where === "after" ? "영상 끝" : null;
 
   return (
-    <View style={[styles.window, floating && styles.floating, rect, floating && WEB_GRAB]} {...body.panHandlers}>
+    <View style={[styles.window, floating && styles.floating, rect, floating && WEB_GRAB]} {...body}>
       <View style={[StyleSheet.absoluteFill, video.mirror && styles.mirror, where !== "in" && styles.dim]} pointerEvents="none">
         <VideoPicture ref={viewRef} player={player} onPlaced={onPlaced} onFirstFrame={onFirstFrame} />
       </View>
@@ -184,7 +199,7 @@ export const VideoWindow = memo(function VideoWindow(props: Props) {
         </View>
       ) : null}
 
-      {controls || state === "error" ? (
+      {controls.on || state === "error" ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <View style={styles.topRow} pointerEvents="box-none">
             <RoundButton label="영상 숨기기" onPress={onHide}>
@@ -206,8 +221,8 @@ export const VideoWindow = memo(function VideoWindow(props: Props) {
         </View>
       ) : null}
       {floating ? (
-        <View style={styles.corner} {...corner.panHandlers} accessibilityLabel="영상 크기 조절">
-          {controls ? <View style={styles.cornerMark} /> : null}
+        <View style={styles.corner} {...corner} accessibilityLabel="영상 크기 조절">
+          {controls.on ? <View style={styles.cornerMark} /> : null}
         </View>
       ) : null}
     </View>

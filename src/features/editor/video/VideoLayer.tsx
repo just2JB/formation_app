@@ -1,11 +1,14 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { PanResponder, Platform, StyleSheet, View, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, View, type PanResponderCallbacks, type ViewStyle } from "react-native";
 import { PopMenu, type PopMenuItem } from "@/components/PopMenu";
 import { confirmAsk, tell } from "@/lib/dialogs";
 import { useBoxSize } from "@/lib/hooks/useBoxSize";
+import { useEvent } from "@/lib/hooks/useEvent";
+import { useLatest } from "@/lib/hooks/useLatest";
+import { usePan } from "@/lib/hooks/usePan";
 import type { StageVideo } from "@/lib/storage/localVideo";
 import { colors } from "@/lib/theme";
-import { dragSplit, floatRect, moveFloat, resizeFloat, splitKey, splitRects } from "@/model/stageVideo";
+import { dragSplit, floatRect, moveFloat, resizeFloat, splitKey, splitRects, videoSoundOn } from "@/model/stageVideo";
 import type { Ticker } from "@/model/ticker";
 import type { PlaybackClock } from "../playback/usePlayback";
 import { useVideoView, type VideoSide, type VideoView } from "./useVideoView";
@@ -48,13 +51,11 @@ const SIDES: [VideoSide, string][] = [
 ];
 
 type Host = { w: number; h: number };
+type PanMove = NonNullable<PanResponderCallbacks["onPanResponderMove"]>;
 /** 이보다 낮은 무대에서는 영상 맞추기 창을 한 줄로 줄인다 */
 const SHORT_HOST = 320;
 /** 덮인 곳을 빼고 남는 높이가 너무 작아지지 않게 */
 const MIN_OPEN = 80;
-
-/** 영상 소리: 고른 적이 없으면 연결한 음원이 없을 때만 낸다 */
-export const videoSoundOn = (video: StageVideo, hasMusic: boolean) => video.sound ?? !hasMusic;
 
 /**
  * 무대 칸에 영상을 같이 놓는다. 떠 있는 창(끌기 · 크기 조절) 또는 나눠 보기(손잡이로 비율 조절).
@@ -94,10 +95,9 @@ type PlacedProps = Omit<Props, "children" | "video" | "covered"> & {
 };
 
 function Placed(props: PlacedProps) {
-  const { video, host, view, bar, spot, clock, time, rate, volume, hasMusic, musicOff, syncing, onSyncing } = props;
+  const { video, host, view, setView, bar, spot, clock, time, rate, volume, hasMusic, musicOff, syncing, onSyncing, onPatch } = props;
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const live = useRef(props);
-  live.current = props;
+  const liveRef = useLatest(props);
 
   const floating = spot == null;
   const rect = useMemo(() => spot ?? (floatRect(host, view, video.aspect) as Rect), [host, spot, video.aspect, view]);
@@ -105,11 +105,14 @@ function Placed(props: PlacedProps) {
 
   /* ───────── 창 끌기 · 크기: 끌기 시작할 때의 자리에서 다시 셈한다 ───────── */
   const before = useRef<VideoView | null>(null);
-  const change = useCallback((next: (from: VideoView, p: PlacedProps) => VideoView) => {
-    const p = live.current;
-    before.current ??= p.view;
-    p.setView(next(before.current, p), false);
-  }, []);
+  const change = useCallback(
+    (next: (from: VideoView, p: PlacedProps) => VideoView) => {
+      const p = liveRef.current;
+      before.current ??= p.view;
+      p.setView(next(before.current, p), false);
+    },
+    [liveRef],
+  );
   const onDrag = useCallback(
     ({ dx, dy, scale }: WindowDrag) =>
       change((from, { host: h, video: v }) => {
@@ -130,35 +133,32 @@ function Placed(props: PlacedProps) {
       }),
     [change],
   );
-  const onDragEnd = useCallback(() => {
+  const onDragEnd = useEvent(() => {
     before.current = null;
-    live.current.setView(live.current.view);
-  }, []);
+    setView(view);
+  });
 
-  const place = useCallback((where: "float" | "split" | VideoSide) => {
-    const p = live.current;
-    if (where === "float" || where === "split") p.setView({ ...p.view, mode: where });
+  const place = (where: "float" | "split" | VideoSide) => {
+    if (where === "float" || where === "split") setView({ ...view, mode: where });
     else {
-      const key = splitKey(p.host);
-      p.setView({ ...p.view, mode: "split", [key]: { ...p.view[key], side: where } });
+      const key = splitKey(host);
+      setView({ ...view, mode: "split", [key]: { ...view[key], side: where } });
     }
-  }, []);
-  const onSwitch = useCallback(() => place(live.current.spot ? "float" : "split"), [place]);
-  const onSound = useCallback(() => {
-    const p = live.current;
-    if (p.musicOff) tell("메트로놈만 듣는 중이에요", "박자 설정에서 '메트로놈만'을 꺼 주세요.");
-    else p.onPatch({ sound: !videoSoundOn(p.video, p.hasMusic) });
-  }, []);
-  const onHide = useCallback(() => live.current.onPatch({ hidden: true }), []);
+  };
+  const onSwitch = useEvent(() => place(spot ? "float" : "split"));
+  const onSound = useEvent(() => {
+    if (musicOff) tell("메트로놈만 듣는 중이에요", "박자 설정에서 '메트로놈만'을 꺼 주세요.");
+    else onPatch({ sound: !videoSoundOn(video, hasMusic) });
+  });
+  const onHide = useEvent(() => onPatch({ hidden: true }));
   const onMenu = useCallback((x: number, y: number) => setMenu({ x, y }), []);
   // 이미 아는 값이면 다시 저장하지 않는다
-  const onKnown = useCallback((part: Partial<StageVideo>) => {
-    const p = live.current;
+  const onKnown = useEvent((part: Partial<StageVideo>) => {
     const differs = (Object.keys(part) as (keyof StageVideo)[]).some((k) =>
-      k === "aspect" ? Math.abs((part.aspect ?? 0) - p.video.aspect) > 0.02 : part[k] !== p.video[k],
+      k === "aspect" ? Math.abs((part.aspect ?? 0) - video.aspect) > 0.02 : part[k] !== video[k],
     );
-    if (differs) p.onPatch(part);
-  }, []);
+    if (differs) onPatch(part);
+  });
 
   const side = view[splitKey(host)].side;
   const switchGlyph = useMemo(() => <VideoLayoutGlyph place={floating ? side : "float"} />, [floating, side]);
@@ -178,7 +178,7 @@ function Placed(props: PlacedProps) {
       icon: "swap-horizontal-outline",
       label: "영상 좌우 반전",
       checked: video.mirror,
-      onPress: () => props.onPatch({ mirror: !video.mirror }),
+      onPress: () => onPatch({ mirror: !video.mirror }),
     },
     ...(props.onTakeSound
       ? [{ key: "sound", icon: "musical-notes-outline" as const, label: "영상 소리를 음원으로", onPress: props.onTakeSound }]
@@ -216,13 +216,13 @@ function Placed(props: PlacedProps) {
         onResize={onResize}
         onDragEnd={onDragEnd}
       />
-      {bar ? <SplitBar host={host} view={view} bar={bar} setView={props.setView} /> : null}
+      {bar ? <SplitBar host={host} view={view} bar={bar} setView={setView} /> : null}
       {syncing ? (
         <VideoSyncPanel
           video={video}
           time={time}
           short={props.short}
-          onOffset={(offsetMs) => props.onPatch({ offsetMs })}
+          onOffset={(offsetMs) => onPatch({ offsetMs })}
           onClose={() => onSyncing(false)}
         />
       ) : null}
@@ -237,28 +237,15 @@ function SplitBar({ host, view, bar, setView }: { host: Host; view: VideoView; b
   const split = view[key];
   const across = split.side === "left" || split.side === "right";
   const [ratio, setRatio] = useState<number | null>(null);
-  const live = useRef({ host, view, setView });
-  live.current = { host, view, setView };
-  const [pan] = useState(() => {
-    const at = (dx: number, dy: number) => dragSplit(live.current.host, live.current.view[splitKey(live.current.host)], dx, dy);
-    const end = (dx: number, dy: number) => {
-      const { host: h, view: v, setView: save } = live.current;
-      const k = splitKey(h);
-      save({ ...v, [k]: { ...v[k], ratio: at(dx, dy) } });
-      setRatio(null);
-    };
-    return PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => setRatio(at(0, 0)),
-      onPanResponderMove: (_e, g) => setRatio(at(g.dx, g.dy)),
-      onPanResponderRelease: (_e, g) => end(g.dx, g.dy),
-      onPanResponderTerminate: (_e, g) => end(g.dx, g.dy),
-    });
-  });
+  const save = (next: number) => setView({ ...view, [key]: { ...split, ratio: next } });
+  const drag: PanMove = (_e, g) => setRatio(dragSplit(host, split, g.dx, g.dy));
+  const drop: PanMove = (_e, g) => {
+    save(dragSplit(host, split, g.dx, g.dy));
+    setRatio(null);
+  };
+  const pan = usePan({ onPanResponderGrant: drag, onPanResponderMove: drag, onPanResponderRelease: drop, onPanResponderTerminate: drop });
   const shown = ratio == null ? bar : splitRects(host, { ...split, ratio }).bar;
-  const nudge = (by: number) =>
-    setView({ ...view, [key]: { ...split, ratio: Math.min(0.8, Math.max(0.2, split.ratio + by)) } });
+  const nudge = (by: number) => save(Math.min(0.8, Math.max(0.2, split.ratio + by)));
   return (
     <View
       style={[styles.bar, shown, ratio != null && styles.barOn, across ? WEB_COL : WEB_ROW]}
@@ -271,7 +258,7 @@ function SplitBar({ host, view, bar, setView }: { host: Host; view: VideoView; b
       aria-valuenow={Math.round((ratio ?? split.ratio) * 100)}
       accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
       onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === "increment" ? 0.05 : -0.05)}
-      {...pan.panHandlers}
+      {...pan}
     >
       <View style={[styles.grip, across ? styles.gripTall : styles.gripWide]} pointerEvents="none" />
     </View>

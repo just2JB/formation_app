@@ -5,11 +5,13 @@ import type { AudioList } from "@/api/assets";
 import { confirmAsk } from "@/lib/dialogs";
 import { colors } from "@/lib/theme";
 import { CLOUD_AUDIO_FILES } from "@/model/cloudDraft";
+import type { Media } from "../hooks/useMedia";
 import { ActionButton, IconButton } from "../ui/OptionButtons";
 import { OptionCard } from "../ui/OptionSheet";
 
-export type CloudAudioProps = {
-  /** 이 대형에 올려 둔 음원 (받기 전이면 null) */
+/** 클라우드 대형에 올려 둔 음원 */
+export type AudioShelf = {
+  /** 받기 전이면 null */
   list: AudioList | null;
   /** 지금 붙은 음원 */
   current: string | null;
@@ -21,20 +23,18 @@ export type CloudAudioProps = {
   onRetry: () => Promise<void>;
 };
 
-type Props = CloudAudioProps & {
+type Props = {
+  shelf: AudioShelf;
+  media: Media;
   canEdit: boolean;
-  /** 올리거나 받는 중이면 그 표시 */
-  progress: string | null;
-  busy: boolean;
-  failed: boolean;
-  onPickAudio: () => void;
-  onShareAudio: () => void;
+  /** 붙여 둔 영상의 소리를 음원으로 (영상이 없거나 이미 음원이 있으면 null) */
   onVideoSound: (() => void) | null;
 };
 
 /** 클라우드 대형의 음원 (웹 PlaybackSheet.jsx): 올려 둔 음원에서 고르고, 새로 올리고, 지운다 */
-export function CloudAudioCard(p: Props) {
-  const { list, current, canEdit, busy, failed, onOpen } = p;
+export function CloudAudioCard({ shelf, media, canEdit, onVideoSound }: Props) {
+  const { list, current, onOpen, onSelect, onRemove, onRetry } = shelf;
+  const { progress, failed, audioBusy: busy } = media;
   useEffect(() => void onOpen(), [onOpen]);
   const [deleting, setDeleting] = useState<string | null>(null);
   const assets = list?.assets ?? [];
@@ -43,16 +43,16 @@ export function CloudAudioCard(p: Props) {
   const askRemove = (id: string, name: string) =>
     confirmAsk(`'${name}' 음원을 지울까요?`, id === current ? "클라우드에서 지워지고, 이 대형은 음원 없이 재생돼요." : "클라우드에서 지워져요.", "지우기", () => {
       setDeleting(id);
-      void p.onRemove(id).finally(() => setDeleting(null));
+      void onRemove(id).finally(() => setDeleting(null));
     });
 
   return (
     <OptionCard title="음원" line>
-      {p.progress ? <Text style={styles.note}>{p.progress}</Text> : null}
+      {progress ? <Text style={styles.note}>{progress}</Text> : null}
       {!list ? (
-        p.progress ? null : <Text style={styles.note}>불러오는 중</Text>
+        progress ? null : <Text style={styles.note}>불러오는 중</Text>
       ) : assets.length === 0 ? (
-        p.progress ? null : <Text style={styles.note}>올린 음원 없음</Text>
+        progress ? null : <Text style={styles.note}>올린 음원 없음</Text>
       ) : (
         <View style={styles.list}>
           {assets.map((asset) => {
@@ -63,7 +63,7 @@ export function CloudAudioCard(p: Props) {
                 <Pressable
                   style={styles.pick}
                   disabled={!canEdit || on || busy}
-                  onPress={() => p.onSelect(asset._id)}
+                  onPress={() => onSelect(asset._id)}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on }}
                   accessibilityLabel={name}
@@ -73,8 +73,8 @@ export function CloudAudioCard(p: Props) {
                     {name}
                   </Text>
                 </Pressable>
-                {on && !failed && !p.progress ? (
-                  <IconButton icon="download-outline" label={`${name} 받기`} onPress={p.onShareAudio} />
+                {on && !failed && !progress ? (
+                  <IconButton icon="download-outline" label={`${name} 받기`} onPress={() => void media.shareAudio()} />
                 ) : null}
                 {canEdit && asset.canDelete ? (
                   <IconButton
@@ -92,20 +92,20 @@ export function CloudAudioCard(p: Props) {
       {failed ? <Text style={styles.failed}>음원을 불러오지 못했어요. 연결을 확인한 뒤 다시 받아 주세요.</Text> : null}
       {list && !list.storageReady ? <Text style={styles.failed}>음원 저장소가 아직 준비되지 않았어요.</Text> : null}
       <View style={[styles.actions, busy && styles.off]}>
-        {failed ? <ActionButton icon="refresh" text="다시 받기" disabled={busy} onPress={() => void p.onRetry()} /> : null}
+        {failed ? <ActionButton icon="refresh" text="다시 받기" disabled={busy} onPress={() => void onRetry()} /> : null}
         {canEdit ? (
           <ActionButton
             icon="cloud-upload-outline"
             text="새 음원 올리기"
             primary={!current}
             disabled={busy || full || list?.storageReady === false}
-            onPress={p.onPickAudio}
+            onPress={() => void media.pickAudio()}
           />
         ) : null}
-        {canEdit && p.onVideoSound ? (
-          <ActionButton icon="videocam-outline" text="영상 소리 쓰기" disabled={busy || full} onPress={p.onVideoSound} />
+        {canEdit && onVideoSound ? (
+          <ActionButton icon="videocam-outline" text="영상 소리 쓰기" disabled={busy || full} onPress={onVideoSound} />
         ) : null}
-        {canEdit && current ? <ActionButton icon="close" text="연결 해제" disabled={busy} onPress={() => p.onSelect(null)} /> : null}
+        {canEdit && current ? <ActionButton icon="close" text="연결 해제" disabled={busy} onPress={() => onSelect(null)} /> : null}
       </View>
       {canEdit && full ? (
         <Text style={styles.hint}>음원은 대형마다 {CLOUD_AUDIO_FILES}개까지</Text>

@@ -1,61 +1,48 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type TextInput } from "react-native";
+import { useState } from "react";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { landSheetSize, useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
-import { useTicker } from "@/lib/hooks/useTicker";
 import { colors } from "@/lib/theme";
-import { formatTime, gridSectionAt } from "@/model/formationModel";
-import type { Ticker } from "@/model/ticker";
-import type { TempoChange, TempoGrid } from "@/model/types";
-import { PlaybackCards, type PlaybackCardsProps } from "../playback/PlaybackCards";
+import { formatTime } from "@/model/formationModel";
+import type { ChoreoDoc } from "@/model/types";
+import type { EditorState } from "../hooks/useEditor";
+import { PlaybackCards } from "../playback/PlaybackCards";
 import { PillSwitch } from "../ui/OptionSheet";
-import { BeatDisplayPanel, type BeatDisplayProps } from "./BeatDisplayPanel";
+import { useInputInView } from "../ui/useInputInView";
+import { BeatDisplayPanel } from "./BeatDisplayPanel";
 import { BeatPanel } from "./BeatPanel";
 import { SheetTabs } from "./SheetTabs";
-import type { TempoActions } from "./useTempoEditor";
+import { useBpmNow } from "./useBpmNow";
 
 /** 처음 여는 화면: 재생 설정 · 박자 카운트 */
 export type PlaybackTab = "playback" | "beat";
 
-type Props = Omit<PlaybackCardsProps, "bpmNow" | "onOpenBeat"> &
-  Omit<BeatDisplayProps, "hasBpm"> & {
-    initialTab: PlaybackTab;
-    onClose: () => void;
-    onBeatEnabled: (on: boolean) => void;
-    tempo: { actions: TempoActions; analyzing: boolean; message: string };
-    bpm: number | null;
-    beatOffsetMs: number;
-    tempoChanges: TempoChange[];
-    grid: TempoGrid | null;
-    audioUri: string | null;
-    durationMs: number;
-    /** 재생 위치 */
-    time: Ticker;
-    playing: boolean;
-    onSeek: (ms: number) => void;
-    onListen: () => void;
-    onPause: () => void;
-  };
+type Props = {
+  editor: EditorState;
+  initialTab: PlaybackTab;
+  onClose: () => void;
+};
 
 type BeatTab = "sync" | "display";
 
 /**
  * 재생 설정 · 박자 카운트 시트. 내용만큼만 올라오고, 넘치면 안에서 스크롤한다.
- * - 재생 설정 (웹 AudioBar.jsx 시트): 재생 옵션 타일 · 음원 카드
+ * - 재생 설정 (웹 PlaybackSheet.jsx): 재생 옵션 타일 · 음원 카드
  * - 박자 카운트 (웹 BeatModal.jsx): 제목 줄에 켜기 스위치, 탭 두 개 (박 맞추기 · 표시와 소리)
  * 웹은 박자 카운트를 시트 위에 따로 띄우지만, 앱은 같은 시트 안에서 넘어갔다가 뒤로 돌아온다.
  */
-export function PlaybackBeatModal(p: Props) {
-  const { initialTab, onClose, beatEnabled, bpm, grid, time } = p;
+export function PlaybackBeatModal({ editor, initialTab, onClose }: Props) {
+  const { canEdit, beat, play } = editor;
+  const { doc } = editor.edits;
   // 폰 가로(21-landscape.css .fmOptSheet)는 폭이 넓어도 아래 창 · 가운데 좁게 · 손잡이 없음
   const { width, height, wide, land } = useEditorLayout();
   const [view, setView] = useState(initialTab);
   const [tab, setTab] = useState<BeatTab>("sync");
-  const beat = view === "beat";
+  const inBeat = view === "beat";
   /** 재생 설정에서 넘어왔으면 뒤로 돌아갈 곳이 있다 */
-  const canGoBack = beat && initialTab === "playback";
+  const canGoBack = inBeat && initialTab === "playback";
   const goBack = () => setView("playback");
 
   // 창은 그대로 두고 본문만 키보드 위까지로 줄인 뒤, BPM 칸이 가려졌으면 보이게 올린다
@@ -63,33 +50,12 @@ export function PlaybackBeatModal(p: Props) {
   const { bottom: bar } = useBarInsets();
   const popBottom = POP_BOTTOM + bar;
   const covered = wide ? Math.max(0, keyboard - popBottom) : keyboard > 0 ? keyboard : bar;
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const viewRef = useRef<ComponentRef<typeof View>>(null);
-  const bodyRef = useRef<ComponentRef<typeof View>>(null);
-  const bpmRef = useRef<ComponentRef<typeof TextInput>>(null);
-  useEffect(() => {
-    if (keyboard <= 0 || !bpmRef.current?.isFocused()) return undefined;
-    // 줄어든 배치가 화면에 반영된 뒤에 잰다
-    const t = setTimeout(() => {
-      const input = bpmRef.current;
-      const body = bodyRef.current;
-      if (!input || !body) return;
-      // 줄어든 본문의 아래 끝과 견준다 (창 높이는 안드로이드에서 시스템 막대를 뺀 값이라 쓰지 않는다)
-      viewRef.current?.measureInWindow((_vx, viewTop, _vw, viewH) =>
-        input.measureInWindow((_x, top, _w, h) => {
-          if (top + h <= viewTop + viewH - 8) return;
-          input.measureLayout(body, (_l, y) => scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }));
-        }),
-      );
-    }, 50);
-    return () => clearTimeout(t);
-  }, [keyboard]);
+  const { viewRef, scrollRef, bodyRef, inputRef: bpmRef } = useInputInView(keyboard);
   // 파형 · 구간 막대를 옆으로 끄는 동안엔 본문이 따라 움직이지 않게
   const [scrollLocked, setScrollLocked] = useState(false);
   // 탭을 오갈 때 시트 높이가 달라져 탭 단추가 움직이지 않게, 짧은 탭도 박 맞추기만큼 차지한다
   const [syncH, setSyncH] = useState(0);
-
-  const bpmNow = useTicker(time, (t) => (grid ? grid[gridSectionAt(t, grid)].bpm : bpm));
+  const bpmNow = useBpmNow(play.time, beat.grid);
 
   return (
     <Modal
@@ -109,17 +75,17 @@ export function PlaybackBeatModal(p: Props) {
             { paddingBottom: covered },
           ]}
           accessibilityViewIsModal
-          accessibilityLabel={beat ? "박자 카운트" : "재생 설정"}
+          accessibilityLabel={inBeat ? "박자 카운트" : "재생 설정"}
         >
           {!wide && !land ? <View style={styles.handle} /> : null}
-          {beat ? (
+          {inBeat ? (
             <>
               <View style={[styles.head, canGoBack && styles.headBack]}>
                 {canGoBack ? <HeadButton icon="chevron-back" label="재생 설정으로" onPress={goBack} /> : null}
                 <Text style={styles.title} accessibilityRole="header">
                   박자 카운트
                 </Text>
-                <PillSwitch label={beatEnabled ? "켜짐" : "꺼짐"} value={beatEnabled} tone={colors.ok} onChange={p.onBeatEnabled} />
+                <PillSwitch label={beat.enabled ? "켜짐" : "꺼짐"} value={beat.enabled} tone={colors.ok} onChange={beat.setEnabled} />
                 <HeadButton icon="close" label="닫기" onPress={onClose} />
               </View>
               <SheetTabs
@@ -140,40 +106,25 @@ export function PlaybackBeatModal(p: Props) {
               scrollEnabled={!scrollLocked}
               keyboardShouldPersistTaps="handled"
               // 화면이 바뀌면 맨 위부터
-              key={beat ? tab : view}
+              key={inBeat ? tab : view}
             >
               <View ref={bodyRef} collapsable={false}>
-                {!beat ? (
+                {!inBeat ? (
                   <View style={wide ? styles.cardsPop : styles.cards}>
-                    <PlaybackCards {...p} bpmNow={bpmNow} onOpenBeat={() => setView("beat")} />
+                    <PlaybackCards editor={editor} onOpenBeat={() => setView("beat")} />
                   </View>
                 ) : (
                   /* 웹 .fmBeatModal__body--off: 꺼져 있으면 흐리게 · 누를 수 없게 */
                   <View
-                    style={[styles.beat, tab === "display" && { minHeight: syncH }, !beatEnabled && styles.beatOff]}
+                    style={[styles.beat, tab === "display" && { minHeight: syncH }, !beat.enabled && styles.beatOff]}
                     onLayout={tab === "sync" ? (e) => setSyncH(e.nativeEvent.layout.height) : undefined}
                   >
-                    {tab === "sync" && !p.canEdit ? (
-                      <Text style={styles.readonly}>{tempoText(bpm, p.tempoChanges)}</Text>
-                    ) : tab === "sync" ? (
-                      <BeatPanel
-                        tempo={p.tempo}
-                        bpm={bpm}
-                        beatOffsetMs={p.beatOffsetMs}
-                        tempoChanges={p.tempoChanges}
-                        grid={grid}
-                        audioUri={p.audioUri}
-                        durationMs={p.durationMs}
-                        time={time}
-                        playing={p.playing}
-                        onSeek={p.onSeek}
-                        onListen={p.onListen}
-                        onPause={p.onPause}
-                        onLock={setScrollLocked}
-                        bpmRef={bpmRef}
-                      />
+                    {tab === "display" ? (
+                      <BeatDisplayPanel beat={beat} />
+                    ) : canEdit ? (
+                      <BeatPanel editor={editor} onLock={setScrollLocked} bpmRef={bpmRef} />
                     ) : (
-                      <BeatDisplayPanel {...p} hasBpm={bpm != null} />
+                      <Text style={styles.readonly}>{tempoText(doc)}</Text>
                     )}
                   </View>
                 )}
@@ -187,9 +138,9 @@ export function PlaybackBeatModal(p: Props) {
 }
 
 /** 보기 전용: 정해 둔 템포만 (웹 .fmBpm__readonly). "120 BPM → 1:32부터 98 BPM" */
-function tempoText(bpm: number | null, changes: TempoChange[]) {
+function tempoText({ bpm, tempoChanges }: ChoreoDoc) {
   if (!bpm) return "박자 정보가 없어요.";
-  return [`${bpm} BPM`, ...changes.map((c) => `${formatTime(c.atMs)}부터 ${c.bpm} BPM`)].join(" → ");
+  return [`${bpm} BPM`, ...tempoChanges.map((c) => `${formatTime(c.atMs)}부터 ${c.bpm} BPM`)].join(" → ");
 }
 
 function HeadButton({ icon, label, onPress }: { icon: "chevron-back" | "close"; label: string; onPress: () => void }) {

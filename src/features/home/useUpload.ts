@@ -3,6 +3,7 @@ import { useCallback, useRef } from "react";
 import { useAuth } from "@/lib/account/AuthContext";
 import { cloudLinks, uploadChoreography, type CloudLink } from "@/lib/cloud/cloudCopy";
 import { askChoice, tell } from "@/lib/dialogs";
+import { useEvent } from "@/lib/hooks/useEvent";
 import type { RunJob } from "@/lib/hooks/useJob";
 import { getStageVideo } from "@/lib/storage/localVideo";
 
@@ -16,7 +17,7 @@ export function useUpload(run: RunJob) {
   /** 로그인하고 돌아오면 이어서 올릴 대형 */
   const waiting = useRef<Item | null>(null);
 
-  const upload = async (item: Item) => {
+  const upload = useEvent(async (item: Item) => {
     if (!userId) {
       waiting.current = item;
       router.push("/login");
@@ -52,16 +53,14 @@ export function useUpload(run: RunJob) {
       ],
     );
     return undefined;
-  };
+  });
 
-  const uploadRef = useRef(upload);
-  uploadRef.current = upload;
   useFocusEffect(
     useCallback(() => {
       const item = waiting.current;
       waiting.current = null;
-      if (item && userId) void uploadRef.current(item);
-    }, [userId]),
+      if (item && userId) void upload(item);
+    }, [userId, upload]),
   );
 
   return upload;

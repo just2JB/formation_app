@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
 
 /**
@@ -17,7 +17,7 @@ export function CountInNumber({ value }: { value: number }) {
 }
 
 function Pop({ text, size }: { text: string; size: number }) {
-  const pop = useRef(new Animated.Value(0)).current;
+  const [pop] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const run = Animated.timing(pop, { toValue: 1, duration: 1000, easing: Easing.linear, useNativeDriver: true });
     run.start();

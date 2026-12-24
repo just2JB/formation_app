@@ -11,12 +11,13 @@ import { FacingRingView } from "./FacingRingView";
 import { PAD, makeCoordMap } from "./geometry";
 import { placePanel } from "./placePanel";
 import { StageBackground, outlinePoints } from "./StageBackground";
+import type { StageHandlers } from "./stageGestures";
 import { TrailLayer } from "./StagePaths";
 import { useStageView, type StageViewStore } from "./stageView";
 import type { CoordFn, FacingRing, StageShapeResult } from "./types";
 import { useOrientAnim } from "./useOrientAnim";
 import { useFlash, useStageFrame, type Flash } from "./useStageFrame";
-import { useStageGestures, type StageHandlers } from "./useStageGestures";
+import { useStageGestures } from "./useStageGestures";
 
 type Props = StageHandlers & {
   stage: StageSpec;
@@ -128,7 +129,7 @@ export const Stage = memo(function Stage({
     return { c, radius };
   }, [facingRing, ringPositions]);
 
-  const { touchRef, panHandlers, distPin, marquee, armedAt, ringTouch } = useStageGestures(
+  const { touchRef, pan, distPin, marquee, armedAt, ringTouch } = useStageGestures(
     {
       scale,
       baseScale,
@@ -187,7 +188,7 @@ export const Stage = memo(function Stage({
 
   return (
     <View {...box} style={styles.wrap}>
-      <View ref={touchRef} style={[StyleSheet.absoluteFill, WEB_NO_SELECT]} {...panHandlers}>
+      <View ref={touchRef} style={[StyleSheet.absoluteFill, WEB_NO_SELECT]} {...pan}>
         <Animated.View style={[StyleSheet.absoluteFill, orient]} pointerEvents="none">
           {scale > 0 ? (
             <>

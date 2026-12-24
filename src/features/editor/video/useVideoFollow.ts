@@ -1,5 +1,6 @@
 import type { VideoPlayer } from "expo-video";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { useLatest } from "@/lib/hooks/useLatest";
 import { followStep, videoAt } from "@/model/stageVideo";
 import type { PlaybackClock } from "../playback/usePlayback";
 
@@ -29,95 +30,94 @@ const MAX_LEAD = 0.8;
  */
 export function useVideoFollow(player: VideoPlayer, ready: boolean, options: Options): VideoWhere {
   const [where, setWhere] = useState<VideoWhere>("in");
-  const latest = useRef(options);
-  latest.current = options;
-
-  useEffect(() => {
-    if (!ready) return undefined;
-    /** 멈춘 채 마지막으로 옮긴 자리 (초). NaN = 아직 없음 */
-    let parked = NaN;
-    let on = false;
-    let rateNow = 0;
-    let settled = 0;
-    let checked = 0;
-    let lead = 0;
-    let learn = false;
-    let last = { at: 0, t: 0 };
-
-    const jump = (at: number, t: number) => {
-      player.currentTime = at + lead;
-      settled = t + SETTLE_MS;
-      learn = true;
-    };
-
-    const look = () => {
-      const { clock, rate, offsetMs, durationMs, loud } = latest.current;
-      const spot = videoAt(clock.now(), offsetMs, durationMs);
-      const at = spot.at;
-      setWhere(spot.where as VideoWhere);
-      const t = Date.now();
-
-      if (!clock.running() || spot.where !== "in") {
-        if (on) {
-          player.pause();
-          on = false;
-          parked = NaN;
-        }
-        if (!(Math.abs(at - parked) < 0.02)) {
-          player.currentTime = at;
-          parked = at;
-        }
-        return;
-      }
-
-      if (!on) {
-        on = true;
-        rateNow = rate;
-        player.playbackRate = rate;
-        // 세워 둔 자리에서 그대로 틀면 바로 나온다
-        if (Math.abs(at - parked) < 0.25) settled = t + SETTLE_MS;
-        else jump(at, t);
-        player.play();
-        last = { at, t };
-        return;
-      }
-
-      // 반복 구간 처음으로 돌아갔거나 끌어 옮겼다: 재 보지 않고 바로
-      const expected = last.at + ((t - last.t) / 1000) * rate;
-      last = { at, t };
-      if (Math.abs(at - expected) > 0.3) {
-        jump(at, t);
-        return;
-      }
-      if (t < settled || t - checked < CHECK_MS) return;
-      checked = t;
-      // 다른 앱에 갔다 오면 영상만 멈춰 있다
-      if (!player.playing) player.play();
-      const video = player.currentTime;
-      if (learn) {
-        learn = false;
-        lead = Math.min(MAX_LEAD, Math.max(0, lead - (video - at)));
-      }
-      const next = followStep(video, at, rate, loud);
-      if (next.seek) {
-        jump(at, t);
-        return;
-      }
-      // 들리는 것이 영상 소리뿐이면 소리 빠르기는 그대로 두고, 곡 시계를 영상 쪽으로 반씩 옮긴다
-      const half = (video - at) / 2;
-      const steady = loud && next.rate !== rate && clock.nudge(half * 1000);
-      if (steady) last.at += half;
-      const want = steady ? rate : next.rate;
-      if (want !== rateNow) {
-        rateNow = want;
-        player.playbackRate = want;
-      }
-    };
-
-    look();
-    const timer = setInterval(look, LOOK_MS);
-    return () => clearInterval(timer);
-  }, [player, ready]);
-
+  const optionsRef = useLatest(options);
+  useEffect(() => (ready ? follow(player, () => optionsRef.current, setWhere) : undefined), [player, ready, optionsRef]);
   return where;
+}
+
+/** 곡 시계를 보며 재생기를 맞춘다. 돌려주는 함수를 부르면 그만둔다 */
+function follow(player: VideoPlayer, now: () => Options, onWhere: (where: VideoWhere) => void) {
+  /** 멈춘 채 마지막으로 옮긴 자리 (초). NaN = 아직 없음 */
+  let parked = NaN;
+  let on = false;
+  let rateNow = 0;
+  let settled = 0;
+  let checked = 0;
+  let lead = 0;
+  let learn = false;
+  let last = { at: 0, t: 0 };
+
+  const jump = (at: number, t: number) => {
+    player.currentTime = at + lead;
+    settled = t + SETTLE_MS;
+    learn = true;
+  };
+
+  const look = () => {
+    const { clock, rate, offsetMs, durationMs, loud } = now();
+    const spot = videoAt(clock.now(), offsetMs, durationMs);
+    const at = spot.at;
+    onWhere(spot.where as VideoWhere);
+    const t = Date.now();
+
+    if (!clock.running() || spot.where !== "in") {
+      if (on) {
+        player.pause();
+        on = false;
+        parked = NaN;
+      }
+      if (!(Math.abs(at - parked) < 0.02)) {
+        player.currentTime = at;
+        parked = at;
+      }
+      return;
+    }
+
+    if (!on) {
+      on = true;
+      rateNow = rate;
+      player.playbackRate = rate;
+      // 세워 둔 자리에서 그대로 틀면 바로 나온다
+      if (Math.abs(at - parked) < 0.25) settled = t + SETTLE_MS;
+      else jump(at, t);
+      player.play();
+      last = { at, t };
+      return;
+    }
+
+    // 반복 구간 처음으로 돌아갔거나 끌어 옮겼다: 재 보지 않고 바로
+    const expected = last.at + ((t - last.t) / 1000) * rate;
+    last = { at, t };
+    if (Math.abs(at - expected) > 0.3) {
+      jump(at, t);
+      return;
+    }
+    if (t < settled || t - checked < CHECK_MS) return;
+    checked = t;
+    // 다른 앱에 갔다 오면 영상만 멈춰 있다
+    if (!player.playing) player.play();
+    const video = player.currentTime;
+    if (learn) {
+      learn = false;
+      lead = Math.min(MAX_LEAD, Math.max(0, lead - (video - at)));
+    }
+    const next = followStep(video, at, rate, loud);
+    if (next.seek) {
+      jump(at, t);
+      return;
+    }
+    // 들리는 것이 영상 소리뿐이면 소리 빠르기는 그대로 두고, 곡 시계를 영상 쪽으로 반씩 옮긴다
+    const half = (video - at) / 2;
+    const steady = loud && next.rate !== rate && clock.nudge(half * 1000);
+    if (steady) last.at += half;
+    const want = steady ? rate : next.rate;
+    if (want !== rateNow) {
+      rateNow = want;
+      player.playbackRate = want;
+    }
+  };
+
+  look();
+  const timer = setInterval(look, LOOK_MS);
+  return () => clearInterval(timer);
 }

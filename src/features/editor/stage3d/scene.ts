@@ -650,7 +650,7 @@ export class StageScene {
     this.invalidate();
   }
 
-  /** 숨은 기능: 만취 시그니처 포즈 */
+  /** 숨은 기능: 만세 */
   setCheers(id: string, on: boolean) {
     if (on) this.cheers.add(id);
     else this.cheers.delete(id);

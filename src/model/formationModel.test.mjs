@@ -40,7 +40,6 @@ import {
   gridIndexAt,
   gridTime,
   gridCount,
-  gridSectionAt,
   sectionBarOffset,
   pickDoc,
 } from "./formationModel.js";

@@ -36,7 +36,7 @@ export function useMediaMenu(onRemove: (item: PlayerItem) => void) {
         />
       ) : null}
       {renaming ? (
-        <TextPrompt visible title="이름 바꾸기" initial={renaming.name} maxLength={NAME_MAX} onCancel={() => setRenaming(null)} onSubmit={rename} />
+        <TextPrompt title="이름 바꾸기" initial={renaming.name} maxLength={NAME_MAX} onCancel={() => setRenaming(null)} onSubmit={rename} />
       ) : null}
     </>
   );

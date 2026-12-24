@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { useBarInsets, useKeyboardInset, useModalFocus } from "@/lib/hooks/useKeyboardInset";
@@ -6,7 +6,6 @@ import { useSteadyInput } from "@/lib/hooks/useSteadyInput";
 import { colors, radius } from "@/lib/theme";
 
 type Props = {
-  visible: boolean;
   title: string;
   initial?: string;
   placeholder?: string;
@@ -16,20 +15,17 @@ type Props = {
   onSubmit: (value: string) => void;
 };
 
-/** 한 줄 입력 창 (Alert.prompt 가 iOS 에만 있어서) */
-export function TextPrompt({ visible, title, initial = "", placeholder, maxLength, keyboardType = "default", onCancel, onSubmit }: Props) {
+/** 한 줄 입력 창 (Alert.prompt 가 iOS 에만 있어서). 열 때 만들고 닫을 때 없앤다 */
+export function TextPrompt({ title, initial = "", placeholder, maxLength, keyboardType = "default", onCancel, onSubmit }: Props) {
   const [value, setValue] = useState(initial);
   // 키보드 위 남은 자리의 가운데에 (가로 폰은 자리가 좁아 여백도 줄인다)
   const keyboard = useKeyboardInset();
   const bars = useBarInsets();
   const { ref: inputRef, onShow, autoFocus } = useModalFocus();
   const steady = useSteadyInput(50);
-  useEffect(() => {
-    if (visible) setValue(initial);
-  }, [visible, initial]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} onShow={onShow} {...MODAL_PROPS}>
+    <Modal visible transparent animationType="fade" onRequestClose={onCancel} onShow={onShow} {...MODAL_PROPS}>
       <View
         style={[
           styles.backdrop,

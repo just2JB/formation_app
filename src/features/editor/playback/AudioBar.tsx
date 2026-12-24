@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
 import { formatRate, formatTime } from "@/model/formationModel";
 import { PlayIcon } from "./PlayIcon";
-import { LoopQuickButton, RateQuickButton, VolumeButton, type QuickAnchor, type QuickKind } from "./QuickControls";
+import { LoopQuickButton, RateQuickButton, VolumeButton, type QuickAnchor, type QuickKind } from "./QuickButtons";
 import { RewindButton } from "./RewindButton";
 import { TimeText } from "./TimeText";
 import type { PlaybackSettings } from "./usePlaybackSettings";

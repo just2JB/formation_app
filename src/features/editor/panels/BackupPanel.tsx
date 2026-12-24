@@ -32,16 +32,20 @@ export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T
     };
   }, []);
 
-  const reload = useCallback(async () => {
-    try {
-      const list = await source.list();
-      if (!alive.current) return;
-      setBackups(list);
-      setError(null);
-    } catch (err) {
-      if (alive.current) setError(errorMessage(err, "백업 목록을 불러오지 못했어요."));
-    }
-  }, [source]);
+  const reload = useCallback(
+    () =>
+      source.list().then(
+        (list) => {
+          if (!alive.current) return;
+          setBackups(list);
+          setError(null);
+        },
+        (err: unknown) => {
+          if (alive.current) setError(errorMessage(err, "백업 목록을 불러오지 못했어요."));
+        },
+      ),
+    [source],
+  );
   useEffect(() => {
     void reload();
   }, [reload]);

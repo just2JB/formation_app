@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import type Svg from "react-native-svg";
 import { tell } from "@/lib/dialogs";
+import { useLatest } from "@/lib/hooks/useLatest";
 import { colors } from "@/lib/theme";
 import { SHEET_RATIO, buildShareFile, layoutSheet, safeFileName, sheetPages } from "@/model/formationShare";
 import { OptionCard, OptionSheet, PillSwitch } from "../ui/OptionSheet";
@@ -56,8 +57,7 @@ export function ExportSheet({ doc, flipped, dropTop, onClose }: Props) {
         : null,
     [ready, doc, names, notes, marks, dark, audienceTop, ranges, page, pages],
   );
-  const layoutRef = useRef(layout);
-  layoutRef.current = layout;
+  const layoutRef = useLatest(layout);
 
   /** 지금 보이는 장을 그림으로 */
   const capture = async (index: number): Promise<PngFile> => {
