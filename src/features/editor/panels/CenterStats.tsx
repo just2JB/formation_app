@@ -12,12 +12,6 @@ type Props = {
   onSetCenter: (formationIndex: number, dancerId: string | null) => void;
 };
 
-type Stats = {
-  totalMs: number;
-  byId: Record<string, number>;
-  perFormation: { id: string | null; autoId: string | null; manual: boolean; ms: number }[];
-};
-
 const seconds = (ms: number) => `${Math.round(ms / 1000)}초`;
 
 /** 눌러서 펼치는 센터 시간 (웹 CenterStats.jsx). 펼쳤을 때만 센다 */
@@ -44,7 +38,7 @@ export function CenterStats(props: Props) {
 function CenterTimes({ doc, onSetCenter }: Props) {
   /** 센터를 고르는 중인 대형과 누른 자리 */
   const [picking, setPicking] = useState<{ index: number; x: number; y: number } | null>(null);
-  const { totalMs, byId, perFormation } = centerStats(doc) as Stats;
+  const { totalMs, byId, perFormation } = centerStats(doc);
   const msOf = (id: string) => byId[id] ?? 0;
   const nameOf = (id: string | null) => doc.dancers.find((d) => d.id === id)?.name ?? "없음";
   const ranked = doc.dancers.filter((d) => msOf(d.id) > 0).sort((a, b) => msOf(b.id) - msOf(a.id));

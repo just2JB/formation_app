@@ -1,6 +1,6 @@
 /**
  * 대형 계산 단위 테스트 (Node 기본 테스트 도구).
- * 실행: client 폴더에서 npm test
+ * 실행: npm test
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -10,9 +10,12 @@ import {
   clampToStage,
   setPositions,
   resizeStage,
-  scaleSelection,
+  scaleSpacing,
   rotateSelection,
+  swapSelection,
+  alignSelection,
   flipSelection,
+  centerSpotsOn,
   formationTimes,
   stateAt,
   totalDurationMs,
@@ -30,8 +33,6 @@ import {
   countInLabel,
   COUNT_5678,
   countOf,
-  beatIndexAt,
-  beatTime,
   cleanBpm,
   tapTempo,
   spreadSpots,
@@ -41,10 +42,16 @@ import {
   gridTime,
   gridCount,
   sectionBarOffset,
+  createInitialDoc,
   pickDoc,
+  curveAnchors,
+  curvePointAt,
+  setCurve,
+  splitCurve,
 } from "./formationModel.js";
 
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≈ ${b}`);
+const samePoint = (p, q, eps = 1e-6) => assert.ok(Math.hypot(p.x - q.x, p.y - q.y) < eps, `${JSON.stringify(p)} ≈ ${JSON.stringify(q)}`);
 
 function makeDoc(positions, stage = {}) {
   const ids = Object.keys(positions);
@@ -90,6 +97,17 @@ describe("무대 모양", () => {
   });
 });
 
+describe("새 문서", () => {
+  test("넘겨준 사람들을 한 줄로 세운 대형 하나로 시작한다", () => {
+    const doc = createInitialDoc("곡", [{ name: "가" }, { name: "" }, { name: "다", memberId: "m1" }]);
+    assert.deepEqual(doc.dancers.map((d) => [d.name, d.memberId]), [["가", null], ["인원 2", null], ["다", "m1"]]);
+    assert.equal(doc.formations.length, 1);
+    const spots = doc.dancers.map((d) => pos(doc, d.id));
+    assert.deepEqual(spots.map((p) => p.x), [3.5, 5, 6.5]);
+    assert.equal(new Set(spots.map((p) => p.y)).size, 1);
+  });
+});
+
 describe("무대 안으로 자르기", () => {
   const stage = normalizeStage({ width: 10, depth: 8, thrust: { width: 2, depth: 3 } });
 
@@ -118,6 +136,15 @@ describe("무대 안으로 자르기", () => {
     assert.deepEqual(pos(doc, "a"), { x: 6, y: 5 });
   });
 
+  test("무대 크기를 바꿔도 사람 · 마킹은 가운데 기준 그대로", () => {
+    const mark = { id: "m1", x: 6, y: 4, shape: "t", color: "#facc15" };
+    const doc = makeDoc({ a: { x: 4, y: 5 } }, { marks: [mark] });
+    const next = resizeStage(doc, { ...doc.stage, width: 14, depth: 10 });
+    assert.deepEqual(pos(next, "a"), { x: 6, y: 6 });
+    const { x, y } = next.stage.marks[0];
+    assert.deepEqual({ x, y }, { x: 8, y: 5 });
+  });
+
   test("원본 문서는 바꾸지 않는다", () => {
     const doc = makeDoc({ a: { x: 1, y: 1 } });
     setPositions(doc, 0, { a: { x: 2, y: 2 } });
@@ -129,14 +156,14 @@ describe("선택 변형", () => {
   const square = { a: { x: 4, y: 3 }, b: { x: 6, y: 3 }, c: { x: 6, y: 5 }, d: { x: 4, y: 5 } };
   const ids = Object.keys(square);
 
-  test("확장: 가운데 기준으로 벌어진다", () => {
-    const doc = scaleSelection(makeDoc(square), 0, ids, 2);
+  test("간격 넓히기: 가운데 기준으로 벌어진다", () => {
+    const doc = scaleSpacing(makeDoc(square), 0, ids, 2);
     assert.deepEqual(pos(doc, "a"), { x: 3, y: 2 });
     assert.deepEqual(pos(doc, "c"), { x: 7, y: 6 });
   });
 
-  test("확장: 무대 밖으로 나가기 전에서 멈춘다", () => {
-    const doc = scaleSelection(makeDoc(square), 0, ids, 100);
+  test("간격 넓히기: 무대 밖으로 나가기 전에서 멈춘다", () => {
+    const doc = scaleSpacing(makeDoc(square), 0, ids, 100);
     for (const id of ids) {
       const p = pos(doc, id);
       assert.ok(p.x >= 0 && p.x <= 10 && p.y >= 0 && p.y <= 8, JSON.stringify(p));
@@ -146,9 +173,15 @@ describe("선택 변형", () => {
     assert.equal(pos(doc, "c").y, 8);
   });
 
-  test("확장: 한 명이면 그대로", () => {
+  test("간격 좁히기: 너무 모이면 더 줄이지 않는다", () => {
     const doc = makeDoc(square);
-    assert.equal(scaleSelection(doc, 0, ["a"], 2), doc);
+    assert.deepEqual(pos(scaleSpacing(doc, 0, ids, 0.5), "a"), { x: 4.5, y: 3.5 });
+    assert.equal(scaleSpacing(doc, 0, ids, 0.1), doc);
+  });
+
+  test("간격: 한 명이면 그대로", () => {
+    const doc = makeDoc(square);
+    assert.equal(scaleSpacing(doc, 0, ["a"], 2), doc);
   });
 
   test("회전 1칸: 모두 옆 사람 자리로, 자리 모양은 그대로", () => {
@@ -200,6 +233,25 @@ describe("선택 변형", () => {
     assert.deepEqual(pos(doc, "b"), { x: 6, y: 1 });
   });
 
+  test("두 명 자리 바꾸기", () => {
+    const doc = makeDoc(square);
+    const after = swapSelection(doc, 0, ["a", "c"]);
+    assert.deepEqual(pos(after, "a"), square.c);
+    assert.deepEqual(pos(after, "c"), square.a);
+    assert.deepEqual(pos(after, "b"), square.b);
+    assert.equal(swapSelection(doc, 0, ["a"]), doc);
+  });
+
+  test("정렬: 한 줄 · 간격 맞춤", () => {
+    const doc = makeDoc({ a: { x: 1, y: 2 }, b: { x: 2, y: 3 }, c: { x: 5, y: 4 } });
+    const abc = ["a", "b", "c"];
+    const row = alignSelection(doc, 0, abc, "row");
+    assert.deepEqual(abc.map((id) => pos(row, id)), [{ x: 1, y: 3 }, { x: 2, y: 3 }, { x: 5, y: 3 }]);
+    const spread = alignSelection(doc, 0, abc, "spreadX");
+    assert.deepEqual(abc.map((id) => pos(spread, id).x), [1, 3, 5]);
+    assert.equal(alignSelection(doc, 0, ["a"], "row"), doc);
+  });
+
   test("고르지 않은 사람은 움직이지 않는다", () => {
     const doc = flipSelection(makeDoc({ a: { x: 2, y: 1 }, b: { x: 6, y: 3 }, z: { x: 9, y: 7 } }), 0, ["a", "b"], true);
     assert.deepEqual(pos(doc, "z"), { x: 9, y: 7 });
@@ -217,6 +269,43 @@ describe("프리셋 간격", () => {
 
   test("넓혀도 무대 밖으로 나가지 않는다", () => {
     assert.deepEqual(spreadSpots(spots, 100, stage), [{ x: 0, y: 4 }, { x: 10, y: 4 }]);
+  });
+
+  test("고른 사람들 가운데로 옮긴다 (무대 밖은 안으로)", () => {
+    assert.deepEqual(centerSpotsOn(spots, { x: 3, y: 2 }, stage), [{ x: 2, y: 2 }, { x: 4, y: 2 }]);
+    assert.deepEqual(centerSpotsOn(spots, { x: 0, y: 2 }, stage), [{ x: 0, y: 2 }, { x: 1, y: 2 }]);
+  });
+});
+
+describe("휜 동선", () => {
+  const a = { x: 5, y: 3 };
+  const b = { x: 1, y: 1 };
+  /** a 에서 b 로 가는 대형 둘짜리 문서 */
+  const moving = () => {
+    const doc = makeDoc({ p: a });
+    return { ...doc, formations: [doc.formations[0], { ...doc.formations[0], id: "f2", positions: { p: b } }] };
+  };
+
+  test("점 2개 동선은 두 점을 1/3, 2/3 에서 지난다", () => {
+    const bend = { dx: 0.5, dy: -1, dx2: -0.7, dy2: 0.4 };
+    const [q1, q2] = curveAnchors(a, b, bend);
+    samePoint(curvePointAt(a, b, bend, 0), a);
+    samePoint(curvePointAt(a, b, bend, 1 / 3), q1);
+    samePoint(curvePointAt(a, b, bend, 2 / 3), q2);
+    samePoint(curvePointAt(a, b, bend, 1), b);
+  });
+
+  test("점 1개 동선은 가운데 점을 지나고, 나눠도 모양이 같다", () => {
+    const doc = setCurve(moving(), 1, "p", { dx: 0.6, dy: 0.6 });
+    const bend = doc.formations[1].curves.p;
+    samePoint(curvePointAt(a, b, bend, 0.5), curveAnchors(a, b, bend)[0]);
+    const split = splitCurve(doc, 1, "p").formations[1].curves.p;
+    assert.ok(split.dx2 != null);
+    for (const t of [0.2, 0.5, 0.8]) samePoint(curvePointAt(a, b, bend, t), curvePointAt(a, b, split, t), 0.03);
+  });
+
+  test("직선도 점 2개로 나눌 수 있다", () => {
+    assert.deepEqual(splitCurve(moving(), 1, "p").formations[1].curves.p, { dx: 0, dy: 0, dx2: 0, dy2: 0 });
   });
 });
 
@@ -331,10 +420,6 @@ describe("카운트 · 박자", () => {
     assert.deepEqual(countOf(-1), { eight: 0, beat: 8 });
   });
 
-  test("박 시각 ↔ 박 번호", () => {
-    for (const i of [-3, 0, 1, 17]) assert.equal(beatIndexAt(beatTime(i, 128, 250), 128, 250), i);
-  });
-
   test("BPM 범위", () => {
     assert.equal(cleanBpm(120), 120);
     assert.equal(cleanBpm(""), null);
@@ -373,11 +458,16 @@ describe("카운트 · 박자", () => {
 });
 
 describe("템포 구간", () => {
-  test("구간이 없으면 예전 박 계산과 같다", () => {
-    const g = tempoGrid(120, 300);
-    for (const t of [-700, 0, 299, 300, 1234, 99999]) assert.equal(gridIndexAt(t, g), beatIndexAt(t, 120, 300));
-    for (const i of [-3, 0, 7, 40]) assert.equal(gridTime(i, g), beatTime(i, 120, 300));
+  test("구간이 없으면 1박부터 같은 간격으로 (1박 앞은 음수)", () => {
+    const g = tempoGrid(120, 300); // 120 BPM 은 500ms 마다
+    for (const [t, i] of [[-700, -2], [0, -1], [299, -1], [300, 0], [1234, 1], [99999, 199]]) assert.equal(gridIndexAt(t, g), i);
+    for (const i of [-3, 0, 7, 40]) assert.equal(gridTime(i, g), 300 + i * 500);
     assert.equal(tempoGrid(null, 0), null);
+  });
+
+  test("박 시각 ↔ 박 번호", () => {
+    const g = tempoGrid(128, 250);
+    for (const i of [-3, 0, 1, 17]) assert.equal(gridIndexAt(gridTime(i, g), g), i);
   });
 
   test("구간마다 1박이 따로: 경계 뒤 첫 박부터 새 간격, 카운트는 그 구간 1박 기준", () => {

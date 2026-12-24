@@ -33,7 +33,7 @@ npm test            # 대형 계산 단위 테스트 (웹과 같은 테스트)
 - `src/components/` 여러 기능이 같이 쓰는 화면 조각
 - `src/lib/` 화면이 아닌 일. `storage`(폰 저장소) · `cloud`(서버와 맞추기) · `account`(로그인) · `media`(파일 고르기 · 권한 · 소리 분석) · `hooks`, 켤 때 읽는 것은 `boot.ts`
 - `src/api/` 서버 부르기
-- `src/model/` 계산만 합니다(화면과 저장소를 모름). 대형 문서의 모양은 `types.ts`, `formationModel.js`는 웹과 같은 파일 · 같은 테스트
+- `src/model/` 계산만 합니다(화면과 저장소를 모름). 대형 문서의 모양은 `types.ts`, 계산은 `formation/`에 쓰임새별로 있고 쓰는 쪽은 `formationModel.js`에서 가져옵니다. 이 둘과 `formationModel.test.mjs`는 웹과 같은 파일입니다
 
 ## 클라우드
 

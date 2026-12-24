@@ -41,9 +41,6 @@ type Options = {
   onAnimate: () => void;
 };
 
-/** formationModel.js 의 기본값(anchorId = null) 때문에 TS 가 null 만 받는다고 추론해서 타입만 넓힌다 */
-const spaceTo = setSpacing as (doc: ChoreoDoc, index: number, ids: string[], target: number, anchorId?: string | null) => ChoreoDoc;
-
 /** 간격 슬라이더의 눈금(0.05m)에 맞춘 지금 간격 */
 const spacingNow = (doc: ChoreoDoc, index: number, ids: string[], otherwise: number) =>
   Math.round((selectionSpacing(doc, index, ids) ?? otherwise) * 20) / 20;
@@ -92,7 +89,7 @@ export function useSelectionTool({ doc, index, ids, onSlide, onSlideEnd, onChang
   };
 
   const applied = (t: ToolState, value: number): ChoreoDoc =>
-    t.kind === "spacing" ? spaceTo(t.base, index, ids, value, t.anchor) : rotateSelection(t.base, index, ids, value);
+    t.kind === "spacing" ? setSpacing(t.base, index, ids, value, t.anchor) : rotateSelection(t.base, index, ids, value);
 
   const slide = (value: number) => {
     if (!active) return;
