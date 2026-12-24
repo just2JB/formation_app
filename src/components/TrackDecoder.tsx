@@ -2,7 +2,7 @@ import { File } from "expo-file-system";
 import { useEffect, useRef, useSyncExternalStore, type ComponentRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
-import { currentJob, subscribeJobs, touchJob, type DecodeJob } from "@/lib/decodeTrackFile";
+import { currentJob, subscribeJobs, touchJob, type DecodeJob } from "@/lib/media/decodeTrackFile";
 import { TRACK_DECODER_SRC } from "@/model/trackDecoder";
 
 /** 한 번에 보내는 base64 글자 수 (4의 배수여야 조각마다 따로 풀린다) */

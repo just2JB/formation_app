@@ -4,7 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { Dimensions, Platform, useWindowDimensions } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AuthProvider } from "@/lib/AuthContext";
+import { AuthProvider } from "@/lib/account/AuthContext";
 import { booting, isBooted } from "@/lib/boot";
 import { APP_NAME } from "@/lib/brand";
 import { colors } from "@/lib/theme";

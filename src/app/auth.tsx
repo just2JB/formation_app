@@ -1,1 +1,1 @@
-export { default } from "@/features/AuthReturnScreen";
+export { default } from "@/features/auth/AuthReturnScreen";

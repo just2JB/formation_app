@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { PopMenu } from "@/components/PopMenu";
 import { TextPrompt } from "@/components/TextPrompt";
 import { confirmAsk } from "@/lib/dialogs";
-import { patchPlayerItem, type PlayerItem } from "@/lib/playerShelf";
+import { patchPlayerItem, type PlayerItem } from "@/lib/storage/playerShelf";
 
 const NAME_MAX = 60;
 

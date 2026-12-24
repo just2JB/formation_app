@@ -1,11 +1,11 @@
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import type { Account } from "@/api/client";
-import { useAuth } from "@/lib/AuthContext";
+import { useAccountActions } from "@/features/auth/useAccountActions";
+import { useAuth } from "@/lib/account/AuthContext";
+import type { RunJob } from "@/lib/hooks/useJob";
 import { colors } from "@/lib/theme";
-import type { RunJob } from "@/lib/useJob";
 import { DANCER_COLORS } from "@/model/formationModel";
-import { useAccountActions } from "../auth/useAccountActions";
 import { SettingsGroup, SettingsRow } from "./SettingsGroup";
 
 const COMPANY: Record<string, string> = { kakao: "카카오", google: "Google", apple: "Apple" };

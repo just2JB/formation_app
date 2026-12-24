@@ -3,8 +3,8 @@ import { Tabs } from "expo-router";
 import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FormationGlyph } from "@/components/FormationGlyph";
+import { BAR_H, RAIL_W, useRail } from "@/lib/hooks/usePageLayout";
 import { colors } from "@/lib/theme";
-import { BAR_H, RAIL_W, useRail } from "@/lib/usePageLayout";
 
 const ICON = 24;
 /** 그림 글꼴의 글자까지 읽지 않게 이름을 따로 준다 */

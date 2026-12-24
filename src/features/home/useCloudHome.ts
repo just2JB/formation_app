@@ -1,9 +1,9 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { errorMessage } from "@/api/client";
-import { useAuth } from "@/lib/AuthContext";
-import { fetchAhead, readKept, sendUnsent, unsentIds, useUnsent } from "@/lib/cloudChoreo";
-import { fetchCloudList, loadCloudList, useCloudList } from "@/lib/cloudList";
+import { useAuth } from "@/lib/account/AuthContext";
+import { fetchAhead, readKept, sendUnsent, unsentIds, useUnsent } from "@/lib/cloud/cloudChoreo";
+import { fetchCloudList, loadCloudList, useCloudList } from "@/lib/cloud/cloudList";
 import { summarize } from "@/model/choreoShelf";
 import { findDoc, type CloudList, type CloudSummary } from "@/model/cloudList";
 

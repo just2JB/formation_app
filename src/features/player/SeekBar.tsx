@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, StyleSheet, Text, View, type GestureResponderEvent, type TextStyle } from "react-native";
-import { WaveBars } from "@/components/WaveBars";
+import { useTicker } from "@/lib/hooks/useTicker";
 import { colors } from "@/lib/theme";
-import { useTicker } from "@/lib/useTicker";
 import { formatClock } from "@/model/format";
 import { TICK_MS } from "@/model/mediaEngine";
 import type { Ticker } from "@/model/ticker";
 import type { MediaPlayer } from "./useMediaPlayer";
+import { WaveBars } from "./WaveBars";
 
 const THUMB = 14;
 const NATIVE = Platform.OS !== "web";

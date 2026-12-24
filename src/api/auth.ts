@@ -4,7 +4,7 @@ import { api, serverUrl, setAccessToken, type Account } from "./client";
 const PATH = "/api/formation-auth";
 
 export type Provider = "google" | "kakao" | "apple";
-/** 브라우저 창을 열 때 서버에 알리는 것 (lib/authReturn.ts) */
+/** 브라우저 창을 열 때 서버에 알리는 것 (lib/account/authReturn.ts) */
 export type ReturnAsk = { challenge: string; returnUrl: string };
 
 /** 잠든 서버를 깨운다. 브라우저 창에서 빈 화면으로 기다리지 않게 창을 열기 전에 부른다. → 서버에 키가 있어 지금 쓸 수 있는 로그인 */

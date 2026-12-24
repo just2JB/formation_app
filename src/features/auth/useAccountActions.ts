@@ -1,8 +1,8 @@
 import type { Account } from "@/api/client";
-import { useAuth } from "@/lib/AuthContext";
-import { unsentIds } from "@/lib/cloudChoreo";
+import { useAuth } from "@/lib/account/AuthContext";
+import { unsentIds } from "@/lib/cloud/cloudChoreo";
 import { confirmAsk, tell } from "@/lib/dialogs";
-import type { RunJob } from "@/lib/useJob";
+import type { RunJob } from "@/lib/hooks/useJob";
 
 /** 로그인한 사람이 계정으로 하는 일. onChange: 연동이 바뀌어 보이는 대형이 달라졌을 때 */
 export function useAccountActions(user: Account, run: RunJob, onChange?: () => Promise<void>) {

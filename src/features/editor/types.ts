@@ -1,34 +1,7 @@
-import type { CurveBend, Dancer, Point, StageSpec } from "@/components/Stage";
-import type { KeptDoc } from "@/lib/cloudChoreo";
-import type { TempoChange } from "@/lib/useTempoEditor";
+import type { KeptDoc } from "@/lib/cloud/cloudChoreo";
+import type { ChoreoDoc, LinkedAudio } from "@/model/types";
 
 export type EditorMode = "edit" | "play";
-
-export type Formation = {
-  id: string;
-  name: string;
-  holdMs: number;
-  note?: string;
-  centerId?: string | null;
-  positions: Record<string, Point>;
-  curves?: Record<string, CurveBend>;
-};
-
-/** 편집하는 문서 (기기 대형 · 클라우드 대형이 같다) */
-export type Doc = {
-  title: string;
-  audioAssetId: string | null;
-  bpm: number | null;
-  beatOffsetMs: number;
-  tempoChanges: TempoChange[];
-  stage: StageSpec;
-  dancers: Dancer[];
-  formations: Formation[];
-};
-
-/** 기기 대형에 연결한 음원 파일 */
-export type LinkedAudio = { localAudioUri: string | null; localAudioName: string | null };
-export const NO_AUDIO: LinkedAudio = { localAudioUri: null, localAudioName: null };
 
 export type OpenedCloud = Pick<KeptDoc, "version" | "canEdit" | "edited"> & {
   /** 연 사람. 편집하는 사이 로그인이 풀려도, 고친 것은 이 사람의 것으로 남긴다 */
@@ -41,8 +14,29 @@ export type OpenedCloud = Pick<KeptDoc, "version" | "canEdit" | "edited"> & {
 
 /** 다 열린 대형. 편집기는 이것을 받아 바로 그린다 */
 export type OpenedDoc = {
-  doc: Doc;
+  doc: ChoreoDoc;
   audio: LinkedAudio;
   /** 기기 대형이면 null */
   cloud: OpenedCloud | null;
+};
+
+export type BackupItem = {
+  id: string;
+  kind: "auto" | "manual";
+  label: string;
+  createdAt: number;
+  dancerCount: number;
+  formationCount: number;
+  /** 남긴 사람 (여럿이 쓰는 클라우드 대형) */
+  by?: string;
+};
+
+/** 백업을 두는 곳: 기기(localChoreo) 또는 클라우드(useCloudDoc) */
+export type BackupSource<T extends BackupItem = BackupItem> = {
+  list: () => Promise<T[]>;
+  /** 지금 저장된 모습을 이름 붙여 남긴다 */
+  save: (label: string) => Promise<void>;
+  remove: (item: T) => Promise<void>;
+  /** 그때로 되돌리고 화면까지 바꾼다 */
+  restore: (item: T) => Promise<void>;
 };

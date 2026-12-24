@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
-import type { PlayerItem } from "@/lib/playerShelf";
-import { useVideoFile } from "@/lib/useVideoFile";
+import { useVideoFile } from "@/lib/media/useVideoFile";
+import type { PlayerItem } from "@/lib/storage/playerShelf";
 import { createMediaEngine } from "@/model/mediaEngine";
 import { resumeAt } from "@/model/playerItem";
 

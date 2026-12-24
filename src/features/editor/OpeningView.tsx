@@ -2,14 +2,14 @@ import { Stack } from "expo-router";
 import { memo, useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Rect } from "react-native-svg";
-import { PAD } from "@/components/stage/geometry";
+import { useEditorLayout } from "@/lib/hooks/useEditorLayout";
+import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
+import { useSlow, WAKING } from "@/lib/hooks/useSlow";
 import { colors, radius } from "@/lib/theme";
-import { useEditorLayout } from "@/lib/useEditorLayout";
-import { useBarInsets } from "@/lib/useKeyboardInset";
-import { useSlow, WAKING } from "@/lib/useSlow";
 import type { ChoreoSummary, Preview } from "@/model/choreoShelf";
 import { DANCER_RADIUS } from "@/model/formationModel";
 import { BarTitle } from "./EditorHeader";
+import { PAD } from "./stage/geometry";
 import type { EditorMode } from "./types";
 
 /** 편집기가 무대 둘레에 놓는 것들의 크기: 편집기가 뜰 때 무대 그림이 움직이지 않게 맞춰 둔다 */

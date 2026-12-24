@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { patchPlayerItem, type PlayerItem } from "@/lib/playerShelf";
-import { loadTrack } from "@/lib/trackAnalysis";
+import { loadTrack } from "@/lib/media/trackAnalysis";
+import { patchPlayerItem, type PlayerItem } from "@/lib/storage/playerShelf";
 import { packWave } from "@/model/playerItem";
 
 /** 재생이 먼저 매끄럽게 시작되도록 조금 뒤에 뽑는다 */

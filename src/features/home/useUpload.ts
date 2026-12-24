@@ -1,10 +1,10 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef } from "react";
-import { useAuth } from "@/lib/AuthContext";
-import { cloudLinks, uploadChoreography, type CloudLink } from "@/lib/cloudCopy";
+import { useAuth } from "@/lib/account/AuthContext";
+import { cloudLinks, uploadChoreography, type CloudLink } from "@/lib/cloud/cloudCopy";
 import { askChoice, tell } from "@/lib/dialogs";
-import { getStageVideo } from "@/lib/localVideo";
-import type { RunJob } from "@/lib/useJob";
+import type { RunJob } from "@/lib/hooks/useJob";
+import { getStageVideo } from "@/lib/storage/localVideo";
 
 type Item = { _id: string; title: string };
 

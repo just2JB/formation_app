@@ -1,9 +1,9 @@
 import { StyleSheet, View } from "react-native";
 import { EmptyPage } from "@/components/EmptyPage";
-import { WaveBars } from "@/components/WaveBars";
-import type { MediaSource } from "@/lib/pickMedia";
+import type { MediaSource } from "@/lib/media/pickMedia";
 import { colors, radius } from "@/lib/theme";
 import { WAVE_SIZE } from "@/model/playerItem";
+import { WaveBars } from "./WaveBars";
 
 const W = 320;
 const H = 180;

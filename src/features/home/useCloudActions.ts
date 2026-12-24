@@ -1,15 +1,15 @@
 import { shareChoreography } from "@/api/choreography";
 import { errorMessage } from "@/api/client";
-import { dropKept } from "@/lib/cloudChoreo";
-import { copyInCloud, createTeamChoreography, deleteInCloud, saveToDevice, trashNote } from "@/lib/cloudCopy";
-import { patchCloudList } from "@/lib/cloudList";
+import { dropKept } from "@/lib/cloud/cloudChoreo";
+import { copyInCloud, createTeamChoreography, deleteInCloud, saveToDevice, trashNote } from "@/lib/cloud/cloudCopy";
+import { patchCloudList } from "@/lib/cloud/cloudList";
 import { askChoice, confirmAsk, tell } from "@/lib/dialogs";
-import { listChoreographies } from "@/lib/localChoreo";
-import { getStageVideo } from "@/lib/localVideo";
-import { sendLink } from "@/lib/shareLink";
-import { copyTitle, uniqueTitle } from "@/lib/uniqueTitle";
-import type { RunJob } from "@/lib/useJob";
+import type { RunJob } from "@/lib/hooks/useJob";
+import { listChoreographies } from "@/lib/storage/localChoreo";
+import { getStageVideo } from "@/lib/storage/localVideo";
 import type { CloudList, CloudSummary, TeamSummary } from "@/model/cloudList";
+import { sendLink } from "./shareLink";
+import { copyTitle, uniqueTitle } from "./uniqueTitle";
 
 type Options = {
   userId: string;

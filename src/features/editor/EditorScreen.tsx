@@ -1,15 +1,15 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useDeferredValue, useState } from "react";
-import { useAuth } from "@/lib/AuthContext";
-import { peekSummary } from "@/lib/choreoShelf";
-import { peekCloudSummary } from "@/lib/cloudList";
-import { useLeave } from "@/lib/useLeave";
+import { useAuth } from "@/lib/account/AuthContext";
+import { peekCloudSummary } from "@/lib/cloud/cloudList";
+import { useLeave } from "@/lib/hooks/useLeave";
+import { peekSummary } from "@/lib/storage/choreoShelf";
 import type { ChoreoSummary } from "@/model/choreoShelf";
 import { isCloudId } from "@/model/cloudDraft";
 import { Editor } from "./Editor";
+import { useCloudOpening, useDeviceOpening, type Opening } from "./hooks/useOpening";
 import { OpeningView, ProblemView } from "./OpeningView";
 import type { EditorMode } from "./types";
-import { useCloudOpening, useDeviceOpening, type Opening } from "./useOpening";
 
 type Target = { id: string; mode: EditorMode };
 

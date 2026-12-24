@@ -18,87 +18,31 @@ import {
 } from "react-native";
 import Svg from "react-native-svg";
 import { errorMessage } from "@/api/client";
-import { ActionPill } from "@/components/ActionPill";
-import { AddFormationModal } from "@/components/AddFormationModal";
-import { BackupPanel, type BackupSource } from "@/components/BackupPanel";
-import { CountInSettings, countInShown } from "@/components/CountInSettings";
-import { CountInNumber } from "@/components/CountInNumber";
-import { DancerMenu } from "@/components/DancerMenu";
-import { DancerPanelModal } from "@/components/DancerPanelModal";
-import { EditorSheet } from "@/components/EditorSheet";
-import { FOCUS_LIFT, FocusName, FocusPlay } from "@/components/FocusOverlay";
-import { ExportSheet } from "@/components/ExportSheet";
-import { FormationCardMenu, type CardAction } from "@/components/FormationCardMenu";
-import { FormationNoteModal } from "@/components/FormationNoteModal";
-import { MarkBar } from "@/components/MarkBar";
-import { MarkGlyph } from "@/components/MarkGlyph";
-import { ModeSwitch } from "@/components/ModeSwitch";
-import { MovingTag } from "@/components/MovingTag";
-import { OptionSheet } from "@/components/OptionSheet";
-import { PlaybackBeatModal, type PlaybackTab } from "@/components/PlaybackBeatModal";
-import { PlayIcon } from "@/components/PlayIcon";
 import { PopMenu } from "@/components/PopMenu";
-import { PosePanel } from "@/components/PosePanel";
-import { Formation3DView } from "@/components/Formation3DView";
-import { PresetModal } from "@/components/PresetModal";
-import {
-  CountInButton,
-  LoopQuickButton,
-  QuickPopover,
-  RateQuickButton,
-  VolumeButton,
-  type QuickAnchor,
-  type QuickKind,
-  type QuickState,
-} from "@/components/QuickControls";
-import { SelectionBar } from "@/components/SelectionBar";
-import {
-  Stage,
-  type CurveBend,
-  type CurveWhich,
-  type FacingRing,
-  type Point,
-} from "@/components/Stage";
-import { StageSettingsModal } from "@/components/StageSettingsModal";
 import { TextPrompt } from "@/components/TextPrompt";
-import { TimeText } from "@/components/TimeText";
-import { Timeline } from "@/components/Timeline";
 import { TrackDecoder } from "@/components/TrackDecoder";
-import { VideoLayer, videoSoundOn } from "@/components/VideoLayer";
-import { ZoomValue } from "@/components/ZoomValue";
-import { shareFile } from "@/lib/exportFile";
-import { dropKept, type CloudDoc } from "@/lib/cloudChoreo";
-import { deleteInCloud, saveToDevice, trashNote } from "@/lib/cloudCopy";
-import { deleteLocalAudioFile, pickLocalAudio, soundFromVideo } from "@/lib/localAudio";
-import { listBackups, type BackupEntry } from "@/lib/localBackups";
-import type { StageVideo } from "@/lib/localVideo";
-import { useEditorShortcuts, type ShortcutContext } from "@/lib/pointerInput";
+import { dropKept } from "@/lib/cloud/cloudChoreo";
+import { deleteInCloud, saveToDevice, trashNote } from "@/lib/cloud/cloudCopy";
+import type { SaveFailure } from "@/lib/cloud/saveError";
+import { askChoice, confirmAsk, tell } from "@/lib/dialogs";
+import { useBoxSize } from "@/lib/hooks/useBoxSize";
+import { useEditorLayout } from "@/lib/hooks/useEditorLayout";
+import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
+import { useLeave } from "@/lib/hooks/useLeave";
+import { useTicker } from "@/lib/hooks/useTicker";
+import { useAwake } from "@/lib/media/useAwake";
+import { NO_AUDIO, deleteLocalAudioFile, pickLocalAudio, soundFromVideo } from "@/lib/storage/localAudio";
+import { listBackups, type BackupEntry } from "@/lib/storage/localBackups";
 import {
   deleteChoreography,
   deleteVersion,
   restoreVersion,
   saveChoreography,
   saveVersion,
-  type Choreography,
-} from "@/lib/localChoreo";
-import { askChoice, confirmAsk, tell } from "@/lib/dialogs";
-import { STAGE_ZOOM_STEP, createStageView } from "@/lib/stageView";
+} from "@/lib/storage/localChoreo";
+import type { StageVideo } from "@/lib/storage/localVideo";
+import { BEAT_DISPLAYS, SETTINGS, useSavedFlag, useSavedSetting } from "@/lib/storage/useSavedSetting";
 import { colors, radius } from "@/lib/theme";
-import type { SaveFailure } from "@/lib/saveError";
-import { SAVE_LABEL, isStuck, useAutosave, type SaveState } from "@/lib/useAutosave";
-import { useAwake } from "@/lib/useAwake";
-import { useBoxSize } from "@/lib/useBoxSize";
-import { useCloudAudio } from "@/lib/useCloudAudio";
-import { useCloudDoc } from "@/lib/useCloudDoc";
-import { useEditorLayout } from "@/lib/useEditorLayout";
-import { useLeave } from "@/lib/useLeave";
-import { useBarInsets } from "@/lib/useKeyboardInset";
-import { usePlayback } from "@/lib/usePlayback";
-import type { Flash } from "@/lib/useStageFrame";
-import { useStageVideo } from "@/lib/useStageVideo";
-import { useTempoEditor, type TempoPatch } from "@/lib/useTempoEditor";
-import { useTicker } from "@/lib/useTicker";
-import { BEAT_DISPLAYS, SETTINGS, useSavedFlag, useSavedSetting } from "@/lib/useSavedSetting";
 import {
   MARK_COLORS,
   MARK_MAX,
@@ -144,13 +88,64 @@ import {
   updateMark,
 } from "@/model/formationModel";
 import { createStageFrames, spotKey, spotOf } from "@/model/stageFrames";
+import type { ChoreoDoc, Choreography, CurveBend, Point } from "@/model/types";
 import { SoundError } from "@/model/videoSound";
-import useEditorHistory from "@/model/useEditorHistory";
+import { LiveBeat, onFirstBeat } from "./beat/LiveBeat";
+import { PlaybackBeatModal, type PlaybackTab } from "./beat/PlaybackBeatModal";
+import { useTempoEditor, type TempoPatch } from "./beat/useTempoEditor";
 import { BarTitle } from "./EditorHeader";
-import { LiveBeat, onFirstBeat } from "./LiveBeat";
-import { RewindButton } from "./RewindButton";
-import { NO_AUDIO, type Doc, type EditorMode, type OpenedDoc } from "./types";
-import { useStageMotion } from "./useStageMotion";
+import { EditorSheet } from "./EditorSheet";
+import { shareFile } from "./export/exportFile";
+import { ExportSheet } from "./export/ExportSheet";
+import { FOCUS_LIFT, FocusName, FocusPlay } from "./FocusOverlay";
+import { SAVE_LABEL, isStuck, useAutosave, type SaveState } from "./hooks/useAutosave";
+import { useCloudAudio } from "./hooks/useCloudAudio";
+import { useCloudDoc } from "./hooks/useCloudDoc";
+import useEditorHistory from "./hooks/useEditorHistory";
+import { useStageMotion } from "./hooks/useStageMotion";
+import { ModeSwitch } from "./ModeSwitch";
+import { AddFormationModal } from "./panels/AddFormationModal";
+import { BackupPanel } from "./panels/BackupPanel";
+import { DancerMenu } from "./panels/DancerMenu";
+import { DancerPanelModal } from "./panels/DancerPanelModal";
+import { FormationNoteModal } from "./panels/FormationNoteModal";
+import { MarkBar } from "./panels/MarkBar";
+import { PosePanel } from "./panels/PosePanel";
+import { PresetModal } from "./panels/PresetModal";
+import { SelectionBar } from "./panels/SelectionBar";
+import { StageSettingsModal } from "./panels/StageSettingsModal";
+import { CountInNumber } from "./playback/CountInNumber";
+import { CountInSettings, countInShown } from "./playback/CountInSettings";
+import { PlayIcon } from "./playback/PlayIcon";
+import {
+  CountInButton,
+  LoopQuickButton,
+  QuickPopover,
+  RateQuickButton,
+  VolumeButton,
+  type QuickAnchor,
+  type QuickKind,
+  type QuickState,
+} from "./playback/QuickControls";
+import { RewindButton } from "./playback/RewindButton";
+import { TimeText } from "./playback/TimeText";
+import { usePlayback } from "./playback/usePlayback";
+import { MarkGlyph } from "./stage/MarkGlyph";
+import { Stage } from "./stage/Stage";
+import { STAGE_ZOOM_STEP, createStageView } from "./stage/stageView";
+import type { CurveWhich, FacingRing } from "./stage/types";
+import type { Flash } from "./stage/useStageFrame";
+import { ZoomValue } from "./stage/ZoomValue";
+import { Formation3DView } from "./stage3d/Formation3DView";
+import { FormationCardMenu, type CardAction } from "./timeline/FormationCardMenu";
+import { MovingTag } from "./timeline/MovingTag";
+import { Timeline } from "./timeline/Timeline";
+import type { BackupSource, EditorMode, OpenedDoc } from "./types";
+import { ActionPill } from "./ui/ActionPill";
+import { OptionSheet } from "./ui/OptionSheet";
+import { useEditorShortcuts, type ShortcutContext } from "./ui/pointerInput";
+import { useStageVideo } from "./video/useStageVideo";
+import { VideoLayer, videoSoundOn } from "./video/VideoLayer";
 
 type Prompt =
   | { kind: "title" }
@@ -405,7 +400,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
     if (set.size === 0) setStageTouching(false);
   }, []);
   const history = useEditorHistory(opened.doc);
-  const doc = history.doc as Doc;
+  const doc = history.doc as ChoreoDoc;
   // 기록 함수만 (늘 같은 함수). history 객체는 문서가 바뀔 때마다 새로 생겨 콜백 의존성으로 쓰면
   // 끄는 프레임마다 무대 · 타임라인 · 창 콜백이 모두 새로 만들어진다 (메모가 깨짐)
   // 보기 전용(클라우드 대형을 볼 수만 있는 사람)이면 어디서 부르든 문서를 바꾸지 않는다
@@ -413,9 +408,9 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
   const { commit: hCommit, preview: hPreview, finishPreview: hFinish } = history;
   const hist = useMemo(
     () => ({
-      commit: (next: Doc) => canEditRef.current && hCommit(next),
-      preview: (next: Doc) => canEditRef.current && hPreview(next),
-      finishPreview: (before: Doc) => canEditRef.current && hFinish(before),
+      commit: (next: ChoreoDoc) => canEditRef.current && hCommit(next),
+      preview: (next: ChoreoDoc) => canEditRef.current && hPreview(next),
+      finishPreview: (before: ChoreoDoc) => canEditRef.current && hFinish(before),
     }),
     [hCommit, hPreview, hFinish],
   );
@@ -428,7 +423,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [copiedPositions, setCopiedPositions] = useState<Record<string, Point> | null>(null);
-  const [dragBefore, setDragBefore] = useState<Doc | null>(null);
+  const [dragBefore, setDragBefore] = useState<ChoreoDoc | null>(null);
   // 사람 · 동선 끄는 중 / 머무는 시간 끄는 중 (웹 dragging: 그동안 떠 있는 선택 막대를 숨긴다. 방향 원 돌리기는 제외)
   const [dragging, setDragging] = useState(false);
 
@@ -441,7 +436,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
     extra: deviceAudio,
     unsaved: opened.cloud?.edited,
     save: (docId, next, audio) =>
-      onDevice ? saveChoreography(docId, { ...(next as Doc), ...audio }) : cloudRef.current!.save(next),
+      onDevice ? saveChoreography(docId, { ...(next as ChoreoDoc), ...audio }) : cloudRef.current!.save(next),
     keep: onDevice ? undefined : (_, next, leaving) => cloudRef.current?.keep(next, leaving),
     delayMs: onDevice ? DEVICE_SAVE_MS : CLOUD_SAVE_MS,
     retryMs: onDevice ? undefined : CLOUD_RETRY_MS,
@@ -450,7 +445,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
   const { keepLatest, saveNow, flushSave, peek } = autosave;
 
   /** 화면의 문서를 바꾼다 (백업으로 되돌릴 때 · 서버에 더 새것이 있을 때). 되돌리기 기록은 비운다 */
-  const showDoc = (loaded: Doc, audio = NO_AUDIO) => {
+  const showDoc = (loaded: ChoreoDoc, audio = NO_AUDIO) => {
     playback.pause();
     stopMotion();
     history.reset(loaded);
@@ -461,14 +456,14 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
     playback.seek(Math.min(time.get(), totalDurationMs(loaded)));
   };
   const showSaved = (item: Choreography) =>
-    showDoc(pickDoc(item) as Doc, { localAudioUri: item.localAudioUri ?? null, localAudioName: item.localAudioName ?? null });
+    showDoc(pickDoc(item) as ChoreoDoc, { localAudioUri: item.localAudioUri ?? null, localAudioName: item.localAudioName ?? null });
   const showSavedRef = useRef(showSaved);
   showSavedRef.current = showSaved;
 
   const cloud = useCloudDoc({
     id,
     opened: opened.cloud,
-    show: (next) => showDoc(next as Doc),
+    show: (next) => showDoc(next as ChoreoDoc),
     peek,
     retry: () => void saveNow(),
     onLost,
@@ -734,7 +729,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
 
   /** 대형을 넣고 빼고 옮긴 뒤 그 대형으로 간다. 다 도착한 때로 가야 그 대형 모습이 보인다 (웹 goToFormation) */
   const goToFormation = useCallback(
-    (next: Doc, targetRaw: number) => {
+    (next: ChoreoDoc, targetRaw: number) => {
       const target = Math.min(Math.max(0, targetRaw), next.formations.length - 1);
       setSelectedIndex(target);
       pbSeek(formationTimes(next)[target].arrive);
@@ -770,7 +765,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
 
   /* 사람 끌기: 웹 handleDrag 그대로 — 잡은 사람만 칸에 맞추고 같은 이동량을 무리 전체에,
    * 무리 전체가 무대 밖으로 나가지 않게 이동량을 줄인 뒤 각자 바닥 안으로 (겹쳐 뭉치지 않게) */
-  const dragRef = useRef<{ before: Doc; start: Record<string, Point> } | null>(null);
+  const dragRef = useRef<{ before: ChoreoDoc; start: Record<string, Point> } | null>(null);
   const onDragMove = useCallback(
     (moves: Record<string, Point>, grabbedId: string) => {
       const C = ctxRef.current;
@@ -880,7 +875,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
     setPoseKey(null);
     if (ctxRef.current.view3d) setSelectedIds(EMPTY_IDS);
   }, []);
-  const poseBeforeRef = useRef<Doc | null>(null);
+  const poseBeforeRef = useRef<ChoreoDoc | null>(null);
   const rotateFacing = useCallback(
     (deg: number | null, phase: "start" | "move" | "end") => {
       const C = ctxRef.current;
@@ -905,7 +900,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
   );
 
   // 끌기 시작 전 문서: ref 로 곧바로 (setState 는 그리기 전이라 빠르게 떼면 아직 null → 되돌리기 한 칸이 사라짐)
-  const curveBeforeRef = useRef<Doc | null>(null);
+  const curveBeforeRef = useRef<ChoreoDoc | null>(null);
   const onCurveMove = useCallback(
     (which: CurveWhich, dancerId: string, bend: CurveBend) => {
       const C = ctxRef.current;
@@ -935,8 +930,8 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
       const C = ctxRef.current;
       const targetIdx = which === "next" ? C.index + 1 : C.index;
       if (targetIdx < 0 || targetIdx >= C.doc.formations.length) return;
-      if (isTwoPoint) hist.commit(setCurve(C.doc, targetIdx, dancerId, null) as Doc);
-      else hist.commit(splitCurve(C.doc, targetIdx, dancerId) as Doc);
+      if (isTwoPoint) hist.commit(setCurve(C.doc, targetIdx, dancerId, null) as ChoreoDoc);
+      else hist.commit(splitCurve(C.doc, targetIdx, dancerId) as ChoreoDoc);
     },
     [hist],
   );
@@ -954,12 +949,12 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
       }
       const fixed = C.snap ? snapPoint(point, C.doc.stage) : point;
       const { doc: next } = addMark(C.doc, fixed, markTool.shape, markTool.color);
-      if (next !== C.doc) hist.commit(next as Doc);
+      if (next !== C.doc) hist.commit(next as ChoreoDoc);
     },
     [hist, markTool.color, markTool.shape],
   );
 
-  const markBeforeRef = useRef<Doc | null>(null);
+  const markBeforeRef = useRef<ChoreoDoc | null>(null);
   const onMoveMark = useCallback(
     (markId: string, point: { x: number; y: number }) => {
       const C = ctxRef.current;
@@ -984,7 +979,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
   }, [hist]);
 
 
-  const holdBeforeRef = useRef<Doc | null>(null);
+  const holdBeforeRef = useRef<ChoreoDoc | null>(null);
   const handleHoldPreviewStart = useCallback(() => {
     holdBeforeRef.current = ctxRef.current.doc;
     setDragging(true);
@@ -1003,7 +998,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
   const handleReorder = useCallback(
     (from: number, to: number) => {
       if (from === to) return;
-      const next = moveFormation(ctxRef.current.doc, from, to) as Doc;
+      const next = moveFormation(ctxRef.current.doc, from, to) as ChoreoDoc;
       hist.commit(next);
       goToFormation(next, to);
     },
@@ -1011,9 +1006,9 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
   );
 
   const duplicateAt = useCallback(
-    (srcIndex: number, base?: Doc) => {
+    (srcIndex: number, base?: ChoreoDoc) => {
       const d = base ?? ctxRef.current.doc;
-      const next = duplicateFormation(d, srcIndex) as Doc;
+      const next = duplicateFormation(d, srcIndex) as ChoreoDoc;
       if (next === d) return tell("대형을 더 넣을 수 없어요");
       hist.commit(next);
       goToFormation(next, srcIndex + 1);
@@ -1022,12 +1017,12 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
   );
 
   const deleteAt = useCallback(
-    (targetIndex: number, base?: Doc) => {
+    (targetIndex: number, base?: ChoreoDoc) => {
       const d = base ?? ctxRef.current.doc;
       if (d.formations.length <= 1) return;
       const f = d.formations[targetIndex];
       confirmAsk(`${formationLabel(f, targetIndex)} 삭제`, "", "삭제", () => {
-        const next = removeFormation(d, targetIndex) as Doc;
+        const next = removeFormation(d, targetIndex) as ChoreoDoc;
         hist.commit(next);
         goToFormation(next, targetIndex - 1);
       });
@@ -1047,9 +1042,9 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
   const doCardAction = (i: number, action: CardAction | null, name: string | null) => {
     const cur = ctxRef.current.doc;
     if (!cur.formations[i]) return;
-    const d = name == null ? cur : (renameFormation(cur, i, name) as Doc);
+    const d = name == null ? cur : (renameFormation(cur, i, name) as ChoreoDoc);
     const move = (to: number) => {
-      const next = moveFormation(d, i, to) as Doc;
+      const next = moveFormation(d, i, to) as ChoreoDoc;
       hist.commit(next);
       goToFormation(next, to);
     };
@@ -1111,12 +1106,12 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
 
   // 댄서 메뉴: 닫힐 때 늦게 반영되는 이름도 최신 문서에 (메뉴를 연 뒤 바뀐 것을 덮어쓰지 않게)
   const menuColor = useCallback(
-    (ids: string[], color: string) => void hist.commit(updateDancers(ctxRef.current.doc, ids, { color }) as Doc),
+    (ids: string[], color: string) => void hist.commit(updateDancers(ctxRef.current.doc, ids, { color }) as ChoreoDoc),
     [hist],
   );
   const menuRename = useCallback(
     (dancerId: string, name: string) => {
-      const next = updateDancers(ctxRef.current.doc, [dancerId], { name }) as Doc;
+      const next = updateDancers(ctxRef.current.doc, [dancerId], { name }) as ChoreoDoc;
       hist.commit(next);
       keepLatest(next);
     },
@@ -1157,7 +1152,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
         const now = ctxRef.current.doc;
         if (!owner) return;
         try {
-          await saveToDevice(owner, id, now.title, now as CloudDoc);
+          await saveToDevice(owner, id, now.title, now as ChoreoDoc);
           await dropKept(owner, id);
         } catch {
           tell("기기에 저장하지 못했어요.");
@@ -1316,19 +1311,19 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
     const movedIds = Object.keys(moves);
     if (movedIds.length === 0) return;
     animateNext();
-    hist.commit(setPositions(C.doc, C.index, moves) as Doc);
+    hist.commit(setPositions(C.doc, C.index, moves) as ChoreoDoc);
     setSelectedIds(movedIds);
   }, [animateNext, hist]);
-  const commitFromBar = useCallback((next: unknown) => hist.commit(next as Doc), [hist]);
+  const commitFromBar = useCallback((next: unknown) => hist.commit(next as ChoreoDoc), [hist]);
   // 간격 · 회전 슬라이더: 끄는 동안 타임라인은 끌기 전 문서 그대로 (AGENTS 3번)
-  const slideBeforeRef = useRef<Doc | null>(null);
+  const slideBeforeRef = useRef<ChoreoDoc | null>(null);
   const onSlide = useCallback(
     (next: unknown) => {
       if (!slideBeforeRef.current) {
         slideBeforeRef.current = ctxRef.current.doc;
         setDragBefore(ctxRef.current.doc);
       }
-      hist.preview(next as Doc);
+      hist.preview(next as ChoreoDoc);
     },
     [hist],
   );
@@ -1402,7 +1397,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
       const m = (C.doc.stage.marks ?? []).find((q) => q.id === C.selectedMarkId);
       if (!m) return;
       const p = patch(m);
-      if (p) hist.commit(updateMark(C.doc, m.id, p) as Doc);
+      if (p) hist.commit(updateMark(C.doc, m.id, p) as ChoreoDoc);
     },
     [hist],
   );
@@ -1428,7 +1423,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
   const onMarkRemove = useCallback(() => {
     const C = ctxRef.current;
     if (!C.selectedMarkId) return;
-    hist.commit(removeMark(C.doc, C.selectedMarkId) as Doc);
+    hist.commit(removeMark(C.doc, C.selectedMarkId) as ChoreoDoc);
     setSelectedMarkId(null);
   }, [hist]);
   const onMarkDone = useCallback(() => {
@@ -1469,7 +1464,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
         ? activeFormation.curves ?? null
         : nextFormation?.curves ?? null;
 
-  const commit = (next: Doc) => hist.commit(next);
+  const commit = (next: ChoreoDoc) => hist.commit(next);
 
   const startMarking = () => {
     setSelectedIds([]);
@@ -1490,7 +1485,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
       if (names.length === 0) return;
       const label = names.length === 1 ? `${names[0]}님을` : `${names.length}명을`;
       confirmAsk(`${label} 인원에서 뺄까요?`, "모든 대형에서 빠져요.", "빼기", () => {
-        hist.commit(removeDancers(ctxRef.current.doc, ids) as Doc);
+        hist.commit(removeDancers(ctxRef.current.doc, ids) as ChoreoDoc);
         setSelectedIds(EMPTY_IDS);
       });
     }, 0);
@@ -1601,8 +1596,8 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
     if (!p) return;
     const text = value.trim();
     if (p.kind === "title" && text) commit({ ...doc, title: text.slice(0, TITLE_MAX) });
-    if (p.kind === "formationName") commit(renameFormation(doc, p.index, text) as Doc);
-    if (p.kind === "dancerName" && text) commit(updateDancers(doc, [p.id], { name: text.slice(0, NAME_MAX) }) as Doc);
+    if (p.kind === "formationName") commit(renameFormation(doc, p.index, text) as ChoreoDoc);
+    if (p.kind === "dancerName" && text) commit(updateDancers(doc, [p.id], { name: text.slice(0, NAME_MAX) }) as ChoreoDoc);
     if (p.kind === "addDancer" && text) {
       const names = text
         .split(/[,\n]/)
@@ -1612,12 +1607,12 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
         doc,
         names.map((name) => ({ name })),
       );
-      commit(next as Doc);
+      commit(next as ChoreoDoc);
       setSelectedIds(addedIds);
     }
     if (p.kind === "hold") {
       const sec = Number(text.replace(",", "."));
-      if (Number.isFinite(sec) && sec > 0) commit(setFormationTiming(doc, p.index, { holdMs: sec * 1000 }) as Doc);
+      if (Number.isFinite(sec) && sec > 0) commit(setFormationTiming(doc, p.index, { holdMs: sec * 1000 }) as ChoreoDoc);
     }
   };
 
@@ -1679,7 +1674,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
     removeSelected: removeDancersAsk,
     changeSpacing: (factor) => {
       if (!stageEditable || poseIds.length < 2) return;
-      const next = scaleSpacing(doc, index, poseIds, factor) as Doc;
+      const next = scaleSpacing(doc, index, poseIds, factor) as ChoreoDoc;
       if (next !== doc) commit(next);
     },
     nudge: (dx, dy) => {
@@ -1688,7 +1683,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
         const p = formation.positions[dId];
         if (p) moves[dId] = clampToStage({ x: p.x + dx, y: p.y + dy }, doc.stage);
       }
-      commit(setPositions(doc, index, moves) as Doc);
+      commit(setPositions(doc, index, moves) as ChoreoDoc);
     },
     nudgeMark,
     removeMark: onMarkRemove,
@@ -2600,10 +2595,10 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
           onConfirm={(nextPositions) => {
             if (presetTarget === "selection") {
               animateNext();
-              commit(setPositions(doc, index, nextPositions) as Doc);
+              commit(setPositions(doc, index, nextPositions) as ChoreoDoc);
             } else {
               const lastIdx = doc.formations.length - 1;
-              const next = insertFormation(doc, lastIdx, nextPositions, doc.formations[lastIdx].holdMs) as Doc;
+              const next = insertFormation(doc, lastIdx, nextPositions, doc.formations[lastIdx].holdMs) as ChoreoDoc;
               if (next === doc) return tell("대형을 더 넣을 수 없어요");
               commit(next);
               goToFormation(next, lastIdx + 1);
@@ -2623,14 +2618,14 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
             setDancerPanelOpen(false);
             setPrompt({ kind: "dancerName", id: dId });
           }}
-          onColor={(ids, color) => commit(updateDancers(doc, ids, { color }) as Doc)}
+          onColor={(ids, color) => commit(updateDancers(doc, ids, { color }) as ChoreoDoc)}
           onRemove={removeDancersAsk}
           onAddDancer={() => setPrompt({ kind: "addDancer" })}
           teamId={cloud.teamId}
           onAddMembers={(members) =>
-            commit(addDancers(doc, members.map((m) => ({ name: m.username, memberId: m._id }))).doc as Doc)
+            commit(addDancers(doc, members.map((m) => ({ name: m.username, memberId: m._id }))).doc as ChoreoDoc)
           }
-          onSetCenter={(fIdx, dancerId) => commit(setFormationCenter(doc, fIdx, dancerId) as Doc)}
+          onSetCenter={(fIdx, dancerId) => commit(setFormationCenter(doc, fIdx, dancerId) as ChoreoDoc)}
           onClose={() => setDancerPanelOpen(false)}
         />
       ) : null}
@@ -2641,9 +2636,9 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
           stage={doc.stage}
           flipped={flipped}
           onToggleFlipped={() => setFlipped((f) => !f)}
-          onResize={(nextStage) => commit(resizeStage(doc, nextStage) as Doc)}
+          onResize={(nextStage) => commit(resizeStage(doc, nextStage) as ChoreoDoc)}
           onStartMarking={startMarking}
-          onClearMarks={() => commit(setMarks(doc, []) as Doc)}
+          onClearMarks={() => commit(setMarks(doc, []) as ChoreoDoc)}
           deleteNote={
             onDevice
               ? "저장한 버전까지 모두 지워지고 되살릴 수 없어요."
@@ -2661,7 +2656,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
           label={formationLabel(activeFormation, activeIndex)}
           note={currentNote}
           canEdit={canEdit}
-          onSave={(text) => commit(setNote(doc, activeIndex, text) as Doc)}
+          onSave={(text) => commit(setNote(doc, activeIndex, text) as ChoreoDoc)}
           onClose={() => setNoteOpen(false)}
         />
       ) : null}
@@ -2798,7 +2793,7 @@ export function Editor({ id, initialMode, opened, onLost }: EditorProps) {
               disabled: (doc.stage.marks?.length ?? 0) >= MARK_MAX,
               onPress: () => {
                 const p = snap ? snapPoint(stageMenu.point, doc.stage) : stageMenu.point;
-                commit(addMark(doc, p, markTool.shape, markTool.color).doc as Doc);
+                commit(addMark(doc, p, markTool.shape, markTool.color).doc as ChoreoDoc);
               },
             },
             { key: "marks", icon: "brush-outline", label: "마킹 · 사물 편집", onPress: startMarking },

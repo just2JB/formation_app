@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { colors, radius } from "@/lib/theme";
 import { MODAL_PROPS } from "@/lib/dialogs";
-import { useBarInsets, useKeyboardInset, useModalFocus } from "@/lib/useKeyboardInset";
-import { useSteadyInput } from "@/lib/useSteadyInput";
+import { useBarInsets, useKeyboardInset, useModalFocus } from "@/lib/hooks/useKeyboardInset";
+import { useSteadyInput } from "@/lib/hooks/useSteadyInput";
+import { colors, radius } from "@/lib/theme";
 
 type Props = {
   visible: boolean;

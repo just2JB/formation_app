@@ -2,12 +2,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { CardTitle } from "@/components/CardTitle";
-import { WaveBars } from "@/components/WaveBars";
-import type { PlayerItem } from "@/lib/playerShelf";
+import type { PlayerItem } from "@/lib/storage/playerShelf";
 import { colors, radius } from "@/lib/theme";
 import { timeAgo } from "@/lib/timeAgo";
 import { formatBytes, formatClock } from "@/model/format";
 import { resumeAt } from "@/model/playerItem";
+import { WaveBars } from "./WaveBars";
 
 export const MEDIA_ASPECT = 16 / 9;
 

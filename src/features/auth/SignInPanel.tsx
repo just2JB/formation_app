@@ -3,12 +3,12 @@ import { useEffect, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { wakeServer, type Provider } from "@/api/auth";
 import { errorMessage, PRIVACY_URL, TERMS_URL } from "@/api/client";
-import { ProviderButton } from "./ProviderButton";
-import { useAuth } from "@/lib/AuthContext";
+import { useAuth } from "@/lib/account/AuthContext";
+import type { PageLayout } from "@/lib/hooks/usePageLayout";
+import { useSlow, WAKING } from "@/lib/hooks/useSlow";
 import { colors, radius } from "@/lib/theme";
-import type { PageLayout } from "@/lib/usePageLayout";
-import { useSlow, WAKING } from "@/lib/useSlow";
 import { DancingStage } from "./DancingStage";
+import { ProviderButton } from "./ProviderButton";
 
 /** 로그인 버튼들과 무대. 로그인 화면과, 로그인하지 않은 클라우드 탭이 같이 쓴다 */
 export function SignInPanel({ layout: { width, height, insets }, onDone }: { layout: PageLayout; onDone?: () => void }) {

@@ -1,8 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
+import { usePageLayout } from "@/lib/hooks/usePageLayout";
 import { colors, PAGE, radius } from "@/lib/theme";
-import { usePageLayout } from "@/lib/usePageLayout";
 
 type Props = {
   /** 제목 자리. 글이면 제목 모양으로 */

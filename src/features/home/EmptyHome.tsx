@@ -1,9 +1,9 @@
 import { StyleSheet, View } from "react-native";
 import { EmptyPage } from "@/components/EmptyPage";
-import { PREVIEW_ASPECT, StagePreview } from "@/components/StagePreview";
-import type { Preview } from "@/model/choreoShelf";
 import { radius } from "@/lib/theme";
+import type { Preview } from "@/model/choreoShelf";
 import { DANCER_COLORS } from "@/model/formationModel";
+import { PREVIEW_ASPECT, StagePreview } from "./StagePreview";
 
 /** 두 줄에서 V 로: 이 앱이 무엇을 만드는지 보여 주는 그림 */
 const SAMPLE: Preview = {

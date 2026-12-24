@@ -1,11 +1,11 @@
 import { useCallback, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
-import type { HomeTab } from "@/components/HomeHeader";
+import { warmEditor } from "@/features/editor/warmEditor";
+import { SETTINGS, useSavedFlag } from "@/lib/storage/useSavedSetting";
 import { colors } from "@/lib/theme";
-import { SETTINGS, useSavedFlag } from "@/lib/useSavedSetting";
-import { warmEditor } from "../editor/warmEditor";
 import { CloudHome } from "./CloudHome";
 import { DeviceHome } from "./DeviceHome";
+import type { HomeTab } from "./HomeHeader";
 
 /** 목록이 보이고 나서 편집기를 준비하기까지 */
 const WARM_MS = 800;

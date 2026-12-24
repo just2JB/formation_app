@@ -22,20 +22,23 @@ npm test            # 대형 계산 단위 테스트 (웹과 같은 테스트)
 
 ## 구조
 
-- `src/app/` 화면 (Expo Router)
-  - `index.tsx` 홈: 기기 | 클라우드 (`src/features/DeviceHome.tsx` · `CloudHome.tsx`)
-  - `choreo/[id].tsx` 대형 편집 · 재생. id 가 `local_…` 이면 기기 대형, 24자리 16진수면 클라우드 대형
-  - `login.tsx` 로그인 (클라우드를 쓸 때만) · `auth.tsx` 브라우저 창에서 돌아오는 자리 (`+native-intent.tsx` 참고)
-- `src/components/` 무대(SVG) · 3D 무대 · 타임라인 · 영상 · 입력 창
-- `src/lib/` 폰 저장소(`localChoreo.ts`) · 백업 · 음원 · 영상 파일, 자동 저장, 재생 시계, 테마
-- `src/features/` 홈의 두 목록 · 올리기 · 로그인 화면
-- `src/api/` 서버 부르기, `src/lib/cloud*.ts` · `useCloud*.ts` 클라우드 대형 저장 · 음원 · 기기와 오가기
-- `src/model/formationModel.js` 웹에서 그대로 가져온 대형 계산 (웹과 같은 파일, 같은 테스트)
+가져오는 방향은 `app` → `features` → `components` · `lib` → `api` · `model` 입니다.
+
+- `src/app/` 주소마다 파일 하나 (Expo Router). 화면은 `features/`에 있고 여기서는 잇기만 합니다
+  - `(tabs)/` 대형 · 플레이어 · 설정, `play/[id]` 플레이어, `trash` 휴지통, `licenses` 오픈소스 라이선스
+  - `choreo/[id]` 대형 편집 · 재생. id가 `local_…`이면 기기 대형, 24자리 16진수면 클라우드 대형
+  - `login` 로그인 (클라우드를 쓸 때만) · `auth` 브라우저 창에서 돌아오는 자리 (`+native-intent.tsx` 참고)
+- `src/features/` 기능마다 폴더 하나: `home` 목록 · `player` 영상과 음원만 재생 · `settings` · `trash` · `auth`
+  - `editor` 편집기. `stage`(SVG 무대) · `stage3d` · `timeline` · `beat`(박자) · `playback`(재생) · `video` · `panels`(편집 창) · `export`(내보내기) · `hooks`(편집과 저장) · `ui`(편집기 안에서 같이 쓰는 것)
+- `src/components/` 여러 기능이 같이 쓰는 화면 조각
+- `src/lib/` 화면이 아닌 일. `storage`(폰 저장소) · `cloud`(서버와 맞추기) · `account`(로그인) · `media`(파일 고르기 · 권한 · 소리 분석) · `hooks`, 켤 때 읽는 것은 `boot.ts`
+- `src/api/` 서버 부르기
+- `src/model/` 계산만 합니다(화면과 저장소를 모름). 대형 문서의 모양은 `types.ts`, `formationModel.js`는 웹과 같은 파일 · 같은 테스트
 
 ## 클라우드
 
-- **계정**: 대형 앱 · 대형 웹이 함께 쓰는 계정이고, 구글 · 카카오로만 로그인합니다(서버 `routes/formationAuth.js`). 앱은 브라우저 창으로
-  서버를 열고, 돌아온 표를 창을 열기 전에 만든 비밀값과 함께 보내 로그인을 마칩니다(`src/lib/authReturn.ts`).
+- **계정**: 대형 앱 · 대형 웹이 함께 쓰는 계정이고, 구글 · 카카오 · 애플로 로그인합니다(서버 `routes/formationAuth.js`). 앱은 브라우저 창으로
+  서버를 열고, 돌아온 표를 창을 열기 전에 만든 비밀값과 함께 보내 로그인을 마칩니다(`src/lib/account/authReturn.ts`).
 - **동아리 계정 연동**: 1:1. 계정 메뉴에서 동아리 웹(`/club/formation-link`)을 열어 연동하거나, 동아리 웹 마이페이지에서 연동합니다.
   연동하면 동아리 팀 대형과 두 계정의 내 대형이 함께 보이고, 풀면 각자 만든 것이 각자에게 남습니다.
 - **세션**: refresh 토큰은 서버가 주는 httpOnly 쿠키를 iOS · 안드로이드 기본 쿠키 저장소가 들고 있어서 앱을 다시 켜도 이어지고, 액세스 토큰은 메모리에만 둡니다. 앱을 켤 때 서버를 부르지 않습니다.

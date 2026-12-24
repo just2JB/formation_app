@@ -2,8 +2,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";
+import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
-import { useBarInsets, useKeyboardInset } from "@/lib/useKeyboardInset";
 
 export type PopMenuItem = {
   key: string;

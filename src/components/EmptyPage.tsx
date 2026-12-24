@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { usePageLayout } from "@/lib/hooks/usePageLayout";
 import { colors, radius } from "@/lib/theme";
-import { usePageLayout } from "@/lib/usePageLayout";
 
 type Action = { text: string; onPress: () => void };
 type Props = {

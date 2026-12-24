@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { AppState } from "react-native";
-import { ASKS_PHOTOS, ASKS_SAVE, readPhotoAccess, readSaveAccess, type Access } from "@/lib/permissions";
+import { ASKS_PHOTOS, ASKS_SAVE, readPhotoAccess, readSaveAccess, type Access } from "@/lib/media/permissions";
 
 type State = { photos: Access | null; save: Access | null };
 

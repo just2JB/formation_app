@@ -1,4 +1,4 @@
-import { askPhotoAccess, askSaveAccess, ASKS_PHOTOS, ASKS_SAVE, openDeviceSettings, type Access } from "@/lib/permissions";
+import { askPhotoAccess, askSaveAccess, ASKS_PHOTOS, ASKS_SAVE, openDeviceSettings, type Access } from "@/lib/media/permissions";
 import { SettingsGroup, SettingsRow } from "./SettingsGroup";
 import { useAccess } from "./useAccess";
 

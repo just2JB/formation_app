@@ -1,10 +1,10 @@
-import { loadAccount } from "./AuthContext";
-import { loadShelf } from "./choreoShelf";
-import { cloudLinks } from "./cloudCopy";
-import { loadCloudList } from "./cloudList";
-import { stageVideos } from "./localVideo";
-import { loadPlayer } from "./playerShelf";
-import { loadSettings } from "./useSavedSetting";
+import { loadAccount } from "./account/AuthContext";
+import { cloudLinks } from "./cloud/cloudCopy";
+import { loadCloudList } from "./cloud/cloudList";
+import { loadShelf } from "./storage/choreoShelf";
+import { stageVideos } from "./storage/localVideo";
+import { loadPlayer } from "./storage/playerShelf";
+import { loadSettings } from "./storage/useSavedSetting";
 
 /** 예전 저장 방식을 옮기는 때처럼 오래 걸리면, 다 읽기 전이라도 화면부터 보인다 */
 const LIMIT_MS = 1500;
