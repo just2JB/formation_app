@@ -24,7 +24,7 @@ type Props = { busy: boolean; onCreate: () => void; onImport: () => void };
 export function EmptyHome({ busy, onCreate, onImport }: Props) {
   return (
     <EmptyPage
-      title="첫 대형을 만들어 보세요"
+      title="아직 만든 대형이 없어요"
       busy={busy}
       actions={[
         { text: "새 대형", onPress: onCreate },

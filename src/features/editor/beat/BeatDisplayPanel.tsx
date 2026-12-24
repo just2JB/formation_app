@@ -55,7 +55,7 @@ export function BeatDisplayPanel({ beat }: { beat: BeatSettings }) {
           </View>
         </>
       ) : (
-        <Text style={styles.hint}>템포를 먼저 정해 주세요</Text>
+        <Text style={styles.hint}>아직 템포가 없어요</Text>
       )}
     </View>
   );

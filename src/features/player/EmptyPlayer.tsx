@@ -25,7 +25,7 @@ const SAMPLE = Array.from({ length: WAVE_SIZE }, (_, i) => {
 export function EmptyPlayer({ busy, onPick }: { busy: boolean; onPick: (from: MediaSource) => void }) {
   return (
     <EmptyPage
-      title="영상이나 음원을 넣어 주세요"
+      title="아직 넣은 파일이 없어요"
       busy={busy}
       actions={[
         { text: "사진 앱에서 고르기", onPress: () => onPick("photos") },

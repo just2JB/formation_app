@@ -289,7 +289,7 @@ export function BeatWave({ audioUri, grid, time, onSeek, onShift, onMoveBoundary
       {status !== "ready" ? (
         <View style={styles.status}>
           <Text style={styles.statusText}>
-            {status === "none" ? "음원을 먼저 연결해 주세요" : status === "loading" ? "파형을 불러오는 중…" : "파형을 불러오지 못했어요"}
+            {status === "none" ? "아직 음원이 없어요" : status === "loading" ? "파형을 불러오는 중…" : "파형을 불러오지 못했어요"}
           </Text>
         </View>
       ) : null}

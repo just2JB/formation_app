@@ -77,7 +77,7 @@ export function VideoSyncPanel({ video, time, short, onOffset, onClose }: Props)
             <View style={styles.head}>
               <View style={styles.titles}>
                 <Text style={styles.title}>영상 맞추기</Text>
-                <Text style={styles.sub}>곡 {now}에 보일 장면을 골라 주세요</Text>
+                <Text style={styles.sub}>곡 {now}에 보일 장면</Text>
               </View>
               {done}
             </View>

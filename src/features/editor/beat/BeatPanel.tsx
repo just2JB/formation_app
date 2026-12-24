@@ -62,7 +62,7 @@ export function BeatPanel({ editor, onLock, bpmRef }: Props) {
         onSeek={scrub}
         onLock={onLock}
       />
-      {bpm ? null : <Text style={styles.empty}>먼저 위에서 BPM을 정해 주세요</Text>}
+      {bpm ? null : <Text style={styles.empty}>아직 템포가 없어요</Text>}
       <BeatWave
         audioUri={audio.uri}
         grid={grid}

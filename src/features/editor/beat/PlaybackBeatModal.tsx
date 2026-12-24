@@ -139,7 +139,7 @@ export function PlaybackBeatModal({ editor, initialTab, onClose }: Props) {
 
 /** 보기 전용: 정해 둔 템포만 (웹 .fmBpm__readonly). "120 BPM → 1:32부터 98 BPM" */
 function tempoText({ bpm, tempoChanges }: ChoreoDoc) {
-  if (!bpm) return "박자 정보가 없어요.";
+  if (!bpm) return "아직 템포가 없어요";
   return [`${bpm} BPM`, ...tempoChanges.map((c) => `${formatTime(c.atMs)}부터 ${c.bpm} BPM`)].join(" → ");
 }
 
