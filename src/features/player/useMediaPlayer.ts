@@ -30,13 +30,13 @@ export function useMediaPlayer(item: PlayerItem) {
   const [sync, setSync] = useSavedSetting(SETTINGS.soundSync);
   useEffect(() => engine.setSync(sync), [engine, sync]);
   const split = useSoundApart(player, item.video && sync !== 0);
-  const { sound, apart } = split;
+  const { sound } = split;
   useEffect(() => (sound ? engine.attach(sound) : undefined), [engine, sound]);
   useVideoFollow(player, split.follows, { clock: engine.clock, rate: state.rate, offsetMs: 0, durationMs: state.durationMs, loud: false });
 
-  // 화면에 그리지 않는 재생기는 다른 앱으로 가도 저절로 멈추지 않는다
+  // 다른 앱으로 가면 멈추고, 돌아오면 보던 자리에서 이어 튼다.
+  // 재생기에 맡기면 화면에 그리는 것은 멈추기만 하고, 그리지 않는 것(따로 트는 소리)은 멈추지도 않는다
   useEffect(() => {
-    if (!apart) return undefined;
     let back = false;
     const sub = AppState.addEventListener("change", (now) => {
       if (now === "background") {
@@ -48,7 +48,7 @@ export function useMediaPlayer(item: PlayerItem) {
       }
     });
     return () => sub.remove();
-  }, [apart, engine]);
+  }, [engine]);
 
   return { ...engine, ...state, player, onPlaced, sync, setSync, split };
 }

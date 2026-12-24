@@ -135,6 +135,7 @@ export function createMediaEngine(picture, start) {
   }
 
   function play() {
+    dropStopTimer();
     const at = loopStartPoint(ticker.get(), state.loop, endMs());
     if (at !== ticker.get()) seek(at);
     else {

@@ -105,9 +105,10 @@ export function createHeardLine(now = () => performance.now()) {
         if (a.on && next.run === a.run) seen.at += ((next.at - a.at) * (wall - a.wall)) / (next.wall - a.wall);
         return seen;
       }
-      // 마지막 기록보다 뒤: 흐르던 중이면 같은 빠르기로 간 것으로 본다
+      // 마지막 기록보다 뒤: 흐르던 중이면 같은 빠르기로 간 것으로 본다.
+      // 기록이 한참 끊겼으면 다른 앱에 다녀온 것이다. 소리도 그동안 멈춰 있었으니 그 자리에 둔다
       const before = notes[i - 1];
-      if (before?.run === a.run && a.at > before.at) seen.at += (wall - a.wall) * rate;
+      if (before?.run === a.run && a.at > before.at && wall - a.wall < KEEP_MS) seen.at += (wall - a.wall) * rate;
       return seen;
     },
   };

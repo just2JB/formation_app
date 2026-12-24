@@ -98,6 +98,19 @@ describe("영상 · 음원 재생", () => {
     assert.equal(engine.ticker.get(), 5000);
   });
 
+  it("다른 앱에 다녀오면 보던 자리에서 이어 튼다", () => {
+    const { player, engine, at } = open();
+    at(3000);
+    // 재생기가 먼저 스스로 멈추고, 멈췄다는 소식은 돌아온 뒤에야 처리된다
+    player.playing = false;
+    player.emit("playingChange", { isPlaying: false });
+    engine.pause();
+    player.play = () => player.calls.push("play");
+    engine.play();
+    mock.timers.tick(1000);
+    assert.deepEqual([engine.getState().playing, engine.ticker.get(), player.calls.at(-1)], [true, 3000, "play"]);
+  });
+
   it("맨 앞과 맨 끝을 넘어 옮기지 않고, 끝에서 누르면 처음부터 튼다", () => {
     const { player, engine } = open();
     engine.seekBy(-5000);

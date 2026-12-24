@@ -165,3 +165,17 @@ test("사용자가 옮기면 앞의 기록은 버린다", () => {
   assert.deepEqual({ ...s.line.look(300) }, { at: 5000, on: false, tag: null });
   assert.deepEqual({ ...s.line.look(0) }, { at: 5000, on: false, tag: null });
 });
+
+test("다른 앱에 다녀와 기록이 끊겼으면 그 자리에 있는다", () => {
+  const s = stage();
+  s.start(0);
+  s.play(3200);
+  // 잠깐 늦는 것은 흐른 것으로 본다
+  s.rest(200);
+  near(s.line.look(0).at, 3400);
+  s.rest(9000);
+  near(s.line.look(0).at, 3200);
+  // 돌아와 다시 흐르면 이어 간다
+  s.play(160);
+  near(s.line.look(0).at, 3360);
+});

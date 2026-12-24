@@ -68,3 +68,38 @@ export function createSongClock(ask, now = () => performance.now()) {
     },
   };
 }
+
+/** 이만큼 읽지 않았으면 다른 앱에 다녀온 것으로 본다 (재생 중에는 프레임마다 읽는다) */
+const AWAY_MS = 1000;
+
+/**
+ * 음원이 없을 때의 앱 안 시계.
+ * 음원은 다른 앱에 가 있는 동안 스스로 멈췄다가 돌아오면 이어진다. 이 시계도 그동안은 세지 않는다.
+ *
+ * @param {() => number} [now]
+ */
+export function createInnerClock(now = () => performance.now()) {
+  let at = 0;
+  let wall = 0;
+  let readAt = 0;
+
+  return {
+    /** 지금부터 이 자리에서 센다 @param {number} ms */
+    set(ms) {
+      at = ms;
+      wall = now();
+      readAt = wall;
+    },
+    /** 조금 옮긴다 @param {number} ms */
+    nudge(ms) {
+      at += ms;
+    },
+    /** 지금 곡 위치 (ms) */
+    read(rate = 1) {
+      const t = now();
+      if (t - readAt > AWAY_MS) wall += t - readAt;
+      readAt = t;
+      return at + (t - wall) * rate;
+    },
+  };
+}

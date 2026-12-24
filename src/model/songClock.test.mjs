@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createSongClock } from "./songClock.js";
+import { createInnerClock, createSongClock } from "./songClock.js";
 
 /** 손으로 돌리는 시각과, 그 시각에 재생기가 말할 위치 */
 function rig(position) {
@@ -81,4 +81,38 @@ test("자리를 옮기면 옛 위치를 이어 가지 않는다", () => {
   clock.reset();
   s.now += 16;
   assert.equal(clock.read(1), base + s.now - 1000);
+});
+
+test("앱 안 시계: 배속만큼 흐르고, 옮기면 그 자리부터 센다", () => {
+  let now = 1000;
+  const clock = createInnerClock(() => now);
+  clock.set(2000);
+  now += 500;
+  assert.equal(clock.read(), 2500);
+  assert.equal(clock.read(2), 3000);
+  clock.nudge(-100);
+  assert.equal(clock.read(), 2400);
+  clock.set(0);
+  now += 40;
+  assert.equal(clock.read(), 40);
+});
+
+test("앱 안 시계: 다른 앱에 가 있던 동안은 세지 않는다", () => {
+  let now = 1000;
+  const clock = createInnerClock(() => now);
+  clock.set(0);
+  for (let i = 0; i < 30; i += 1) {
+    now += 100;
+    clock.read();
+  }
+  assert.equal(clock.read(), 3000);
+  now += 9000;
+  assert.equal(clock.read(), 3000);
+  now += 100;
+  assert.equal(clock.read(), 3100);
+  // 멈춰 두었다가 한참 뒤에 다시 틀 때도 그 자리부터
+  now += 60000;
+  clock.set(3100);
+  now += 16;
+  assert.equal(clock.read(), 3116);
 });

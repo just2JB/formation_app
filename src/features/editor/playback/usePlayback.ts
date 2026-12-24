@@ -5,6 +5,7 @@ import type { FollowClock } from "@/lib/media/useVideoFollow";
 import { countInAt, countInDone, countInSeconds, planCountIn } from "@/model/countIn";
 import { countInLength, countInNumber } from "@/model/formationModel";
 import { NEAR_END_MS, NO_LOOP, activeLoop, loopStartPoint, withLoopOn, withLoopPoint, type LoopRange } from "@/model/loop";
+import { createInnerClock } from "@/model/songClock";
 import { createHeardLine } from "@/model/soundSync";
 import { createTicker } from "@/model/ticker";
 import type { TempoGrid } from "@/model/types";
@@ -86,7 +87,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   const loopRef = useLatest(loop);
   const frame = useRef<number | null>(null);
   /** 음원이 없을 때의 앱 안 시계 */
-  const clockStart = useRef({ wall: 0, at: 0 });
+  const [inner] = useState(() => createInnerClock());
   const scrubTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** 재생 시작 번호. 위치를 옮기는 동안 멈추거나 다시 끌면 번호가 바뀌어, 늦게 끝난 쪽이 소리를 틀지 않는다 */
   const startNo = useRef(0);
@@ -119,15 +120,11 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   /* ───────── 소리 쪽 시계 ───────── */
 
   /** 앱 안 시계의 곡 시각 */
-  const innerNow = useCallback(() => clockStart.current.at + (Date.now() - clockStart.current.wall) * rateRef.current, [rateRef]);
+  const innerNow = useCallback(() => inner.read(rateRef.current), [inner, rateRef]);
   /** 재생기가 말하는 지금 곡 시각. 박 소리를 맞출 때만 쓴다 */
   const heardNow = useCallback(() => (audioReady ? song.heard() : innerNow()), [audioReady, innerNow, song]);
   /** 지금 곡 시각 (재생 중) */
   const songNow = useCallback(() => (audioReady ? song.now(rateRef.current) : innerNow()), [audioReady, innerNow, rateRef, song]);
-  /** 앱 안 시계를 조금 옮긴다 */
-  const nudgeClock = useCallback((ms: number) => {
-    clockStart.current.at += ms;
-  }, []);
   /** 재생하는 중 (틀 준비를 하거나 초로 세는 동안, 소리가 끝난 뒤는 아니다) */
   const live = useCallback(
     () => frame.current != null && !holding.current && !counting.current && soundOver.current == null,
@@ -155,12 +152,12 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
         nudge: (ms) => {
           const { sounding: on, audioReady: byAudio } = latest.current;
           if (!on() || byAudio || beatRef.current.metronome || countIn()) return false;
-          nudgeClock(ms);
+          inner.nudge(ms);
           return true;
         },
       },
     };
-  }, [beatRef, countIn, lateRef, latest, line, nudgeClock, rateRef, time]);
+  }, [beatRef, countIn, inner, lateRef, latest, line, rateRef, time]);
 
   /** 재생 중에 박 소리 설정이 바뀌었을 때: 새 박 소리로 끼어들거나 끈다 */
   const rejoinClicks = useCallback(() => {
@@ -218,10 +215,10 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
       const t = Math.max(0, ms);
       line.start(t);
       time.set(t);
-      clockStart.current = { wall: Date.now(), at: t };
+      inner.set(t);
       if (audioReady) void song.moveTo(t);
     },
-    [audioReady, line, song, time],
+    [audioReady, inner, line, song, time],
   );
 
   /* ───────── 틀기 ───────── */
@@ -265,7 +262,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
         from = Math.max(start, await clicks.sounding().catch(() => start));
         if (startNo.current !== no) return;
       }
-      clockStart.current = { wall: Date.now(), at: from };
+      inner.set(from);
       holding.current = false;
       if (slowTimer.current) clearTimeout(slowTimer.current);
       slowTimer.current = null;
@@ -274,7 +271,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
       const after = beatRef.current;
       if (after.grid !== before.grid || after.metronome !== before.metronome || after.rate !== before.rate) rejoinClicks();
     },
-    [audioReady, beatRef, clicks, line, rateRef, rejoinClicks, song, startDrawing, stopSound, time],
+    [audioReady, beatRef, clicks, inner, line, rateRef, rejoinClicks, song, startDrawing, stopSound, time],
   );
 
   /** 초로 세는 시작 카운트: 멈춘 채 세고 끝나면 start 부터 */
@@ -296,7 +293,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
       if (audioReady) song.pause();
       if (again && lateRef.current > 0) {
         line.turn(start);
-        clockStart.current = { wall: Date.now(), at: start };
+        inner.set(start);
         if (audioReady) void song.moveTo(start);
         at(performance.now() + lateRef.current, show);
       } else {
@@ -314,7 +311,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
         void startAt(start, null);
       });
     },
-    [audioReady, beatRef, clicks, countdownRef, lateRef, line, seek, showCount, song, startAt, stopDrawing, stopSound, time],
+    [audioReady, beatRef, clicks, countdownRef, inner, lateRef, line, seek, showCount, song, startAt, stopDrawing, stopSound, time],
   );
 
   /** start 부터 시작 카운트를 세고 튼다. 안 세면 false */
@@ -342,7 +339,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
         return;
       }
       line.turn(start);
-      clockStart.current = { wall: Date.now(), at: start };
+      inner.set(start);
       if (!audioReady) return;
       const no = startNo.current;
       // 끝까지 나온 음원은 멈춰 있으니 옮긴 뒤 다시 튼다
@@ -350,13 +347,13 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
         if (startNo.current === no) song.play();
       });
     },
-    [audioReady, beatRef, line, song, startAt, startCounted],
+    [audioReady, beatRef, inner, line, song, startAt, startCounted],
   );
 
   /** 소리 쪽: 지금 위치를 적고, 반복 구간이나 곡의 끝에 닿았으면 되돌리거나 멈춘다 */
   const advance = useCallback(() => {
     const t = Math.min(songNow(), audioReady ? audioEndRef.current : Infinity);
-    clicks.follow(heardNow, audioReady ? undefined : nudgeClock);
+    clicks.follow(heardNow, audioReady ? undefined : inner.nudge);
 
     // 옮기기 전에 끝난 소식이 늦게 오기도 해서 위치도 같이 본다
     const audioEnded = audioReady && song.ended() && (audioEndRef.current === Infinity || t >= audioEndRef.current - 1000);
@@ -375,7 +372,7 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
       return;
     }
     line.note(t);
-  }, [audioEndRef, audioReady, clicks, endRef, heardNow, line, loopBack, loopRef, nudgeClock, song, songNow]);
+  }, [audioEndRef, audioReady, clicks, endRef, heardNow, inner, line, loopBack, loopRef, song, songNow]);
 
   /** 화면 쪽: 지금 들리는 소리의 위치와 카운트 숫자 */
   const draw = useCallback(() => {
@@ -500,14 +497,15 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
     if (countdownSec > 0 && !(grid && countInBeats)) clicks.loadCount(countInLength(countdownSec)).catch(() => {});
   }, [clicks, countInBeats, countdownSec, grid]);
 
-  // 배속을 바꾸면 앱 안 시계는 지금 위치에서 다시 재고, 음원은 속도만 바꾼다 (음원을 바꿨을 때도 다시 넣는다)
+  // 배속이나 음원이 바뀌면 앱 안 시계는 지금 위치에서 다시 센다 (다음 프레임이 읽기 전에)
+  useLayoutEffect(() => inner.set(line.last()), [audioReady, inner, line, rate, song]);
+  // 음원은 속도만 바꾼다 (음원을 바꿨을 때도 다시 넣는다)
   useEffect(() => {
-    clockStart.current = { wall: Date.now(), at: line.last() };
     if (!audioReady) return;
     song.keepPitch();
     song.setRate(rate);
     if (frame.current != null) song.now(rate);
-  }, [audioReady, line, rate, song]);
+  }, [audioReady, rate, song]);
 
   useEffect(
     () => () => {
