@@ -4,7 +4,8 @@ import { snapFacing } from "@/model/stage3d";
 import type { CurveBend, XY } from "@/model/types";
 import { LONG_PRESS_MS, buzz } from "../ui/buzz";
 import { anyTouch, createOwnTouches, distOf, midOf, type TouchEventLike, type TouchLike } from "../ui/ownTouches";
-import type { Handle, StageScene } from "./scene";
+import type { Handle } from "./bendHandles";
+import type { StageScene } from "./scene";
 import type { AreaMark, Formation3DProps } from "./types";
 
 /** 이보다 덜 움직였으면 누르기 */
