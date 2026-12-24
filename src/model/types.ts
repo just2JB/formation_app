@@ -50,6 +50,9 @@ export type Formation = {
   curves?: Curves;
 };
 
+/** 대형 하나의 시간 (formationTimes 가 만든다). arrive: 앞 대형에서 다 옮겨 와 자리에 선 때 */
+export type FormationTime = { start: number; arrive: number; end: number };
+
 /** 곡 중간에 템포가 바뀌는 자리 */
 export type TempoChange = { atMs: number; bpm: number; offsetMs: number };
 

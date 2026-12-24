@@ -3,12 +3,10 @@ import { useEvent } from "@/lib/hooks/useEvent";
 import { useTicker } from "@/lib/hooks/useTicker";
 import { formationLabel, formationTimes, stateAt, totalDurationMs } from "@/model/formationModel";
 import { createStageFrames, spotKey, spotOf, stageTrails } from "@/model/stageFrames";
-import type { ChoreoDoc } from "@/model/types";
+import type { ChoreoDoc, FormationTime } from "@/model/types";
 import type { Playback } from "../playback/usePlayback";
 import { useStageMotion } from "./useStageMotion";
 import type { ViewOptions } from "./useViewOptions";
-
-export type FormationTime = { start: number; arrive: number; end: number };
 
 type Options = {
   doc: ChoreoDoc;
