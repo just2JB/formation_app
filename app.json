@@ -59,7 +59,8 @@
           "backgroundColor": "#0b0b0c"
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-system-ui"
     ],
     "scheme": "yeogi",
     "experiments": {
