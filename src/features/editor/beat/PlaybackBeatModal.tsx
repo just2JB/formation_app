@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { landSheetSize, useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
@@ -10,7 +10,7 @@ import type { ChoreoDoc } from "@/model/types";
 import type { EditorState } from "../hooks/useEditor";
 import { PlaybackCards } from "../playback/PlaybackCards";
 import { PillSwitch } from "../ui/OptionSheet";
-import { useInputInView } from "../ui/useInputInView";
+import { SheetScroll } from "../ui/SheetScroll";
 import { BeatDisplayPanel } from "./BeatDisplayPanel";
 import { BeatPanel } from "./BeatPanel";
 import { SheetTabs } from "./SheetTabs";
@@ -50,7 +50,6 @@ export function PlaybackBeatModal({ editor, initialTab, onClose }: Props) {
   const { bottom: bar } = useBarInsets();
   const popBottom = POP_BOTTOM + bar;
   const covered = wide ? Math.max(0, keyboard - popBottom) : keyboard > 0 ? keyboard : bar;
-  const { viewRef, scrollRef, bodyRef, inputRef: bpmRef } = useInputInView(keyboard);
   // 파형 · 구간 막대를 옆으로 끄는 동안엔 본문이 따라 움직이지 않게
   const [scrollLocked, setScrollLocked] = useState(false);
   // 탭을 오갈 때 시트 높이가 달라져 탭 단추가 움직이지 않게, 짧은 탭도 박 맞추기만큼 차지한다
@@ -71,7 +70,7 @@ export function PlaybackBeatModal({ editor, initialTab, onClose }: Props) {
           style={[
             wide
               ? [styles.popPanel, { maxHeight: Math.min(640, height - 150) }]
-              : [styles.sheetPanel, land && { ...landSheetSize(width, height), height: undefined, maxHeight: height - 8 }],
+              : [styles.sheetPanel, land && landSheetSize(width, height)],
             { paddingBottom: covered },
           ]}
           accessibilityViewIsModal
@@ -99,38 +98,28 @@ export function PlaybackBeatModal({ editor, initialTab, onClose }: Props) {
               />
             </>
           ) : null}
-          <View ref={viewRef} collapsable={false} style={styles.scrollBox}>
-            <ScrollView
-              ref={scrollRef}
-              style={styles.scroll}
-              scrollEnabled={!scrollLocked}
-              keyboardShouldPersistTaps="handled"
-              // 화면이 바뀌면 맨 위부터
-              key={inBeat ? tab : view}
-            >
-              <View ref={bodyRef} collapsable={false}>
-                {!inBeat ? (
-                  <View style={wide ? styles.cardsPop : styles.cards}>
-                    <PlaybackCards editor={editor} onOpenBeat={() => setView("beat")} />
-                  </View>
+          {/* key: 화면이 바뀌면 맨 위부터 */}
+          <SheetScroll key={inBeat ? tab : view} keyboard={keyboard} scrollEnabled={!scrollLocked}>
+            {!inBeat ? (
+              <View style={wide ? styles.cardsPop : styles.cards}>
+                <PlaybackCards editor={editor} onOpenBeat={() => setView("beat")} />
+              </View>
+            ) : (
+              /* 웹 .fmBeatModal__body--off: 꺼져 있으면 흐리게 · 누를 수 없게 */
+              <View
+                style={[styles.beat, tab === "display" && { minHeight: syncH }, !beat.enabled && styles.beatOff]}
+                onLayout={tab === "sync" ? (e) => setSyncH(e.nativeEvent.layout.height) : undefined}
+              >
+                {tab === "display" ? (
+                  <BeatDisplayPanel beat={beat} />
+                ) : canEdit ? (
+                  <BeatPanel editor={editor} onLock={setScrollLocked} />
                 ) : (
-                  /* 웹 .fmBeatModal__body--off: 꺼져 있으면 흐리게 · 누를 수 없게 */
-                  <View
-                    style={[styles.beat, tab === "display" && { minHeight: syncH }, !beat.enabled && styles.beatOff]}
-                    onLayout={tab === "sync" ? (e) => setSyncH(e.nativeEvent.layout.height) : undefined}
-                  >
-                    {tab === "display" ? (
-                      <BeatDisplayPanel beat={beat} />
-                    ) : canEdit ? (
-                      <BeatPanel editor={editor} onLock={setScrollLocked} bpmRef={bpmRef} />
-                    ) : (
-                      <Text style={styles.readonly}>{tempoText(doc)}</Text>
-                    )}
-                  </View>
+                  <Text style={styles.readonly}>{tempoText(doc)}</Text>
                 )}
               </View>
-            </ScrollView>
-          </View>
+            )}
+          </SheetScroll>
         </View>
       </View>
     </Modal>
@@ -199,9 +188,6 @@ const styles = StyleSheet.create({
   headBtn: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   headBtnPressed: { backgroundColor: "rgba(236,236,238,0.1)" },
   title: { flex: 1, color: colors.text, fontSize: 16, fontWeight: "700" },
-  // 내용만큼만 커지고, 넘치면 안에서 스크롤
-  scrollBox: { flexShrink: 1 },
-  scroll: { flexGrow: 0, flexShrink: 1 },
   cards: { gap: 10, paddingTop: 8, paddingHorizontal: 10, paddingBottom: 12 },
   cardsPop: { paddingVertical: 4, paddingHorizontal: 6 },
   beat: { paddingTop: 16, paddingHorizontal: 16, paddingBottom: 18 },

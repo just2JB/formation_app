@@ -3,9 +3,9 @@ import Svg from "react-native-svg";
 import { PopMenu } from "@/components/PopMenu";
 import { TextPrompt } from "@/components/TextPrompt";
 import { trashNote } from "@/lib/cloud/cloudCopy";
+import { confirmAsk } from "@/lib/dialogs";
 import { colors, radius } from "@/lib/theme";
 import {
-  NAME_MAX,
   TITLE_MAX,
   formationLabel,
   markObject,
@@ -21,9 +21,9 @@ import type { SaveNotice } from "./hooks/useSave";
 import type { Prompt } from "./hooks/useWindows";
 import { AddFormationModal } from "./panels/AddFormationModal";
 import { BackupPanel } from "./panels/BackupPanel";
-import { DancerPanelModal } from "./panels/DancerPanelModal";
+import { DancerPanel } from "./panels/DancerPanel";
 import { FormationNoteModal } from "./panels/FormationNoteModal";
-import { StageSettingsModal } from "./panels/StageSettingsModal";
+import { StageSettings } from "./panels/StageSettings";
 import { PresetModal } from "./preset/PresetModal";
 import { MarkGlyph } from "./stage/MarkGlyph";
 import { FormationCardMenu } from "./timeline/FormationCardMenu";
@@ -38,6 +38,9 @@ export function EditorModals({ editor }: { editor: EditorState }) {
   const labelOf = (i: number): string => formationLabel(doc.formations[i], i);
   const { card, preset, stageMenu } = shown;
   const carded = card ? doc.formations[card.index] : null;
+  const deleteNote = save.deviceBackups
+    ? "저장한 버전까지 모두 지워지고 되살릴 수 없어요."
+    : trashNote(editor.stageVideo.video != null);
   const noted = shown.note ? doc.formations.findIndex((f) => f.id === shown.note) : -1;
 
   return (
@@ -67,36 +70,49 @@ export function EditorModals({ editor }: { editor: EditorState }) {
       ) : null}
 
       {shown.dancers ? (
-        <DancerPanelModal
-          doc={doc}
-          selectedIds={selection.ids}
-          onSelectIds={selection.set}
-          onRename={(id) => {
-            close("dancers");
-            open("prompt", { kind: "dancerName", id });
-          }}
-          onColor={dancers.recolor}
-          onRemove={dancers.remove}
-          onAddDancer={() => open("prompt", { kind: "addDancer" })}
-          teamId={save.teamId}
-          onAddMembers={dancers.addMembers}
-          onSetCenter={(i, id) => commit(setFormationCenter(doc, i, id))}
-          onClose={() => close("dancers")}
-        />
+        <EditorSheet title="인원" count={doc.dancers.length} tall onClose={() => close("dancers")}>
+          <DancerPanel
+            doc={doc}
+            selectedIds={selection.ids}
+            onSelectIds={selection.set}
+            onRename={dancers.rename}
+            onColor={dancers.recolor}
+            onRemove={dancers.remove}
+            onAddDancer={() => {
+              close("dancers");
+              open("prompt", { kind: "addDancer" });
+            }}
+            teamId={save.teamId}
+            onAddMembers={dancers.addMembers}
+            onSetCenter={(i, id) => commit(setFormationCenter(doc, i, id))}
+          />
+        </EditorSheet>
       ) : null}
 
       {shown.stage ? (
-        <StageSettingsModal
-          stage={doc.stage}
-          flipped={view.flipped}
-          onToggleFlipped={view.toggle.flipped}
-          onResize={(stage) => commit(resizeStage(doc, stage))}
-          onStartMarking={startMarking}
-          onClearMarks={() => commit(setMarks(doc, []))}
-          deleteNote={save.deviceBackups ? "저장한 버전까지 모두 지워지고 되살릴 수 없어요." : trashNote(editor.stageVideo.video != null)}
-          onDeleteDoc={() => void save.removeDoc()}
-          onClose={() => close("stage")}
-        />
+        <EditorSheet title="무대 설정" onClose={() => close("stage")}>
+          <StageSettings
+            stage={doc.stage}
+            flipped={view.flipped}
+            onToggleFlipped={view.toggle.flipped}
+            onResize={(stage) => commit(resizeStage(doc, stage))}
+            onStartMarking={() => {
+              close("stage");
+              startMarking();
+            }}
+            onClearMarks={() =>
+              confirmAsk("마킹 · 사물 모두 지우기", `${doc.stage.marks?.length ?? 0}개를 모두 지울까요?`, "지우기", () =>
+                commit(setMarks(doc, [])),
+              )
+            }
+            onDelete={() =>
+              confirmAsk("이 대형 전체 삭제", deleteNote, "삭제", () => {
+                close("stage");
+                void save.removeDoc();
+              })
+            }
+          />
+        </EditorSheet>
       ) : null}
 
       {noted >= 0 ? (
@@ -177,7 +193,6 @@ export function EditorModals({ editor }: { editor: EditorState }) {
           doc={doc}
           onTitle={(title) => commit({ ...doc, title })}
           onHold={formations.setHold}
-          onDancerName={dancers.rename}
           onAddDancers={dancers.addNames}
           onClose={() => close("prompt")}
         />
@@ -203,7 +218,6 @@ type DocPromptProps = {
   doc: ChoreoDoc;
   onTitle: (title: string) => void;
   onHold: (index: number, sec: number) => void;
-  onDancerName: (id: string, name: string) => void;
   onAddDancers: (names: string) => void;
   onClose: () => void;
 };
@@ -215,20 +229,17 @@ function promptOf(prompt: Prompt, doc: ChoreoDoc) {
       return { title: "대형 이름", initial: doc.title, maxLength: TITLE_MAX };
     case "hold":
       return { title: "이 대형 길이 (초)", initial: String((doc.formations[prompt.index]?.holdMs ?? 0) / 1000), maxLength: 6 };
-    case "dancerName":
-      return { title: "인원 이름", initial: doc.dancers.find((d) => d.id === prompt.id)?.name ?? "", maxLength: NAME_MAX };
     case "addDancer":
       return { title: "인원 추가 (쉼표로 여러 명)", initial: "", maxLength: 400 };
   }
 }
 
-function DocPrompt({ prompt, doc, onTitle, onHold, onDancerName, onAddDancers, onClose }: DocPromptProps) {
+function DocPrompt({ prompt, doc, onTitle, onHold, onAddDancers, onClose }: DocPromptProps) {
   const submit = (value: string) => {
     onClose();
     const text = value.trim();
     if (!text) return;
     if (prompt.kind === "title") onTitle(text.slice(0, TITLE_MAX));
-    else if (prompt.kind === "dancerName") onDancerName(prompt.id, text);
     else if (prompt.kind === "addDancer") onAddDancers(text);
     else {
       const sec = Number(text.replace(",", "."));

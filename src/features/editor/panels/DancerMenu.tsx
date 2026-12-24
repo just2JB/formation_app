@@ -1,25 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from "react";
-import {
-  Animated,
-  BackHandler,
-  Keyboard,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { Animated, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useAppear } from "@/lib/hooks/useAppear";
-import { useEvent } from "@/lib/hooks/useEvent";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
-import { useSteadyInput } from "@/lib/hooks/useSteadyInput";
 import { colors } from "@/lib/theme";
-import { DANCER_COLORS, NAME_MAX } from "@/model/formationModel";
 import type { Dancer } from "@/model/types";
+import { ColorSwatches } from "./ColorSwatches";
+import { DancerNameInput } from "./DancerNameInput";
 
 type Props = {
   dancers: Dancer[];
@@ -156,25 +143,7 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
           </View>
 
           <Text style={styles.title}>색{count > 1 ? " (모두)" : ""}</Text>
-          <View style={styles.swatches} accessibilityLabel="색 고르기">
-            {DANCER_COLORS.map((color: string) => (
-              <Pressable
-                key={color}
-                onPress={() => onColor(color)}
-                accessibilityRole="button"
-                accessibilityLabel={`색 ${color}`}
-                accessibilityState={{ selected: sharedColor === color }}
-                style={({ pressed }) => [
-                  styles.swatch,
-                  { backgroundColor: color },
-                  sharedColor === color && styles.swatchActive,
-                  pressed && styles.swatchPressed,
-                ]}
-              >
-                <View style={styles.swatchInset} />
-              </Pressable>
-            ))}
-          </View>
+          <ColorSwatches value={sharedColor} onPick={onColor} style={styles.swatches} />
 
           {onPose3d ? (
             <Pressable
@@ -207,74 +176,6 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
   );
 }
 
-/**
- * 웹 DancerPanel.jsx DancerNameInput 그대로: 다 쓰면(포커스가 빠지면) 반영, 비우면 원래 이름으로.
- * 앱: 쓰는 중에 메뉴를 닫아도(바깥 누르기 · 뒤로) 쓴 이름을 잃지 않게 사라질 때도 반영한다
- * (웹은 닫힐 때 입력칸이 먼저 blur 되어 반영된다).
- */
-function DancerNameInput({
-  dancer,
-  onRename,
-  flushers,
-}: {
-  dancer: Dancer;
-  onRename: (id: string, name: string) => void;
-  flushers: Set<() => void>;
-}) {
-  const [value, setValue] = useState(dancer.name);
-  const [focused, setFocused] = useState(false);
-  const steady = useSteadyInput(33);
-  /** 쓴 이름이 아직 반영되지 않았다 */
-  const dirtyRef = useRef(false);
-  // 되돌리기로 이름이 바뀌면 입력칸도 다시 채운다
-  const [saved, setSaved] = useState(dancer.name);
-  if (saved !== dancer.name) {
-    setSaved(dancer.name);
-    setValue(dancer.name);
-  }
-  useEffect(() => {
-    dirtyRef.current = false;
-  }, [dancer.name]);
-  const commit = useEvent(() => {
-    dirtyRef.current = false;
-    const next = value.trim().slice(0, NAME_MAX);
-    if (!next) setValue(dancer.name);
-    else if (next !== dancer.name) onRename(dancer.id, next);
-  });
-  // layout effect: 화면을 나갈 때(뒤로) 편집기의 마지막 저장(useAutosave 정리)보다 먼저 이름을 넘긴다
-  useLayoutEffect(() => {
-    const flush = () => {
-      if (dirtyRef.current) commit();
-    };
-    flushers.add(flush);
-    return () => {
-      flushers.delete(flush);
-      flush();
-    };
-  }, [flushers, commit]);
-  return (
-    <TextInput
-      value={value}
-      onChangeText={(t) => {
-        dirtyRef.current = true;
-        setValue(t);
-      }}
-      maxLength={NAME_MAX}
-      onFocus={() => setFocused(true)}
-      onBlur={() => {
-        setFocused(false);
-        commit();
-      }}
-      onSubmitEditing={() => Keyboard.dismiss()}
-      returnKeyType="done"
-      selectTextOnFocus
-      accessibilityLabel={`${dancer.name} 이름`}
-      placeholderTextColor={colors.textMuted}
-      style={[styles.nameInput, steady, focused && styles.nameInputFocused]}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
   layer: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, pointerEvents: "box-none" },
   // .fmMenu + 11-edit-polish.css: 8px 여백 · 16px 둥근 · 옅은 테두리 + 그림자
@@ -297,43 +198,8 @@ const styles = StyleSheet.create({
   names: { gap: 4, marginBottom: 8 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   swatchDot: { width: 14, height: 14, borderRadius: 7 },
-  // .fmPanel__nameInput (+ .fmSelOpts__nameRow 테두리 surface-2)
-  nameInput: {
-    flex: 1,
-    minWidth: 0,
-    paddingVertical: 5,
-    paddingHorizontal: 6,
-    borderWidth: 1,
-    borderColor: colors.surface2,
-    borderRadius: 8,
-    backgroundColor: "transparent",
-    color: colors.text,
-    fontSize: 14,
-  },
-  nameInputFocused: { borderColor: colors.textMuted, backgroundColor: colors.surface },
-  // .fmSelOpts__swatches · .fmSwatch
-  swatches: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 },
-  swatch: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: "transparent",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  swatchInset: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "rgba(0, 0, 0, 0.25)",
-  },
-  swatchActive: { borderColor: colors.text },
-  swatchPressed: { transform: [{ scale: 0.88 }] },
+  // .fmSelOpts__swatches
+  swatches: { marginBottom: 12 },
   // .fmMenu__item: 10px · 10px 둥근 · 0.875rem
   item: {
     flexDirection: "row",

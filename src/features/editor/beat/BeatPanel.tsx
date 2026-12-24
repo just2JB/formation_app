@@ -7,18 +7,16 @@ import type { EditorState } from "../hooks/useEditor";
 import { BeatWave } from "./BeatWave";
 import { OneBeatBar } from "./OneBeatBar";
 import { SectionBar } from "./SectionBar";
-import { TempoControls, type BpmRef } from "./TempoControls";
+import { TempoControls } from "./TempoControls";
 
 type Props = {
   editor: EditorState;
   /** 옆으로 끄는 동안 바깥 세로 스크롤을 멈춘다 */
   onLock: (locked: boolean) => void;
-  /** 키보드가 올라오면 이 칸이 보이게 바깥에서 스크롤한다 */
-  bpmRef: BpmRef;
 };
 
 /** 박자 카운트 "박 맞추기" (웹 BeatModal.jsx sync 탭): 템포 구간 · 파형 · 1박 자리. 재생 중 프레임마다 다시 그리는 것은 막대 · 파형뿐이다 */
-export function BeatPanel({ editor, onLock, bpmRef }: Props) {
+export function BeatPanel({ editor, onLock }: Props) {
   const { play, tempo, audio, listen } = editor;
   const { actions } = tempo;
   const { grid } = editor.beat;
@@ -51,7 +49,6 @@ export function BeatPanel({ editor, onLock, bpmRef }: Props) {
         onPick={setPicked}
         playing={playing}
         onToggle={onToggle}
-        bpmRef={bpmRef}
       />
       <SectionBar
         bpm={bpm}

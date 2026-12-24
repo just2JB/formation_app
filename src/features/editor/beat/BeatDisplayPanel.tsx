@@ -2,8 +2,9 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Slider } from "@/components/Slider";
 import { BEAT_DISPLAYS, SETTINGS } from "@/lib/storage/useSavedSetting";
-import { colors, radius } from "@/lib/theme";
+import { colors } from "@/lib/theme";
 import { PillSwitch } from "../ui/OptionSheet";
+import { Segments } from "../ui/Segments";
 import type { BeatSettings } from "./useBeatSettings";
 
 /** 박 소리: 끔 · 음악과 함께 · 음악 끄고 박 소리만 */
@@ -61,37 +62,6 @@ export function BeatDisplayPanel({ beat }: { beat: BeatSettings }) {
   );
 }
 
-/** 둥근 알약 안에 나란히 (웹 .fmSeg) */
-function Segments({
-  label,
-  options,
-  picked,
-  onPick,
-}: {
-  label: string;
-  options: string[];
-  picked: number;
-  onPick: (index: number) => void;
-}) {
-  return (
-    <View style={styles.seg} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {options.map((text, i) => (
-        <Pressable
-          key={text}
-          style={[styles.segBtn, picked === i && styles.segBtnOn]}
-          accessibilityRole="radio"
-          aria-checked={picked === i}
-          onPress={() => onPick(i)}
-        >
-          <Text style={[styles.segText, picked === i && styles.segTextOn]} numberOfLines={1}>
-            {text}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   panel: { gap: 18 },
   group: { gap: 8 },
@@ -100,12 +70,6 @@ const styles = StyleSheet.create({
   // 19-waveform-export.css .fmBeatModal__row
   flash: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   flashText: { color: colors.text, fontSize: 14, marginBottom: 2 },
-  // 10-sheets.css .fmSeg
-  seg: { flexDirection: "row", gap: 2, padding: 3, borderRadius: radius.pill, backgroundColor: "rgba(236,236,238,0.07)" },
-  segBtn: { flex: 1, minWidth: 0, minHeight: 34, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", paddingVertical: 6 },
-  segBtnOn: { backgroundColor: "rgba(236,236,238,0.16)" },
-  segText: { color: colors.textSub, fontSize: 13, fontVariant: ["tabular-nums"] },
-  segTextOn: { color: colors.text, fontWeight: "700" },
   volume: { flexDirection: "row", alignItems: "center", gap: 6 },
   mute: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   volumeValue: { minWidth: 29, textAlign: "right", color: colors.text, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },

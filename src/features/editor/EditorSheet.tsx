@@ -1,22 +1,27 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { useAppear } from "@/lib/hooks/useAppear";
 import { landSheetSize, useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
+import { SheetScroll } from "./ui/SheetScroll";
 
 type Props = {
   title: string;
+  /** 제목 옆에 흐리게 붙는 수 */
+  count?: number;
   /** 넓은 화면에서 붙는 벽 */
   side?: "left" | "right";
+  /** 폰에서 늘 가장 높게: 찾기로 목록이 줄어도 입력칸 자리가 그대로다 */
+  tall?: boolean;
   onClose: () => void;
   children: ReactNode;
 };
 
 /** 웹 EditorSheet.jsx 이식: 폰은 아래에서, 넓은 화면은 왼쪽(side="right" 면 오른쪽) 벽에서 열린다 */
-export function EditorSheet({ title, side = "left", onClose, children }: Props) {
+export function EditorSheet({ title, count, side = "left", tall = false, onClose, children }: Props) {
   const { width, height, wide, land } = useEditorLayout();
   const insets = useBarInsets();
   const keyboard = useKeyboardInset();
@@ -37,7 +42,13 @@ export function EditorSheet({ title, side = "left", onClose, children }: Props) 
           transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [right ? 24 : -24, 0] }) }],
         },
       ]
-    : [styles.sheet, { maxHeight: Math.max(height * 0.8, 0) }, width >= 600 && !land && styles.sheetMid, land && { ...landSheetSize(width, height), height: undefined, maxHeight: height - 8 }];
+    : [
+        styles.sheet,
+        { maxHeight: height * 0.8 },
+        width >= 600 && styles.sheetMid,
+        land && landSheetSize(width, height),
+        tall && { height },
+      ];
 
   return (
     <Modal visible transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
@@ -48,6 +59,7 @@ export function EditorSheet({ title, side = "left", onClose, children }: Props) 
           <View style={styles.head}>
             <Text style={styles.title} accessibilityRole="header">
               {title}
+              {count == null ? null : <Text style={styles.count}> {count}</Text>}
             </Text>
             <Pressable
               onPress={onClose}
@@ -59,9 +71,9 @@ export function EditorSheet({ title, side = "left", onClose, children }: Props) 
               <Ionicons name="close" size={20} color={colors.text} />
             </Pressable>
           </View>
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          <SheetScroll keyboard={keyboard} fill={wide || tall} style={styles.body}>
             {children}
-          </ScrollView>
+          </SheetScroll>
         </Animated.View>
       </View>
     </Modal>
@@ -80,8 +92,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     overflow: "hidden",
   },
-  // 11-edit-polish.css (600–899px): 가운데 520
-  sheetMid: { alignSelf: "center", maxWidth: 520 },
+  // 11-edit-polish.css (600–819px): 가운데 520
+  sheetMid: { alignSelf: "center", width: 520 },
   wall: { width: 360, height: "100%", backgroundColor: colors.surface, overflow: "hidden" },
   wallLeft: { borderTopRightRadius: 22, borderBottomRightRadius: 22 },
   wallRight: { borderTopLeftRadius: 22, borderBottomLeftRadius: 22 },
@@ -103,9 +115,8 @@ const styles = StyleSheet.create({
     paddingLeft: 18,
   },
   title: { color: colors.text, fontSize: 16, fontWeight: "600" },
+  count: { color: colors.textSub, fontWeight: "500" },
   close: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   closePressed: { backgroundColor: "rgba(236,236,238,0.1)" },
-  // 내용만큼만 커지고, 넘치면 안에서 스크롤
-  scroll: { flexShrink: 1, flexGrow: 0 },
   body: { gap: 10, paddingTop: 6, paddingHorizontal: 12, paddingBottom: 14 },
 });

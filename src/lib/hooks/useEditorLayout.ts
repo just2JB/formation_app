@@ -36,8 +36,7 @@ export function useEditorLayout() {
 }
 
 /** 21-landscape.css: 폰 가로에서 아래에서 올라오는 창은 가운데 좁게, 화면 높이를 거의 다 쓰게
- *  (.fmSheet__panel · .fmOptSheet__panel: width min(560px, 100% - 24px) · max-height 100dvh - 8px).
- *  앱 시트는 안쪽 스크롤 때문에 높이를 정해 두므로 최대 높이를 그대로 높이로 쓴다 */
+ *  (.fmSheet__panel · .fmOptSheet__panel: width min(560px, 100% - 24px) · max-height 100dvh - 8px) */
 export function landSheetSize(width: number, height: number) {
-  return { alignSelf: "center" as const, width: Math.min(560, width - 24), height: height - 8 };
+  return { alignSelf: "center" as const, width: Math.min(560, width - 24), maxHeight: height - 8 };
 }
