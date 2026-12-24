@@ -219,3 +219,146 @@ describe("영상 · 음원 재생", () => {
     assert.equal(player.count(), 0);
   });
 });
+
+/** 소리를 따로 내는 재생기까지 둔 영상 */
+function openApart(start = {}, sync = 200) {
+  const picture = fakePlayer();
+  const sound = fakePlayer();
+  const engine = createMediaEngine(picture, { ...START, ...start });
+  engine.setSync(sync);
+  engine.attach(sound);
+  sound.emit("statusChange", { status: "readyToPlay" });
+  return { picture, sound, engine, ...runner(engine, sound) };
+}
+
+/** 소리를 100ms 마다 흘려보낸다. 보이던 자리를 돌려준다 */
+function runner(engine, sound) {
+  const run = (from, to) => {
+    const seen = [];
+    for (let ms = from; ms <= to; ms += 100) {
+      mock.timers.tick(100);
+      sound.emit("timeUpdate", { currentTime: ms / 1000 });
+      seen.push(engine.ticker.get());
+    }
+    return seen;
+  };
+  return { run };
+}
+
+describe("소리 싱크", () => {
+  it("음원은 들리는 자리를 보인다: 늦게 들리면 그만큼 뒤에서 따라간다", () => {
+    const { engine, player } = open({ video: false });
+    engine.setSync(200);
+    const { run } = runner(engine, player);
+    assert.deepEqual(run(100, 600), [0, 0, 100, 200, 300, 400]);
+    // 일찍 들리면 앞서 간다
+    engine.setSync(-100);
+    assert.deepEqual(run(700, 800), [800, 900]);
+  });
+
+  it("멈추면 소리를 들리던 자리로 되돌려 두고, 그 자리에서 이어 튼다", () => {
+    const { engine, player } = open({ video: false });
+    engine.setSync(200);
+    const { run } = runner(engine, player);
+    run(100, 1000);
+    engine.pause();
+    assert.equal(engine.ticker.get(), 800);
+    assert.equal(player.currentTime, 0.8);
+    // 멈춘 뒤에 늦게 온 소식으로 움직이지 않는다
+    player.emit("timeUpdate", { currentTime: 1 });
+    assert.equal(engine.ticker.get(), 800);
+    engine.toggle();
+    assert.equal(player.playing, true);
+    assert.deepEqual(run(900, 1100), [800, 800, 900]);
+  });
+
+  it("그림과 소리를 한 재생기가 내는 영상은 옮기지 않는다", () => {
+    const { engine, at } = open();
+    engine.setSync(200);
+    at(100);
+    at(300);
+    assert.equal(engine.ticker.get(), 300);
+  });
+
+  it("소리를 따로 내면 그림은 시계를 보고 따라온다", () => {
+    const { engine, picture, sound, run } = openApart({ atMs: 1000 });
+    assert.equal(sound.currentTime, 1);
+    assert.deepEqual(picture.calls, []);
+    assert.deepEqual([engine.clock.running(), engine.clock.now()], [false, 1000]);
+    // 소리가 나기 시작해도 들리기 전에는 그림을 세워 둔다
+    run(1100, 1100);
+    assert.deepEqual([engine.clock.running(), engine.clock.now()], [false, 1000]);
+    run(1200, 1500);
+    assert.deepEqual([engine.clock.running(), engine.clock.now()], [true, 1300]);
+    // 소식이 오는 사이에도 고르게 간다
+    mock.timers.tick(50);
+    assert.equal(engine.clock.now(), 1350);
+  });
+
+  it("반복 구간의 끝에서 소리가 먼저 돌아가고, 화면은 끝까지 들은 다음에 돌아간다", () => {
+    const { engine, sound, run } = openApart({ atMs: 2000, loop: { start: 2000, end: 3000, on: true } });
+    run(2100, 2900);
+    mock.timers.tick(100);
+    assert.equal(sound.currentTime, 2);
+    assert.equal(engine.clock.now(), 2800);
+    mock.timers.tick(100);
+    assert.equal(engine.clock.now(), 2900);
+    mock.timers.tick(100);
+    assert.deepEqual([engine.clock.running(), engine.clock.now()], [false, 2000]);
+  });
+
+  it("다 끝나면 화면은 마지막 소리가 들릴 때까지 더 간다", () => {
+    const { engine, sound, run } = openApart({ atMs: 9000 });
+    run(9100, 9900);
+    mock.timers.tick(100);
+    sound.playing = false;
+    sound.emit("playToEnd");
+    sound.emit("playingChange", { isPlaying: false });
+    assert.equal(engine.getState().playing, true);
+    mock.timers.tick(100);
+    assert.equal(engine.clock.now(), 9900);
+    mock.timers.tick(100);
+    assert.deepEqual([engine.getState().playing, engine.ticker.get()], [false, 10000]);
+  });
+
+  it("전체 반복으로 처음으로 돌아가도 화면은 끝까지 간 다음에 넘어간다", () => {
+    const { engine, run } = openApart({ atMs: 9000, repeat: true });
+    run(9100, 9900);
+    assert.deepEqual(run(50, 350), [9800, 9900, 50, 150]);
+    assert.equal(engine.getState().playing, true);
+  });
+
+  it("막대를 끄는 동안 그림만 따라오고, 소리는 놓을 때 옮긴다", () => {
+    const { engine, picture, sound, run } = openApart();
+    run(100, 1000);
+    engine.scrubStart();
+    assert.equal(sound.playing, false);
+    assert.deepEqual(picture.scrubbingModeOptions, { scrubbingModeEnabled: true });
+    const before = sound.currentTime;
+    engine.scrubTo(5000);
+    assert.deepEqual([engine.clock.running(), engine.clock.now()], [false, 5000]);
+    assert.equal(sound.currentTime, before);
+    engine.scrubEnd(6000);
+    assert.deepEqual([sound.currentTime, sound.playing], [6, true]);
+    assert.deepEqual(picture.scrubbingModeOptions, { scrubbingModeEnabled: false });
+  });
+
+  it("보던 중에 소리를 다른 재생기로 넘기면 하던 자리에서 이어 튼다", () => {
+    const picture = fakePlayer();
+    const engine = createMediaEngine(picture, { ...START, rate: 0.75 });
+    const detach = engine.attach();
+    picture.emit("statusChange", { status: "readyToPlay" });
+    picture.emit("timeUpdate", { currentTime: 3 });
+    detach();
+    const sound = fakePlayer();
+    sound.status = "readyToPlay";
+    engine.attach(sound);
+    assert.deepEqual([sound.currentTime, sound.playing, sound.playbackRate, engine.getState().status], [3, true, 0.75, "ready"]);
+    // 멈춰 둔 채로 넘기면 멈춘 채로 둔다
+    engine.pause();
+    const other = fakePlayer();
+    other.status = "readyToPlay";
+    engine.attach(other);
+    assert.deepEqual([other.currentTime, other.playing], [3, false]);
+  });
+});

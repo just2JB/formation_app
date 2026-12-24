@@ -2,12 +2,23 @@ import type { VideoPlayer } from "expo-video";
 import { useEffect, useState } from "react";
 import { useLatest } from "@/lib/hooks/useLatest";
 import { followStep, videoAt } from "@/model/stageVideo";
-import type { PlaybackClock } from "../playback/usePlayback";
 
 export type VideoWhere = "before" | "in" | "after";
 
+/** 영상이 따라갈 시계 */
+export type FollowClock = {
+  /** 지금 곡 시각 (ms) */
+  now: () => number;
+  /** 곡이 실제로 흐르는 중 (준비 · 시작 카운트 · 위치 옮기는 동안은 거짓) */
+  running: () => boolean;
+  /** 틀어 두어서 곧 흐르기 시작한다 */
+  soon: () => boolean;
+  /** 시계가 영상 쪽으로 옮겨 올 수 있으면 ms 만큼 옮기고 참 (들리는 것이 영상 소리뿐일 때) */
+  nudge?: (ms: number) => boolean;
+};
+
 type Options = {
-  clock: PlaybackClock;
+  clock: FollowClock;
   rate: number;
   offsetMs: number;
   durationMs: number;
@@ -15,11 +26,13 @@ type Options = {
   loud: boolean;
 };
 
-/** 곡 시계를 보는 간격 */
+/** 곡 시계를 보는 간격. 곧 흐르기 시작할 때는 늦지 않게 더 자주 본다 */
 const LOOK_MS = 100;
+const SOON_MS = 25;
 /** 재생 중 영상 위치를 재는 간격 (안드로이드는 물을 때마다 화면 스레드를 기다리므로 드물게) */
 const CHECK_MS = 250;
 /** 틀거나 옮긴 뒤 위치가 믿을 만해질 때까지 */
+const START_MS = 300;
 const SETTLE_MS = 600;
 /** 옮긴 뒤 이어서 나오기까지 늦는 만큼 앞서 옮기되, 이보다 더는 아니다 (초) */
 const MAX_LEAD = 0.8;
@@ -55,14 +68,12 @@ function follow(player: VideoPlayer, now: () => Options, onWhere: (where: VideoW
 
   const look = () => {
     const { clock, rate, offsetMs, durationMs, loud } = now();
-    // 소리를 내는 영상은 음악처럼 소리 쪽 시각에, 그림만 보이는 영상은 화면에 맞춘다
-    const song = loud ? clock.sound : clock;
-    const spot = videoAt(song.now(), offsetMs, durationMs);
+    const spot = videoAt(clock.now(), offsetMs, durationMs);
     const at = spot.at;
     onWhere(spot.where as VideoWhere);
     const t = Date.now();
 
-    if (!song.running() || spot.where !== "in") {
+    if (!clock.running() || spot.where !== "in") {
       if (on) {
         player.pause();
         on = false;
@@ -80,7 +91,7 @@ function follow(player: VideoPlayer, now: () => Options, onWhere: (where: VideoW
       rateNow = rate;
       player.playbackRate = rate;
       // 세워 둔 자리에서 그대로 틀면 바로 나온다
-      if (Math.abs(at - parked) < 0.25) settled = t + SETTLE_MS;
+      if (Math.abs(at - parked) < 0.25) settled = t + START_MS;
       else jump(at, t);
       player.play();
       last = { at, t };
@@ -110,7 +121,7 @@ function follow(player: VideoPlayer, now: () => Options, onWhere: (where: VideoW
     }
     // 들리는 것이 영상 소리뿐이면 소리 빠르기는 그대로 두고, 곡 시계를 영상 쪽으로 반씩 옮긴다
     const half = (video - at) / 2;
-    const steady = loud && next.rate !== rate && clock.sound.nudge(half * 1000);
+    const steady = loud && next.rate !== rate && clock.nudge?.(half * 1000);
     if (steady) last.at += half;
     const want = steady ? rate : next.rate;
     if (want !== rateNow) {
@@ -119,7 +130,12 @@ function follow(player: VideoPlayer, now: () => Options, onWhere: (where: VideoW
     }
   };
 
-  look();
-  const timer = setInterval(look, LOOK_MS);
-  return () => clearInterval(timer);
+  let timer: ReturnType<typeof setTimeout>;
+  const again = () => {
+    look();
+    const { clock } = now();
+    timer = setTimeout(again, clock.soon() && !clock.running() ? SOON_MS : LOOK_MS);
+  };
+  again();
+  return () => clearTimeout(timer);
 }

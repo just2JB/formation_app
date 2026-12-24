@@ -15,6 +15,7 @@ import { loadPlayer, patchPlayerItem, removePlayerItem, usePlayerItem, type Play
 import { colors } from "@/lib/theme";
 import { PlayerControls } from "./PlayerControls";
 import { BigTime, SeekBar } from "./SeekBar";
+import { SoundPlayer } from "./SoundPlayer";
 import type { Tool } from "./ToolStrip";
 import { useMediaMenu } from "./useMediaMenu";
 import { useMediaPlayer } from "./useMediaPlayer";
@@ -49,7 +50,7 @@ export function PlayerScreen() {
 
 function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
   const media = useMediaPlayer(item);
-  const { player, onPlaced, ticker, status, playing, durationMs, rate, loop, repeat, toggle } = media;
+  const { player, onPlaced, ticker, status, playing, durationMs, rate, loop, repeat, toggle, split } = media;
   const wave = useWave(item, status === "ready", durationMs);
   useAwake(playing);
 
@@ -105,9 +106,16 @@ function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
     setTouched((n) => n + 1);
     return false;
   };
-  /** 펼쳐 둔 배속 · 구간 반복 */
+  /** 펼쳐 둔 배속 · 구간 반복 · 소리 싱크 */
   const [tool, setTool] = useState<Tool | null>(null);
-  const onTool = useCallback((next: Tool) => setTool((now) => (now === next ? null : next)), []);
+  const { prepare } = split;
+  const onTool = useCallback(
+    (next: Tool) => {
+      if (next === "sync") prepare();
+      setTool((now) => (now === next ? null : next));
+    },
+    [prepare],
+  );
 
   /* ───────── 두고 간 자리와 설정을 남긴다 ───────── */
   const save = useEffectEvent(() => {
@@ -212,6 +220,7 @@ function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
         ) : null}
       </View>
 
+      {item.video && split.needed ? <SoundPlayer uri={item.uri} onOpen={split.onOpen} /> : null}
       {/* 음원에서 파형을 뽑는 숨은 칸 (일감이 있을 때만 뜬다) */}
       <TrackDecoder />
       {menu.element}

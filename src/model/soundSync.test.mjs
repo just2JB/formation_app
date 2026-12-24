@@ -128,6 +128,26 @@ test("일찍 들리면 흐르기 시작한 뒤부터 앞서 간다", () => {
   assert.equal(s.line.look(-100).at, 0);
 });
 
+test("드물게 알려 오는 재생기는 언제부터 흘렀는지도 같이 적는다", () => {
+  let wall = 1000;
+  const line = createHeardLine(() => wall);
+  line.start(5000);
+  wall += 170;
+  // 70ms 전에 5000 에서 흐르기 시작했다
+  line.note(5000, 70);
+  line.note(5070);
+  wall += 100;
+  line.note(5170);
+  near(line.look(200).at, 5000);
+  assert.equal(line.look(200).on, false);
+  near(line.look(150).at, 5020);
+  assert.equal(line.look(150).on, true);
+  // 틀기 전으로는 거슬러 가지 않는다
+  line.start(0);
+  line.note(0, 9999);
+  assert.equal(line.look(1).on, false);
+});
+
 test("재생 중에 값을 바꾸면 화면만 옮겨진다", () => {
   const s = stage();
   s.start(0);

@@ -1,6 +1,7 @@
 import { setAudioModeAsync } from "expo-audio";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLatest } from "@/lib/hooks/useLatest";
+import type { FollowClock } from "@/lib/media/useVideoFollow";
 import { countInAt, countInDone, countInSeconds, planCountIn } from "@/model/countIn";
 import { countInLength, countInNumber } from "@/model/formationModel";
 import { NO_LOOP, activeLoop, loopStartPoint, withLoopOn, withLoopPoint, type LoopRange } from "@/model/loop";
@@ -13,19 +14,10 @@ import { useSong } from "./useSong";
 
 export type Playback = ReturnType<typeof usePlayback>;
 
-type SongTime = {
-  /** 지금 곡 시각 (ms) */
-  now: () => number;
-  /** 곡이 실제로 흐르는 중 (준비 · 시작 카운트 · 위치 옮기는 동안은 거짓) */
-  running: () => boolean;
-};
 /** 재생 프레임마다 다시 그리지 않고 지금 곡 위치를 볼 때 (영상이 따라가기) */
-export type PlaybackClock = SongTime & {
+export type PlaybackClock = FollowClock & {
   /** 소리 쪽 시각: 소리 싱크를 맞췄으면 화면보다 그만큼 앞선다. 소리를 내는 영상은 이쪽을 따라간다 */
-  sound: SongTime & {
-    /** 앱 안 시계로 가는 중이면 ms 만큼 옮기고 참. 음원이나 박 소리가 시계를 정하는 중이면 거짓 */
-    nudge: (ms: number) => boolean;
-  };
+  sound: FollowClock;
 };
 
 type PlaybackOptions = {
@@ -149,13 +141,17 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
   }, [line]);
 
   const latest = useLatest({ songNow, sounding, audioReady });
-  const clock = useMemo<PlaybackClock>(
-    () => ({
+  const clock = useMemo<PlaybackClock>(() => {
+    const soon = () => frame.current != null;
+    return {
       running: () => frame.current != null && line.look(lateRef.current, rateRef.current).on,
       now: () => (frame.current != null ? line.look(lateRef.current, rateRef.current).at : time.get()),
+      soon,
       sound: {
         running: () => latest.current.sounding(),
         now: () => (latest.current.sounding() ? latest.current.songNow() : frame.current != null ? line.last() : time.get()),
+        soon,
+        // 앱 안 시계로 가는 중일 때만: 음원이나 박 소리가 시계를 정하는 중이면 못 옮긴다
         nudge: (ms) => {
           const { sounding: on, audioReady: byAudio } = latest.current;
           if (!on() || byAudio || beatRef.current.metronome || countIn()) return false;
@@ -163,9 +159,8 @@ export function usePlayback(audioUri: string | null, formationsEndMs: number, op
           return true;
         },
       },
-    }),
-    [beatRef, countIn, lateRef, latest, line, nudgeClock, rateRef, time],
-  );
+    };
+  }, [beatRef, countIn, lateRef, latest, line, nudgeClock, rateRef, time]);
 
   /** 재생 중에 박 소리 설정이 바뀌었을 때: 새 박 소리로 끼어들거나 끈다 */
   const rejoinClicks = useCallback(() => {

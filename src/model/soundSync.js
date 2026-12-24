@@ -73,9 +73,10 @@ export function createHeardLine(now = () => performance.now()) {
     /**
      * 소리는 지금 여기
      * @param {number} at
+     * @param {number} [ago] 지금이 아니라 이만큼 전에 (ms)
      */
-    note(at) {
-      const wall = now();
+    note(at, ago = 0) {
+      const wall = Math.max(newest().wall, now() - ago);
       notes.push({ wall, at, run, on: true, tag: newest().tag });
       while (notes.length > 2 && notes[1].wall < wall - KEEP_MS) notes.shift();
     },

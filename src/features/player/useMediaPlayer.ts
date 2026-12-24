@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Platform } from "react-native";
+import type { VideoPlayer } from "expo-video";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { AppState, Platform } from "react-native";
 import { useVideoFile } from "@/lib/media/useVideoFile";
+import { useVideoFollow } from "@/lib/media/useVideoFollow";
 import type { PlayerItem } from "@/lib/storage/playerShelf";
+import { SETTINGS, useSavedSetting } from "@/lib/storage/useSavedSetting";
 import { createMediaEngine } from "@/model/mediaEngine";
 import { resumeAt } from "@/model/playerItem";
 
@@ -22,9 +25,85 @@ export function useMediaPlayer(item: PlayerItem) {
     pausesItself: Platform.OS === "android",
   }));
   const engine = useMemo(() => createMediaEngine(player, start), [player, start]);
-  useEffect(() => engine.attach(), [engine]);
   const state = useSyncExternalStore(engine.subscribe, engine.getState, engine.getState);
-  return { ...engine, ...state, player, onPlaced };
+
+  const [sync, setSync] = useSavedSetting(SETTINGS.soundSync);
+  useEffect(() => engine.setSync(sync), [engine, sync]);
+  const split = useSoundApart(player, item.video && sync !== 0);
+  const { sound, apart } = split;
+  useEffect(() => (sound ? engine.attach(sound) : undefined), [engine, sound]);
+  useVideoFollow(player, split.follows, { clock: engine.clock, rate: state.rate, offsetMs: 0, durationMs: state.durationMs, loud: false });
+
+  // 화면에 그리지 않는 재생기는 다른 앱으로 가도 저절로 멈추지 않는다
+  useEffect(() => {
+    if (!apart) return undefined;
+    let back = false;
+    const sub = AppState.addEventListener("change", (now) => {
+      if (now === "background") {
+        back = engine.getState().playing;
+        if (back) engine.pause();
+      } else if (now === "active" && back) {
+        back = false;
+        engine.play();
+      }
+    });
+    return () => sub.remove();
+  }, [apart, engine]);
+
+  return { ...engine, ...state, player, onPlaced, sync, setSync, split };
 }
 
 export type MediaPlayer = ReturnType<typeof useMediaPlayer>;
+
+/** 소리를 다른 재생기에 넘긴 그림은 소리 없이 세워 둔다. 위치도 더 알리지 않는다 */
+function hush(picture: VideoPlayer, quiet: boolean) {
+  if (quiet) {
+    picture.pause();
+    picture.loop = false;
+    picture.timeUpdateEventInterval = 0;
+  }
+  picture.audioMixingMode = quiet ? "mixWithOthers" : "auto";
+  picture.muted = quiet;
+}
+
+/**
+ * 영상의 그림과 소리를 따로 튼다: 한 재생기로는 소리만 옮길 수 없어, 소리 싱크를 맞춘 영상은 같은 파일을 하나 더 열어
+ * 소리를 맡기고 (SoundPlayer) 그림은 소리 없이 따라가게 한다. 한 번 나누면 화면을 나갈 때까지 그대로 둔다.
+ */
+function useSoundApart(picture: VideoPlayer, wanted: boolean) {
+  /** 소리를 맡을 재생기 (여는 중이면 undefined, 못 열었으면 null) */
+  const [opened, setOpened] = useState<VideoPlayer | null>();
+  const [used, setUsed] = useState(false);
+  if (!used && wanted && opened) setUsed(true);
+  const apart = used && opened ? opened : null;
+  /** 곧 맞출 것 같으면 미리 열어 둔다 (조절 막대를 펼쳤을 때) */
+  const [early, setEarly] = useState(false);
+  const prepare = useCallback(() => setEarly(true), []);
+  /** 처음부터 맞춰 둔 값이 있으면 소리가 열릴 때까지 기다렸다가 같이 튼다 */
+  const [waits] = useState(wanted);
+  const [drawn, setDrawn] = useState(false);
+
+  const quiet = apart != null;
+  useEffect(() => {
+    hush(picture, quiet);
+    if (!quiet) return undefined;
+    const look = (status: string) => {
+      if (status === "readyToPlay") setDrawn(true);
+    };
+    look(picture.status);
+    const sub = picture.addListener("statusChange", (e) => look(e.status));
+    return () => sub.remove();
+  }, [picture, quiet]);
+
+  return {
+    /** 지금 소리를 낼 재생기 (아직 기다리는 중이면 null) */
+    sound: apart ?? (waits && opened === undefined ? null : picture),
+    apart: quiet,
+    /** 그림이 소리를 따라갈 준비가 됐다 */
+    follows: quiet && drawn,
+    /** 소리를 맡을 재생기를 열어 둔다 */
+    needed: wanted || early || used,
+    prepare,
+    onOpen: setOpened,
+  };
+}

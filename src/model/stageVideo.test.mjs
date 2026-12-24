@@ -164,4 +164,13 @@ describe("곡에 맞춰 따라가기", () => {
       near(video, song, 0.06);
     }
   });
+  it("그림만 보일 때는 조금 어긋난 것을 1초 안에 따라잡는다", () => {
+    let video = 0;
+    let song = 0.1;
+    for (let i = 0; i < 3; i += 1) {
+      video += followStep(video, song, 1).rate * 0.25;
+      song += 0.25;
+    }
+    near(video, song, 0.03);
+  });
 });

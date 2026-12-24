@@ -6,11 +6,11 @@ import { VideoPicture, type VideoPictureRef } from "@/components/VideoPicture";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { usePan } from "@/lib/hooks/usePan";
 import { useVideoFile } from "@/lib/media/useVideoFile";
+import { useVideoFollow } from "@/lib/media/useVideoFollow";
 import type { StageVideo } from "@/lib/storage/localVideo";
 import { colors } from "@/lib/theme";
 import { buttonRoom } from "@/model/stageVideo";
 import type { PlaybackClock } from "../playback/usePlayback";
-import { useVideoFollow } from "./useVideoFollow";
 
 export type Rect = { left: number; top: number; width: number; height: number };
 /** 창을 끌거나 두 손가락으로 벌리는 동안. scale 은 처음 두 손가락 거리와의 비율 */
@@ -132,7 +132,8 @@ export const VideoWindow = memo(function VideoWindow({
   }, [player, known]);
 
   const where = useVideoFollow(player, state === "ready", {
-    clock,
+    // 소리를 내는 영상은 음악처럼 소리 쪽 시각에, 그림만 보이는 영상은 화면에 맞춘다
+    clock: muted ? clock : clock.sound,
     rate,
     offsetMs: video.offsetMs,
     durationMs: video.durationMs,

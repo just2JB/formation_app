@@ -177,7 +177,7 @@ const FAR = 0.5;
 /** 이 안이면 맞은 것으로 본다 (초) */
 const NEAR = 0.03;
 /** 따라잡을 때 배속을 바꾸는 세기 · 한도. 소리를 내는 중이면 귀에 띄지 않게 약하게 */
-const PULL = { quiet: { gain: 1.2, max: 0.25 }, loud: { gain: 0.8, max: 0.1 } };
+const PULL = { quiet: { gain: 2, max: 0.35 }, loud: { gain: 0.8, max: 0.1 } };
 
 /** 재생 중 어긋남 고치기: 많이 어긋나면 옮기고(seek), 조금이면 배속을 살짝 바꿔 따라잡는다 */
 export function followStep(videoSec, targetSec, rate, loud = false) {

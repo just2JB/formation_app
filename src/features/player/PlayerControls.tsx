@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { G, Path, Text as SvgText } from "react-native-svg";
 import { colors } from "@/lib/theme";
 import { formatRate } from "@/model/formationModel";
+import { syncText } from "@/model/soundSync";
 import { PlayTime, SeekBar } from "./SeekBar";
 import { ToolStrip, type Tool } from "./ToolStrip";
 import type { MediaPlayer } from "./useMediaPlayer";
@@ -14,7 +15,7 @@ type Props = {
   media: MediaPlayer;
   /** 낮은 화면: 버튼을 한 줄에 */
   low: boolean;
-  /** 펼쳐 둔 배속 · 구간 반복 */
+  /** 펼쳐 둔 배속 · 구간 반복 · 소리 싱크 */
   tool: Tool | null;
   onTool: (tool: Tool) => void;
   /** 영상만: 좌우 반전 · 전체 화면. 전체 화면으로 바꿀 수 없으면 onFull 이 null */
@@ -23,32 +24,36 @@ type Props = {
 
 /** 재생 위치(영상) · 재생 버튼 · 재생 설정. 음원의 위치는 화면 가운데의 파형이 맡는다 */
 export function PlayerControls({ media, low, tool, onTool, video }: Props) {
-  const { rate, loop, repeat } = media;
-  const settings = (
-    <>
-      <Option label="배속" on={rate !== 1} value={formatRate(rate)} open={tool === "rate"} onPress={() => onTool("rate")}>
-        <Text style={styles.rate}>{formatRate(rate)}</Text>
-      </Option>
-      <Option label="구간 반복" on={loop.on} value={loop.on ? "켜짐" : "꺼짐"} tone={colors.loop} open={tool === "loop"} onPress={() => onTool("loop")}>
-        <Ionicons name="repeat" size={ICON} color={loop.on ? colors.loop : colors.text} />
-      </Option>
-      <Option label="전체 반복" on={repeat} value={repeat ? "켜짐" : "꺼짐"} onPress={() => media.setRepeat(!repeat)}>
-        <Ionicons name="infinite" size={ICON} color={colors.text} />
-      </Option>
-    </>
-  );
-  const picture = video ? (
-    <>
-      <Option label="좌우 반전" on={video.mirror} value={video.mirror ? "켜짐" : "꺼짐"} onPress={video.onMirror}>
+  const { rate, loop, repeat, sync } = media;
+  const options = [
+    <Option key="rate" label="배속" on={rate !== 1} value={formatRate(rate)} open={tool === "rate"} onPress={() => onTool("rate")}>
+      <Text style={styles.rate}>{formatRate(rate)}</Text>
+    </Option>,
+    <Option key="loop" label="구간 반복" on={loop.on} value={loop.on ? "켜짐" : "꺼짐"} tone={colors.loop} open={tool === "loop"} onPress={() => onTool("loop")}>
+      <Ionicons name="repeat" size={ICON} color={loop.on ? colors.loop : colors.text} />
+    </Option>,
+    <Option key="sync" label="소리 싱크" on={sync !== 0} value={syncText(sync)} open={tool === "sync"} onPress={() => onTool("sync")}>
+      <Ionicons name="headset-outline" size={ICON} color={colors.text} />
+    </Option>,
+    <Option key="repeat" label="전체 반복" on={repeat} value={repeat ? "켜짐" : "꺼짐"} onPress={() => media.setRepeat(!repeat)}>
+      <Ionicons name="infinite" size={ICON} color={colors.text} />
+    </Option>,
+  ];
+  if (video) {
+    options.push(
+      <Option key="mirror" label="좌우 반전" on={video.mirror} value={video.mirror ? "켜짐" : "꺼짐"} onPress={video.onMirror}>
         <Ionicons name="swap-horizontal" size={ICON} color={colors.text} />
-      </Option>
-      {video.onFull ? (
-        <Option label={video.full ? "작은 화면" : "전체 화면"} onPress={video.onFull}>
-          <Ionicons name={video.full ? "contract" : "expand"} size={ICON - 1} color={colors.text} />
-        </Option>
-      ) : null}
-    </>
-  ) : null;
+      </Option>,
+    );
+  }
+  if (video?.onFull) {
+    options.push(
+      <Option key="full" label={video.full ? "작은 화면" : "전체 화면"} onPress={video.onFull}>
+        <Ionicons name={video.full ? "contract" : "expand"} size={ICON - 1} color={colors.text} />
+      </Option>,
+    );
+  }
+  const half = Math.ceil(options.length / 2);
 
   return low ? (
     <View>
@@ -63,9 +68,9 @@ export function PlayerControls({ media, low, tool, onTool, video }: Props) {
         </View>
       ) : null}
       <View style={styles.lowRow}>
-        <View style={[styles.lowSide, styles.lowSettings]}>{settings}</View>
+        <View style={styles.lowSide}>{options.slice(0, half)}</View>
         <Transport media={media} size={52} />
-        <View style={[styles.lowSide, styles.lowPicture]}>{picture}</View>
+        <View style={styles.lowSide}>{options.slice(half)}</View>
       </View>
     </View>
   ) : (
@@ -81,10 +86,7 @@ export function PlayerControls({ media, low, tool, onTool, video }: Props) {
         </>
       ) : null}
       <Transport media={media} size={68} />
-      <View style={styles.settings}>
-        {settings}
-        {picture}
-      </View>
+      <View style={styles.options}>{options}</View>
     </View>
   );
 }
@@ -171,8 +173,8 @@ const styles = StyleSheet.create({
   transport: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 8 },
   play: { alignItems: "center", justifyContent: "center", backgroundColor: colors.text },
   skip: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
-  settings: { flexDirection: "row", justifyContent: "space-around", marginTop: 20 },
-  option: { minWidth: 60, alignItems: "center", gap: 4 },
+  options: { flexDirection: "row", justifyContent: "center", marginTop: 20 },
+  option: { flex: 1, minWidth: 0, maxWidth: 120, alignItems: "center", gap: 4 },
   mark: { minWidth: 48, height: 32, paddingHorizontal: 8, borderRadius: 16, borderWidth: 1, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
   markOpen: { borderColor: "rgba(236,236,238,0.4)" },
   markOn: { backgroundColor: "rgba(236,236,238,0.16)" },
@@ -181,7 +183,5 @@ const styles = StyleSheet.create({
   optionText: { color: colors.textSub, fontSize: 11, lineHeight: 16, fontWeight: "500" },
   lowSeek: { flexDirection: "row", alignItems: "center", gap: 12 },
   lowRow: { flexDirection: "row", alignItems: "center" },
-  lowSide: { flex: 1, flexDirection: "row", gap: 4 },
-  lowSettings: { justifyContent: "flex-start" },
-  lowPicture: { justifyContent: "flex-end" },
+  lowSide: { flex: 1, flexDirection: "row", justifyContent: "center" },
 });
