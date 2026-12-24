@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Children, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSquish } from "@/lib/hooks/useSquish";
 import { colors, radius } from "@/lib/theme";
 
 type GroupProps = {
@@ -76,17 +77,21 @@ export function SettingsRow({ label, sub, value, lead, to, danger = false, disab
       {children}
     </>
   );
+  const { style: squish, press, release } = useSquish("row", disabled);
   if (!onPress) return <View style={styles.row}>{body}</View>;
   return (
     <Pressable
-      style={({ pressed }) => [styles.row, pressed && styles.pressed, disabled && styles.off]}
+      style={({ pressed }) => [pressed && styles.pressed, disabled && styles.off]}
+      onPressIn={press}
+      onPressOut={release}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole={to === "web" ? "link" : "button"}
       accessibilityLabel={[label, value].filter(Boolean).join(", ")}
       accessibilityHint={sub}
     >
-      {body}
+      {/* 상자의 모서리와 줄 사이의 선은 그대로 두고 안의 글자와 그림만 눌린다 */}
+      <Animated.View style={[styles.row, squish]}>{body}</Animated.View>
     </Pressable>
   );
 }

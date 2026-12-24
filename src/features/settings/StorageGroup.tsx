@@ -1,7 +1,8 @@
 import { useFocusEffect } from "expo-router";
 import { Paths } from "expo-file-system";
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Jelly } from "@/components/Jelly";
 import { cloudAudioBytes, emptyCloudAudio } from "@/lib/cloud/cloudAudio";
 import { tell } from "@/lib/dialogs";
 import { localAudioBytes } from "@/lib/storage/localAudio";
@@ -66,15 +67,16 @@ export function StorageGroup() {
           lead={<View style={[styles.key, { backgroundColor: color }]} />}
         >
           {key === "cloud" && use && use.cloud > 0 ? (
-            <Pressable
-              style={({ pressed }) => [styles.clear, pressed && styles.dim]}
+            <Jelly
+              feel="chip"
+              style={styles.clear}
               onPress={empty}
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="받아 둔 클라우드 음원 비우기"
             >
               <Text style={styles.clearText}>비우기</Text>
-            </Pressable>
+            </Jelly>
           ) : null}
         </SettingsRow>
       ))}
@@ -90,5 +92,4 @@ const styles = StyleSheet.create({
   key: { width: 8, height: 8, borderRadius: 4 },
   clear: { height: 28, paddingHorizontal: 12, borderRadius: radius.pill, justifyContent: "center", backgroundColor: colors.surface2 },
   clearText: { color: colors.text, fontSize: 13, fontWeight: "600" },
-  dim: { opacity: 0.6 },
 });

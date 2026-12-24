@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
+import { Jelly } from "./Jelly";
 
 type Props = {
   icon?: keyof typeof Ionicons.glyphMap;
@@ -20,19 +21,13 @@ export function ListNotice({ icon = "alert-circle-outline", text, button, disabl
       <Text style={styles.text} accessibilityRole="alert">
         {text}
       </Text>
-      <Pressable
-        style={({ pressed }) => [styles.button, (pressed || disabled) && styles.dim]}
-        onPress={onPress}
-        disabled={disabled}
-        hitSlop={8}
-        accessibilityRole="button"
-      >
+      <Jelly feel="chip" style={styles.button} onPress={onPress} disabled={disabled} dim={disabled} hitSlop={8} accessibilityRole="button">
         <Text style={styles.buttonText}>{button}</Text>
-      </Pressable>
+      </Jelly>
       {onClose ? (
-        <Pressable style={({ pressed }) => [styles.close, pressed && styles.dim]} onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="닫기">
+        <Jelly feel="icon" style={styles.close} onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="닫기">
           <Ionicons name="close" size={18} color={colors.textSub} />
-        </Pressable>
+        </Jelly>
       ) : null}
     </View>
   );
@@ -55,5 +50,4 @@ const styles = StyleSheet.create({
   button: { height: 32, paddingHorizontal: 12, borderRadius: radius.pill, justifyContent: "center", backgroundColor: colors.surface2 },
   buttonText: { color: colors.text, fontSize: 13, fontWeight: "600" },
   close: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
-  dim: { opacity: 0.6 },
 });

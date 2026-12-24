@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { usePageLayout } from "@/lib/hooks/usePageLayout";
 import { colors, radius } from "@/lib/theme";
+import { Jelly } from "./Jelly";
 
 type Action = { text: string; onPress: () => void };
 type Props = {
@@ -40,15 +41,17 @@ export function EmptyPage({ title, art, actions, busy }: Props) {
           {title}
         </Text>
         {actions.map(({ text, onPress }, i) => (
-          <Pressable
+          <Jelly
             key={text}
-            style={({ pressed }) => [styles.button, i === 0 && styles.primary, (pressed || busy) && styles.dim]}
+            feel="wide"
+            style={[styles.button, i === 0 && styles.primary]}
             onPress={onPress}
             disabled={busy}
+            dim={busy}
             accessibilityRole="button"
           >
             <Text style={[styles.text, i === 0 && { color: colors.bg }]}>{text}</Text>
-          </Pressable>
+          </Jelly>
         ))}
       </View>
     </ScrollView>
@@ -63,5 +66,4 @@ const styles = StyleSheet.create({
   button: { height: 48, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2 },
   primary: { backgroundColor: colors.text },
   text: { color: colors.text, fontSize: 15, fontWeight: "600" },
-  dim: { opacity: 0.6 },
 });

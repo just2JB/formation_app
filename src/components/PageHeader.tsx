@@ -1,8 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { usePageLayout } from "@/lib/hooks/usePageLayout";
 import { colors, PAGE, radius } from "@/lib/theme";
+import { Jelly } from "./Jelly";
 
 type Props = {
   /** 제목 자리. 글이면 제목 모양으로 */
@@ -65,24 +66,27 @@ type ButtonProps = {
 
 export function HeaderIcon({ icon, label, onPress, disabled = false, size = 20 }: ButtonProps & { size?: number }) {
   return (
-    <Pressable
-      style={({ pressed }) => [styles.icon, (pressed || disabled) && styles.dim]}
+    <Jelly
+      feel="icon"
+      style={styles.icon}
       onPress={onPress}
       disabled={disabled}
+      dim={disabled}
       hitSlop={{ top: 4, bottom: 4 }}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
       <Ionicons name={icon} size={size} color={colors.text} />
-    </Pressable>
+    </Jelly>
   );
 }
 
 /** 이 화면에서 가장 자주 하는 일 */
 export function HeaderButton({ icon, label, text, onPress, busy = false }: ButtonProps & { text: string; busy?: boolean }) {
   return (
-    <Pressable
-      style={({ pressed }) => [styles.button, pressed && styles.dim]}
+    <Jelly
+      feel="chip"
+      style={styles.button}
       onPress={onPress}
       disabled={busy}
       hitSlop={{ top: 4, bottom: 4 }}
@@ -98,7 +102,7 @@ export function HeaderButton({ icon, label, text, onPress, busy = false }: Butto
           <Text style={styles.buttonText}>{text}</Text>
         </>
       )}
-    </Pressable>
+    </Jelly>
   );
 }
 
@@ -126,7 +130,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.text,
   },
   buttonText: { color: colors.bg, fontSize: 14, fontWeight: "700" },
-  dim: { opacity: 0.6 },
   doing: { flexDirection: "row", alignItems: "center", gap: 8, height: 32, marginBottom: 4 },
   doingText: { flexShrink: 1, color: colors.textSub, fontSize: 13 },
 });

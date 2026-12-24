@@ -32,6 +32,7 @@ export function useMoveMenu(onMoved?: () => void) {
     <>
       {menu ? (
         <PopMenu
+          jelly
           x={menu.x}
           y={menu.y}
           label="옮길 폴더"

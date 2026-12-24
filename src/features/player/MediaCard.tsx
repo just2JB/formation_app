@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { CardTitle } from "@/components/CardTitle";
+import { Jelly } from "@/components/Jelly";
 import type { PlayerItem } from "@/lib/storage/playerShelf";
 import { colors, radius } from "@/lib/theme";
 import { timeAgo } from "@/lib/timeAgo";
@@ -29,8 +30,8 @@ export const MediaCard = memo(function MediaCard({ item, width, picked, onOpen, 
   const press = () => (picking ? onPick(item) : onOpen(item));
   return (
     <View style={{ width }}>
-      <Pressable
-        style={({ pressed }) => pressed && styles.pressed}
+      <Jelly
+        feel="card"
         onPress={press}
         onLongPress={picking ? undefined : (e) => onMenu(item, e.nativeEvent.pageX, e.nativeEvent.pageY)}
         accessibilityRole={picking ? "checkbox" : "button"}
@@ -54,7 +55,7 @@ export const MediaCard = memo(function MediaCard({ item, width, picked, onOpen, 
             <View style={[styles.check, picked && styles.checked]}>{picked ? <Ionicons name="checkmark" size={16} color={colors.bg} /> : null}</View>
           ) : null}
         </View>
-      </Pressable>
+      </Jelly>
       <CardTitle title={name} onPress={press} onMenu={picking ? undefined : (x, y) => onMenu(item, x, y)} />
       <Text style={styles.meta} numberOfLines={1}>
         {[video ? "영상" : "음원", item.bytes > 0 ? formatBytes(item.bytes) : "", timeAgo(item.openedAt)].filter(Boolean).join(" · ")}
@@ -64,7 +65,6 @@ export const MediaCard = memo(function MediaCard({ item, width, picked, onOpen, 
 });
 
 const styles = StyleSheet.create({
-  pressed: { opacity: 0.6 },
   art: { alignItems: "center", justifyContent: "center", borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.surface },
   length: { position: "absolute", right: 8, bottom: 8, paddingHorizontal: 6, borderRadius: 6, backgroundColor: "rgba(11,11,12,0.72)" },
   lengthText: { color: colors.text, fontSize: 11, lineHeight: 18, fontWeight: "600", fontVariant: ["tabular-nums"] },

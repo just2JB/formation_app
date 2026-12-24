@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactElement } from "react";
-import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
+import { RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import type { CardTag } from "@/components/CardTitle";
+import { Jelly } from "@/components/Jelly";
 import { CARD_GAP, useCardGrid } from "@/lib/hooks/useCardGrid";
 import { colors, PAGE, radius } from "@/lib/theme";
 import type { ChoreoSummary } from "@/model/choreoShelf";
@@ -78,16 +79,18 @@ export function ChoreoList<T extends ChoreoSummary>({
             </Text>
             {section.note ? <Text style={styles.sectionNote}>{section.note}</Text> : null}
             {section.onAdd ? (
-              <Pressable
-                style={({ pressed }) => [styles.add, (pressed || busy) && { opacity: 0.5 }]}
+              <Jelly
+                feel="icon"
+                style={styles.add}
                 onPress={section.onAdd}
                 disabled={busy}
+                dim={busy}
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={`${section.title} 새 대형`}
               >
                 <Ionicons name="add" size={20} color={colors.text} />
-              </Pressable>
+              </Jelly>
             ) : null}
           </View>
         ) : null

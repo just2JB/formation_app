@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { colors } from "@/lib/theme";
+import { Jelly } from "./Jelly";
 
 export type CardTag = {
   icon: keyof typeof Ionicons.glyphMap;
@@ -26,15 +27,16 @@ export function CardTitle({ title, tag, onPress, onMenu }: Props) {
       </Text>
       {tag ? <Ionicons name={tag.icon} size={14} color={colors.textSub} accessibilityLabel={tag.text} /> : null}
       {onMenu ? (
-        <Pressable
-          style={({ pressed }) => [styles.more, pressed && { opacity: 0.6 }]}
+        <Jelly
+          feel="icon"
+          style={styles.more}
           onPress={(e) => onMenu(e.nativeEvent.pageX, e.nativeEvent.pageY)}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`${title} 메뉴`}
         >
           <Ionicons name="ellipsis-horizontal" size={17} color={colors.textSub} />
-        </Pressable>
+        </Jelly>
       ) : null}
     </View>
   );

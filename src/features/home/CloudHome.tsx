@@ -226,6 +226,7 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
       {menu ? (
         <PopMenu
           key={menu.kind}
+          jelly
           x={menu.x}
           y={menu.y}
           {...menuProps(menu)}

@@ -97,6 +97,7 @@ export function MediaShelf({ title, folder, folders, items, onBack, tools, empty
       )}
       {addMenu ? (
         <PopMenu
+          jelly
           {...addMenu}
           label="영상 · 음원 추가"
           onClose={() => setAddMenu(null)}

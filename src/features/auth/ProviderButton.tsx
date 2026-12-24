@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, StyleSheet, Text } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import type { Provider } from "@/api/auth";
+import { Jelly } from "@/components/Jelly";
 import { radius } from "@/lib/theme";
 
 /** 색 · 문구 · 그림은 세 회사의 로그인 버튼 안내를 따른다 (구글 · Apple: 밝은 버튼, 카카오: #FEE500) */
@@ -26,14 +27,12 @@ type Props = { provider: Provider; busy: boolean; disabled: boolean; onPress: ()
 export function ProviderButton({ provider, busy, disabled, onPress }: Props) {
   const look = LOOK[provider];
   return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: look.back, borderColor: look.edge },
-        (pressed || (disabled && !busy)) && styles.dim,
-      ]}
+    <Jelly
+      feel="wide"
+      style={[styles.button, { backgroundColor: look.back, borderColor: look.edge }]}
       onPress={onPress}
       disabled={disabled}
+      dim={disabled && !busy}
       accessibilityRole="button"
       accessibilityLabel={look.label}
       accessibilityState={{ busy, disabled }}
@@ -56,12 +55,11 @@ export function ProviderButton({ provider, busy, disabled, onPress }: Props) {
           <Text style={[styles.label, { color: look.text }]}>{look.label}</Text>
         </>
       )}
-    </Pressable>
+    </Jelly>
   );
 }
 
 const styles = StyleSheet.create({
   button: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 50, borderRadius: radius.md, borderWidth: 1 },
-  dim: { opacity: 0.6 },
   label: { fontSize: 15, fontWeight: "600" },
 });

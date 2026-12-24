@@ -1,6 +1,7 @@
 import { memo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { CardTitle } from "@/components/CardTitle";
+import { Jelly } from "@/components/Jelly";
 import { colors } from "@/lib/theme";
 import { FolderArt } from "./FolderArt";
 import type { FolderView } from "./useShelf";
@@ -23,8 +24,8 @@ export const FolderCard = memo(function FolderCard({ folder, width, off, onOpen,
   };
   return (
     <View style={[{ width }, off && styles.off]}>
-      <Pressable
-        style={({ pressed }) => pressed && styles.pressed}
+      <Jelly
+        feel="card"
         onPress={open}
         onLongPress={off ? undefined : (e) => onMenu(folder, e.nativeEvent.pageX, e.nativeEvent.pageY)}
         disabled={off}
@@ -32,7 +33,7 @@ export const FolderCard = memo(function FolderCard({ folder, width, off, onOpen,
         accessibilityLabel={`${name} 폴더 열기`}
       >
         <FolderArt items={items} width={width} />
-      </Pressable>
+      </Jelly>
       <CardTitle title={name} onPress={open} onMenu={off ? undefined : (x, y) => onMenu(folder, x, y)} />
       <Text style={styles.meta} numberOfLines={1}>
         폴더 · {items.length}개
@@ -43,6 +44,5 @@ export const FolderCard = memo(function FolderCard({ folder, width, off, onOpen,
 
 const styles = StyleSheet.create({
   off: { opacity: 0.35 },
-  pressed: { opacity: 0.6 },
   meta: { marginTop: 4, paddingLeft: 2, color: colors.textSub, fontSize: 12, lineHeight: 18 },
 });

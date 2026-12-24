@@ -3,12 +3,18 @@ import { useEffect, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { wakeServer, type Provider } from "@/api/auth";
 import { errorMessage, PRIVACY_URL, TERMS_URL } from "@/api/client";
+import { Jelly } from "@/components/Jelly";
 import { useAuth } from "@/lib/account/AuthContext";
 import type { PageLayout } from "@/lib/hooks/usePageLayout";
 import { useSlow, WAKING } from "@/lib/hooks/useSlow";
 import { colors, radius } from "@/lib/theme";
 import { DancingStage } from "./DancingStage";
 import { ProviderButton } from "./ProviderButton";
+
+const LEGAL = [
+  { text: "이용약관", url: TERMS_URL },
+  { text: "개인정보 처리방침", url: PRIVACY_URL },
+];
 
 /** 로그인 버튼들과 무대. 로그인 화면과, 로그인하지 않은 클라우드 탭이 같이 쓴다 */
 export function SignInPanel({ layout: { width, height, insets }, onDone }: { layout: PageLayout; onDone?: () => void }) {
@@ -72,12 +78,11 @@ export function SignInPanel({ layout: { width, height, insets }, onDone }: { lay
           </Text>
         ) : null}
         <View style={styles.legal}>
-          <Text style={styles.link} accessibilityRole="link" onPress={() => void openBrowserAsync(TERMS_URL)}>
-            이용약관
-          </Text>
-          <Text style={styles.link} accessibilityRole="link" onPress={() => void openBrowserAsync(PRIVACY_URL)}>
-            개인정보 처리방침
-          </Text>
+          {LEGAL.map(({ text, url }) => (
+            <Jelly key={text} feel="chip" accessibilityRole="link" onPress={() => void openBrowserAsync(url)}>
+              <Text style={styles.link}>{text}</Text>
+            </Jelly>
+          ))}
         </View>
       </ScrollView>
     </View>

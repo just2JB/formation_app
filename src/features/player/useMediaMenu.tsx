@@ -35,6 +35,7 @@ export function useMediaMenu({ onRemove, onPick }: Options) {
     <>
       {menu ? (
         <PopMenu
+          jelly
           x={menu.x}
           y={menu.y}
           label={`${menu.item.name} 메뉴`}

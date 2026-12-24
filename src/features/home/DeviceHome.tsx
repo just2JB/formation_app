@@ -125,6 +125,7 @@ export function DeviceHome({ tab, onTab }: HomeTabs) {
 
       {addMenu ? (
         <PopMenu
+          jelly
           {...addMenu}
           label="새 대형"
           onClose={() => setAddMenu(null)}
@@ -136,6 +137,7 @@ export function DeviceHome({ tab, onTab }: HomeTabs) {
       ) : null}
       {cardMenu ? (
         <PopMenu
+          jelly
           x={cardMenu.x}
           y={cardMenu.y}
           label={`${cardMenu.item.title} 메뉴`}

@@ -34,6 +34,7 @@ export function useFolderMenu(onRemove: (folder: FolderView, withFiles: boolean)
     <>
       {menu ? (
         <PopMenu
+          jelly
           x={menu.x}
           y={menu.y}
           label={`${menu.folder.name} 메뉴`}

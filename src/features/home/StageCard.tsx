@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { CardTitle, type CardTag } from "@/components/CardTitle";
+import { Jelly } from "@/components/Jelly";
 import { colors, radius } from "@/lib/theme";
 import { timeAgo } from "@/lib/timeAgo";
 import type { ChoreoSummary } from "@/model/choreoShelf";
@@ -24,8 +25,8 @@ function Card<T extends ChoreoSummary>({ item, tag, roomy, onOpen, onMenu, onTou
   const touch = onTouch && (() => onTouch(item));
   return (
     <View style={styles.card}>
-      <Pressable
-        style={({ pressed }) => pressed && styles.pressed}
+      <Jelly
+        feel="card"
         onPressIn={touch}
         onPress={() => onOpen(item, "edit")}
         onLongPress={(e) => onMenu(item, e.nativeEvent.pageX, e.nativeEvent.pageY)}
@@ -35,11 +36,12 @@ function Card<T extends ChoreoSummary>({ item, tag, roomy, onOpen, onMenu, onTou
         <View style={styles.stage}>
           <StagePreview preview={item.preview} />
         </View>
-      </Pressable>
+      </Jelly>
       <CardTitle title={item.title} tag={tag} onPress={() => onOpen(item, "edit")} onMenu={(x, y) => onMenu(item, x, y)} />
       <View style={styles.metaRow}>
-        <Pressable
-          style={({ pressed }) => [styles.play, pressed && styles.pressed]}
+        <Jelly
+          feel="chip"
+          style={styles.play}
           onPressIn={touch}
           onPress={() => onOpen(item, "play")}
           hitSlop={{ top: 8, bottom: 10, left: 8, right: 8 }}
@@ -48,7 +50,7 @@ function Card<T extends ChoreoSummary>({ item, tag, roomy, onOpen, onMenu, onTou
         >
           <Ionicons name="play" size={11} color={colors.text} />
           <Text style={styles.playText}>{length == null ? "재생" : formatClock(length)}</Text>
-        </Pressable>
+        </Jelly>
         <Text style={[styles.meta, tag?.strong && styles.metaStrong]} numberOfLines={1}>
           {tag?.strong ? tag.text : meta.filter(Boolean).join(" · ")}
         </Text>
@@ -62,7 +64,6 @@ export const StageCard = memo(Card) as typeof Card;
 
 const styles = StyleSheet.create({
   card: { flex: 1, minWidth: 0 },
-  pressed: { opacity: 0.6 },
   stage: { aspectRatio: PREVIEW_ASPECT, borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.surface },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 8, height: 24, marginTop: 4 },
   play: {

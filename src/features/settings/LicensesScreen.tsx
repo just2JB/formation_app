@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Jelly } from "@/components/Jelly";
 import { colors, PAGE } from "@/lib/theme";
 import licenses from "./licenses.json";
 
@@ -25,8 +26,9 @@ export function LicensesScreen() {
         const on = key === open;
         return (
           <View style={styles.item}>
-            <Pressable
-              style={({ pressed }) => [styles.head, pressed && styles.dim]}
+            <Jelly
+              feel="row"
+              style={styles.head}
               onPress={() => setOpen(on ? null : key)}
               accessibilityRole="button"
               accessibilityLabel={`${item.name}, ${item.license}`}
@@ -36,7 +38,7 @@ export function LicensesScreen() {
                 {item.name}
               </Text>
               <Text style={styles.kind}>{item.license}</Text>
-            </Pressable>
+            </Jelly>
             {on ? (
               <Text style={styles.text} selectable>
                 {[item.version, item.owners.join("\n"), item.text == null ? "" : licenses.texts[item.text]].filter(Boolean).join("\n\n")}
@@ -53,7 +55,6 @@ const styles = StyleSheet.create({
   page: { width: "100%", maxWidth: PAGE.narrow, alignSelf: "center" },
   item: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderSub },
   head: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
-  dim: { opacity: 0.6 },
   name: { flex: 1, color: colors.text, fontSize: 15 },
   kind: { color: colors.textSub, fontSize: 13 },
   text: { paddingBottom: 16, color: colors.textSub, fontSize: 13, lineHeight: 20 },

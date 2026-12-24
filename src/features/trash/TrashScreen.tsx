@@ -1,10 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fetchTrash, purgeChoreography, restoreChoreography, setTrashDays, type Trash, type TrashedItem } from "@/api/choreography";
 import { errorMessage } from "@/api/client";
+import { Jelly } from "@/components/Jelly";
 import { ListNotice } from "@/components/ListNotice";
 import { PopMenu } from "@/components/PopMenu";
 import { useAuth } from "@/lib/account/AuthContext";
@@ -146,26 +147,30 @@ export function TrashScreen() {
                           {[leftText(item.purgeAt), deletedText(item.deletedAt, item.deletedByName)].filter(Boolean).join(" · ")}
                         </Text>
                       </View>
-                      <Pressable
-                        style={({ pressed }) => [styles.restore, (pressed || busy) && styles.dim]}
+                      <Jelly
+                        feel="chip"
+                        style={styles.restore}
                         onPress={() => void restore(item)}
                         disabled={busy}
+                        dim={busy}
                         hitSlop={6}
                         accessibilityRole="button"
                         accessibilityLabel={`${item.title} 되살리기`}
                       >
                         <Text style={styles.restoreText}>되살리기</Text>
-                      </Pressable>
-                      <Pressable
-                        style={({ pressed }) => [styles.purge, (pressed || busy) && styles.dim]}
+                      </Jelly>
+                      <Jelly
+                        feel="icon"
+                        style={styles.purge}
                         onPress={() => purge(item)}
                         disabled={busy}
+                        dim={busy}
                         hitSlop={4}
                         accessibilityRole="button"
                         accessibilityLabel={`${item.title} 완전 삭제`}
                       >
                         <Ionicons name="trash-outline" size={18} color={colors.danger} />
-                      </Pressable>
+                      </Jelly>
                     </View>
                   ))}
                 </View>
@@ -177,6 +182,7 @@ export function TrashScreen() {
 
       {daysMenu ? (
         <PopMenu
+          jelly
           x={daysMenu.x}
           y={daysMenu.y}
           label="보관 기간"
@@ -202,8 +208,9 @@ function DaysButton({ section, disabled, onPress }: { section: Section; disabled
   // 팀 휴지통의 기간은 팀을 맡은 사람만 바꾼다
   if (!section.canSetDays) return <Text style={[styles.days, styles.daysText]}>보관 {section.days}일</Text>;
   return (
-    <Pressable
-      style={({ pressed }) => [styles.days, pressed && styles.dim]}
+    <Jelly
+      feel="chip"
+      style={styles.days}
       onPress={onPress}
       disabled={disabled}
       hitSlop={10}
@@ -212,7 +219,7 @@ function DaysButton({ section, disabled, onPress }: { section: Section; disabled
     >
       <Text style={styles.daysText}>보관 {section.days}일</Text>
       <Ionicons name="chevron-down" size={13} color={colors.textSub} />
-    </Pressable>
+    </Jelly>
   );
 }
 
@@ -220,7 +227,6 @@ const PAD = 16;
 
 const styles = StyleSheet.create({
   page: { width: "100%", maxWidth: 720, alignSelf: "center", paddingTop: 4 },
-  dim: { opacity: 0.5 },
   loading: { marginTop: 48 },
   section: { marginBottom: 24, gap: 8 },
   head: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32 },

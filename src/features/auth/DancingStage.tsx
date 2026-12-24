@@ -10,9 +10,9 @@ import {
   type ViewStyle,
 } from "react-native";
 import Svg, { Line } from "react-native-svg";
+import { useReducedMotion } from "@/lib/hooks/useReducedMotion";
 import { colors } from "@/lib/theme";
 import { DANCER_COLORS } from "@/model/formationModel";
-import { useReducedMotion } from "./useReducedMotion";
 
 /** 일곱 명이 서는 대형들. 가로 120 × 세로 64 에 그렸다 (웹 LoginStage.jsx) */
 const SHAPES = [
