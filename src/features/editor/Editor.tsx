@@ -13,7 +13,7 @@ import { useEditor, type EditorProps } from "./hooks/useEditor";
 import { LandscapeBody } from "./LandscapeBody";
 import { MarkBar } from "./panels/MarkBar";
 import { PosePanel } from "./panels/PosePanel";
-import { SelectionBar } from "./panels/SelectionBar";
+import { SelectionBar } from "./selection/SelectionBar";
 import { AudioBar } from "./playback/AudioBar";
 import { PlayerPanel } from "./playback/PlayerPanel";
 import { PlayerTile, ViewTiles } from "./playback/PlayerTile";
