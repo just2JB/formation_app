@@ -39,8 +39,6 @@ type Props = StageHandlers & {
   /** 연습실 거울 모드 (좌우 반전, 저장 좌표는 그대로) */
   mirrored?: boolean;
   editable: boolean;
-  /** 댄서 고르기 · 영역 고르기를 받을지 (재생 모드는 false: 무대 이동 · 확대만) */
-  selectable?: boolean;
   /** 다중 선택 모드: 누를 때마다 더하기/빼기, 영역 고르기도 더하기 */
   multiSelectMode?: boolean;
   /** 마킹 · 사물 편집 모드 */
@@ -76,7 +74,6 @@ export const Stage = memo(function Stage({
   flipped = false,
   mirrored = false,
   editable,
-  selectable = true,
   multiSelectMode = false,
   markMode = false,
   selectedMarkId = null,
@@ -154,7 +151,6 @@ export const Stage = memo(function Stage({
       stage,
       shape,
       editable,
-      selectable,
       multiSelectMode,
       markMode,
       selectedIds,

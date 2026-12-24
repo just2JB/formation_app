@@ -15,7 +15,6 @@ import { TeamMemberPicker } from "./TeamMemberPicker";
 type FormationLike = { id: string; name: string; holdMs: number; centerId?: string | null };
 
 type Props = {
-  visible: boolean;
   doc: { dancers: Dancer[]; formations: FormationLike[] };
   selectedIds: string[];
   onSelectIds: (ids: string[]) => void;
@@ -37,7 +36,6 @@ type Props = {
  * - 센터 시간 보기 (`centerStats`) + 대형별 센터 지정 (`setFormationCenter`)
  */
 export function DancerPanelModal({
-  visible,
   doc,
   selectedIds,
   onSelectIds,
@@ -103,7 +101,7 @@ export function DancerPanelModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
+    <Modal visible transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
       <View style={wide ? styles.drawerBackdrop : styles.sheetBackdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View

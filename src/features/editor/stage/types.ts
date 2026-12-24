@@ -10,6 +10,9 @@ export type FacingRing = {
   onRotate: (deg: number | null, phase: "start" | "move" | "end") => void;
 };
 
+/** 끌기: 잡은 자리에서 끈 만큼 (저장 좌표, m) */
+export type Shift = { dx: number; dy: number };
+
 /** 저장 좌표(가로 또는 세로)를 화면 방향으로 */
 export type CoordFn = (v: number) => number;
 

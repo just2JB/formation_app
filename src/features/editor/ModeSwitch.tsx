@@ -2,8 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
-
-export type EditorMode = "edit" | "play";
+import type { EditorMode } from "./types";
 
 const MODES: { key: EditorMode; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { key: "edit", label: "편집", icon: "pencil" },

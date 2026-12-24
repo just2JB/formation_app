@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { useEditorLayout } from "@/lib/hooks/useEditorLayout";
@@ -7,7 +7,6 @@ import { colors, radius } from "@/lib/theme";
 import { NOTE_MAX } from "@/model/formationModel";
 
 type Props = {
-  visible: boolean;
   index: number;
   label: string;
   note: string;
@@ -21,7 +20,7 @@ type Props = {
  * 웹 FormationNote.jsx 이식:
  * 한 대형의 메모 하나 (닫거나 완료할 때 저장)
  */
-export function FormationNoteModal({ visible, index, label, note, canEdit, onSave, onClose }: Props) {
+export function FormationNoteModal({ index, label, note, canEdit, onSave, onClose }: Props) {
   // 웹: 폭 900 이상 · 높이 500 넘을 때만 메모 버튼 위 말풍선, 폰 가로(21-landscape.css .fmOptSheet)는 가운데 좁은 아래 창 · 손잡이 없음
   const { width, height, wide, land } = useEditorLayout();
   // 키보드가 올라오면 창을 그 위로. 남은 자리가 창보다 좁으면(폰 가로) 입력칸을 줄인다
@@ -31,10 +30,6 @@ export function FormationNoteModal({ visible, index, label, note, canEdit, onSav
   const { ref: inputRef, onShow, autoFocus } = useModalFocus();
   const [text, setText] = useState(note);
 
-  useEffect(() => {
-    if (visible) setText(note);
-  }, [visible, note]);
-
   const finish = () => {
     const trimmed = text.trim();
     if (canEdit && trimmed !== note.trim()) onSave(trimmed);
@@ -42,7 +37,7 @@ export function FormationNoteModal({ visible, index, label, note, canEdit, onSav
   };
 
   return (
-    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={finish} onShow={canEdit ? onShow : undefined} {...MODAL_PROPS}>
+    <Modal visible transparent animationType={wide ? "fade" : "slide"} onRequestClose={finish} onShow={canEdit ? onShow : undefined} {...MODAL_PROPS}>
       <View
         style={[
           styles.backdrop,

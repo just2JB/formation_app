@@ -8,7 +8,8 @@ import { MarkGlyph } from "../stage/MarkGlyph";
 
 type Props = {
   tool: { shape: string; color: string };
-  selected: StageMark | null;
+  /** 고른 것의 모습 */
+  selected: Pick<StageMark, "shape" | "color" | "rot" | "size"> | null;
   count: number;
   max: number;
   onShape: (shape: string) => void;

@@ -11,6 +11,7 @@ import type { TempoGrid } from "@/model/types";
 import { untilReady, useClickPlayer, type CountInPlan } from "./useClickPlayer";
 
 export type AudioState = "none" | "loading" | "ready" | "error";
+export type Playback = ReturnType<typeof usePlayback>;
 /** 재생 프레임마다 다시 그리지 않고 지금 곡 위치를 볼 때 (영상이 따라가기) */
 export type PlaybackClock = {
   /** 지금 곡 시각 (ms) */

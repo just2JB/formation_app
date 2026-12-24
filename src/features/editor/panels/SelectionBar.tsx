@@ -47,16 +47,14 @@ type Props = {
   onCopy: () => void;
   onPaste: () => void;
   /** 간격 · 회전 슬라이더를 끄는 동안 (되돌리기에는 뗄 때 한 번만 남는다) */
-  onSlide: (next: unknown) => void;
+  onSlide: (next: ChoreoDoc) => void;
   onSlideEnd: () => void;
   /** 다음 바뀜은 자리 이동을 부드럽게 보여 준다 */
   onAnimate: () => void;
-  onCommit: (next: unknown) => void;
+  onCommit: (next: ChoreoDoc) => void;
   /** 댄서 설정: 누른 버튼 위 가운데(화면 좌표)에 댄서 메뉴를 연다 (웹 onOpenDancer(rect) 그대로) */
   onOpenDancer: (x: number, y: number) => void;
   onTemplate: () => void;
-  /** 웹 SelectionBar 에는 닫기 버튼이 없다 (밖을 누르면 풀림). API 호환으로만 남겨 둔다 */
-  onClearSelection: () => void;
   /** 폰 도크 맨 위에 얹는 것 (3D 설정 몸 높이 창, 웹 .fmSelDock__pose) */
   header?: ReactNode;
   /** 폰 가로(낮은 화면): 한 줄 띠 (웹 .fmSelDock--strip) */

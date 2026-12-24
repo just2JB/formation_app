@@ -24,6 +24,8 @@ type Options = {
   peek: () => { doc: unknown; edited: boolean };
   /** 막혔던 저장을 다시 해 본다 */
   retry: () => void;
+  /** 고칠 수 있는지가 달라졌다 */
+  onCanEdit: (canEdit: boolean) => void;
   /** 지워졌거나 더는 볼 수 없는 대형이다 */
   onLost?: (problem: string) => void;
 };
@@ -34,24 +36,26 @@ type Options = {
  * - 저장할 때: 기기에 먼저 남기고 서버에 보낸다. 연결이 끊겨도 고친 것이 남는다.
  * - 다른 사람이 먼저 고쳤으면: 최신본을 볼지, 서버 것을 백업해 두고 내 것으로 저장할지 묻는다.
  */
-export function useCloudDoc({ id, opened, show, peek, retry, onLost }: Options) {
+export function useCloudDoc({ id, opened, show, peek, retry, onCanEdit, onLost }: Options) {
   const { user } = useAuth();
   const owner = opened?.owner ?? null;
-  const [canEdit, setCanEdit] = useState((opened ?? ON_DEVICE).canEdit);
   const [teamId, setTeamId] = useState(opened?.teamId ?? null);
 
-  const actionsRef = useLatest({ show, peek, retry, onLost });
+  const actionsRef = useLatest({ show, peek, retry, onCanEdit, onLost });
   const signedInAsRef = useLatest(user?._id);
   /** 기기 사본이 없을 때 쓸 바탕 (지금 버전은 기기 사본이 안다) */
   const baseRef = useRef<Base>(opened ?? ON_DEVICE);
   const conflictedRef = useRef(false);
   const aliveRef = useRef(true);
 
-  const accept = useCallback((next: Base) => {
-    baseRef.current = { version: next.version, canEdit: next.canEdit };
-    conflictedRef.current = false;
-    if (aliveRef.current) setCanEdit(next.canEdit);
-  }, []);
+  const accept = useCallback(
+    (next: Base) => {
+      baseRef.current = { version: next.version, canEdit: next.canEdit };
+      conflictedRef.current = false;
+      if (aliveRef.current) actionsRef.current.onCanEdit(next.canEdit);
+    },
+    [actionsRef],
+  );
 
   /** 서버 것으로 화면을 바꾼다. 판단한 자리에서 바로 보여 준다: 기다렸다 바꾸면 그사이 고친 것이 사라진다 */
   const takeServer = useCallback(
@@ -218,5 +222,5 @@ export function useCloudDoc({ id, opened, show, peek, retry, onLost }: Options) 
     [id, owner, takeServer],
   );
 
-  return { canEdit, teamId, save, keep, askConflict, backups };
+  return { teamId, save, keep, askConflict, backups };
 }

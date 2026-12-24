@@ -160,4 +160,5 @@ export function useTempoEditor(options: Options) {
   return { actions, ...task };
 }
 
-export type TempoActions = ReturnType<typeof useTempoEditor>["actions"];
+export type TempoEditor = ReturnType<typeof useTempoEditor>;
+export type TempoActions = TempoEditor["actions"];

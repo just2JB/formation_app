@@ -20,7 +20,7 @@ import { snapFacing } from "@/model/stage3d";
 import type { StageFrames } from "@/model/stageFrames";
 import type { CurveBend, Dancer, Point, StageSpec } from "@/model/types";
 import { placePanel } from "../stage/placePanel";
-import type { CurveWhich, FacingRing } from "../stage/types";
+import type { CurveWhich, FacingRing, Shift } from "../stage/types";
 import { useFlash, type Flash } from "../stage/useStageFrame";
 import type { AtlasMap } from "./crowd";
 import { GLSurface } from "./GLSurface";
@@ -47,7 +47,7 @@ export type Formation3DProps = {
   facingRing?: FacingRing | null;
   facingPanel?: ReactNode;
   /** 사람 끌어 옮기기 (평면 무대와 같은 약속). 없으면 못 옮긴다 */
-  onDragMove?: (moves: Record<string, Point>, grabbedId: string) => void;
+  onDragMove?: (by: Shift, grabbedId: string, ids: string[]) => void;
   onDragEnd?: () => void;
   /** 빈 곳을 꾹 누른 다음 끌어서 고른 사람들 */
   onSelectArea?: (ids: string[]) => void;
@@ -74,7 +74,7 @@ type Gesture =
   | { kind: "none" }
   | { kind: "ring"; deg: number }
   | { kind: "curve"; handle: Handle; mid: XY; from: XY; moved: boolean; longPressed: boolean; timer: Timer }
-  | { kind: "dancer"; id: string; ids: string[]; y: number; start: XY; places: Record<string, Point>; from: XY; moved: boolean; additive: boolean }
+  | { kind: "dancer"; id: string; ids: string[]; y: number; start: XY; from: XY; moved: boolean; additive: boolean }
   /** 빈 곳(또는 옮길 수 없는 사람): 끌면 화면 돌리기 */
   | { kind: "turn"; from: XY; last: XY; moved: boolean; additive: boolean; timer: Timer }
   | { kind: "area"; from: XY; to: XY; moved: boolean }
@@ -367,10 +367,7 @@ const Formation3D = memo(function Formation3D(props: Formation3DProps) {
       const start = id ? scene.floorAt(p, y) : null;
       if (id && start) {
         const ids = P.selectedIds.includes(id) ? P.selectedIds : [id];
-        const { positions } = P.frames.get();
-        const places: Record<string, Point> = {};
-        for (const k of ids) if (positions[k]) places[k] = positions[k];
-        gesture.current = { kind: "dancer", id, ids, y, start, places, from: p, moved: false, additive };
+        gesture.current = { kind: "dancer", id, ids, y, start, from: p, moved: false, additive };
         return;
       }
 
@@ -394,7 +391,7 @@ const Formation3D = memo(function Formation3D(props: Formation3DProps) {
       if (!scene) return;
       const id = scene.dancerAt(p);
       latest.current.onSelect(id, additive);
-      // 숨은 기능: 같은 사람을 빠르게 5번 누르면 만취 시그니처 포즈 (4초)
+      // 숨은 기능: 같은 사람을 빠르게 5번 누르면 만세 (4초)
       const now = Date.now();
       const t = taps.current;
       taps.current = id && t.id === id && now - t.at < 450 ? { id, n: t.n + 1, at: now } : { id, n: 1, at: now };
@@ -434,9 +431,7 @@ const Formation3D = memo(function Formation3D(props: Formation3DProps) {
         g.moved = true;
         const at = scene.floorAt(p, g.y);
         if (!at) return;
-        const moves: Record<string, Point> = {};
-        for (const [id, q] of Object.entries(g.places)) moves[id] = { ...q, x: q.x + at.x - g.start.x, y: q.y + at.y - g.start.y };
-        P.onDragMove?.(moves, g.id);
+        P.onDragMove?.({ dx: at.x - g.start.x, dy: at.y - g.start.y }, g.id, g.ids);
       } else if (g.kind === "turn") {
         if (!g.moved && !far) return;
         g.moved = true;

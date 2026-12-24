@@ -3,6 +3,9 @@ import type { ChoreoDoc, LinkedAudio } from "@/model/types";
 
 export type EditorMode = "edit" | "play";
 
+/** 메모 버튼 (메모가 있으면 빨간 점). 보기만 하는 사람에게는 메모가 있을 때만 있다 */
+export type MemoButton = { filled: boolean; onOpen: () => void } | null;
+
 export type OpenedCloud = Pick<KeptDoc, "version" | "canEdit" | "edited"> & {
   /** 연 사람. 편집하는 사이 로그인이 풀려도, 고친 것은 이 사람의 것으로 남긴다 */
   owner: string;

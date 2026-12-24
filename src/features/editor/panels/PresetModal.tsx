@@ -24,7 +24,6 @@ import { ZoomValue } from "../stage/ZoomValue";
 import { Formation3DView } from "../stage3d/Formation3DView";
 
 type Props = {
-  visible: boolean;
   doc: Pick<ChoreoDoc, "stage" | "dancers">;
   basePositions: Record<string, Point>;
   baseLabel?: string;
@@ -77,7 +76,6 @@ function PresetThumb({ spots, active }: { spots: Point[]; active: boolean }) {
  * - 폰 가로: 높이가 모자라 2단으로 나누고, 단추(취소 · 추가)는 제목 줄에 둔다
  */
 export function PresetModal({
-  visible,
   doc,
   basePositions,
   baseLabel = "이전 대형",
@@ -232,7 +230,7 @@ export function PresetModal({
       };
 
   return (
-    <Modal visible={visible} transparent animationType={centered ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
+    <Modal visible transparent animationType={centered ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
       <View style={[styles.backdrop, centered ? [styles.backdropCenter, centerPad] : styles.backdropBottom]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.dialog, dialogStyle]}>

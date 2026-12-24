@@ -1,0 +1,268 @@
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import Svg from "react-native-svg";
+import { PopMenu } from "@/components/PopMenu";
+import { TextPrompt } from "@/components/TextPrompt";
+import { trashNote } from "@/lib/cloud/cloudCopy";
+import { colors, radius } from "@/lib/theme";
+import {
+  NAME_MAX,
+  TITLE_MAX,
+  formationLabel,
+  markObject,
+  resizeStage,
+  setFormationCenter,
+  setMarks,
+  setNote,
+} from "@/model/formationModel";
+import type { ChoreoDoc } from "@/model/types";
+import { EditorSheet } from "./EditorSheet";
+import type { EditorState } from "./hooks/useEditor";
+import type { SaveNotice } from "./hooks/useSave";
+import type { Prompt } from "./hooks/useWindows";
+import { AddFormationModal } from "./panels/AddFormationModal";
+import { BackupPanel } from "./panels/BackupPanel";
+import { DancerPanelModal } from "./panels/DancerPanelModal";
+import { FormationNoteModal } from "./panels/FormationNoteModal";
+import { PresetModal } from "./panels/PresetModal";
+import { StageSettingsModal } from "./panels/StageSettingsModal";
+import { MarkGlyph } from "./stage/MarkGlyph";
+import { FormationCardMenu } from "./timeline/FormationCardMenu";
+
+/** 편집 화면에서 여는 메뉴 · 창: 대형 추가 · 프리셋 · 인원 · 무대 · 메모 · 백업 · 이름. 닫혀 있는 것은 만들지 않는다 */
+export function EditorModals({ editor }: { editor: EditorState }) {
+  const { canEdit, now, view, selection, marks, moves, formations, dancers, save, startMarking } = editor;
+  const { shown, open, close } = editor.windows;
+  const { doc, commit } = editor.edits;
+  const index = now.editIndex;
+  const last = doc.formations.length - 1;
+  const labelOf = (i: number): string => formationLabel(doc.formations[i], i);
+  const { card, preset, stageMenu } = shown;
+  const carded = card ? doc.formations[card.index] : null;
+  const noted = shown.note ? doc.formations.findIndex((f) => f.id === shown.note) : -1;
+
+  return (
+    <>
+      {shown.add ? (
+        <AddFormationModal
+          anchor={shown.add}
+          currentLabel={labelOf(index)}
+          onDuplicateCurrent={() => formations.duplicate(index)}
+          onDuplicateLast={() => formations.duplicate(last)}
+          onPreset={() => open("preset", "new")}
+          onClose={() => close("add")}
+        />
+      ) : null}
+
+      {preset ? (
+        <PresetModal
+          doc={doc}
+          basePositions={doc.formations[preset === "selection" ? index : last].positions}
+          baseLabel={labelOf(preset === "selection" ? index : last)}
+          flipped={view.flipped}
+          view3d={view.view3d}
+          onlyIds={preset === "selection" ? selection.ids : null}
+          onConfirm={preset === "selection" ? moves.arrange : formations.append}
+          onClose={() => close("preset")}
+        />
+      ) : null}
+
+      {shown.dancers ? (
+        <DancerPanelModal
+          doc={doc}
+          selectedIds={selection.ids}
+          onSelectIds={selection.set}
+          onRename={(id) => {
+            close("dancers");
+            open("prompt", { kind: "dancerName", id });
+          }}
+          onColor={dancers.recolor}
+          onRemove={dancers.remove}
+          onAddDancer={() => open("prompt", { kind: "addDancer" })}
+          teamId={save.teamId}
+          onAddMembers={dancers.addMembers}
+          onSetCenter={(i, id) => commit(setFormationCenter(doc, i, id))}
+          onClose={() => close("dancers")}
+        />
+      ) : null}
+
+      {shown.stage ? (
+        <StageSettingsModal
+          stage={doc.stage}
+          flipped={view.flipped}
+          onToggleFlipped={view.toggle.flipped}
+          onResize={(stage) => commit(resizeStage(doc, stage))}
+          onStartMarking={startMarking}
+          onClearMarks={() => commit(setMarks(doc, []))}
+          deleteNote={save.deviceBackups ? "저장한 버전까지 모두 지워지고 되살릴 수 없어요." : trashNote(editor.stageVideo.video != null)}
+          onDeleteDoc={() => void save.removeDoc()}
+          onClose={() => close("stage")}
+        />
+      ) : null}
+
+      {noted >= 0 ? (
+        <FormationNoteModal
+          key={shown.note}
+          index={noted}
+          label={labelOf(noted)}
+          note={doc.formations[noted].note ?? ""}
+          canEdit={canEdit}
+          onSave={(text) => commit(setNote(doc, noted, text))}
+          onClose={() => close("note")}
+        />
+      ) : null}
+
+      {card && carded ? (
+        <FormationCardMenu
+          x={card.x}
+          y={card.y}
+          index={card.index}
+          count={doc.formations.length}
+          name={carded.name}
+          full={formations.full}
+          holdMs={carded.holdMs}
+          onDone={(action, name) => formations.onCard(card.index, action, name)}
+          onClose={() => close("card")}
+        />
+      ) : null}
+
+      {shown.backups ? (
+        <EditorSheet title="백업 · 되돌리기" side="right" onClose={() => close("backups")}>
+          {save.notice.stuck ? <SaveAlert notice={save.notice} /> : null}
+          {save.deviceBackups ? (
+            <BackupPanel source={save.deviceBackups} flushSave={save.flush} />
+          ) : (
+            <BackupPanel source={save.cloudBackups} flushSave={save.flush} />
+          )}
+        </EditorSheet>
+      ) : null}
+
+      {/* 빈 무대 오른쪽 버튼 (웹 빌드에서만) */}
+      {stageMenu ? (
+        <PopMenu
+          x={stageMenu.x}
+          y={stageMenu.y}
+          label="무대 메뉴"
+          onClose={() => close("stageMenu")}
+          items={[
+            {
+              key: "mark",
+              glyph: (
+                <Svg width={16} height={16} viewBox="-0.3 -0.3 0.6 0.6">
+                  <MarkGlyph {...marks.tool} strokeWidth={0.07} fit={0.44} />
+                </Svg>
+              ),
+              label: markObject(marks.tool) ? `여기에 ${markObject(marks.tool)!.label} 놓기` : "여기에 마킹",
+              disabled: marks.full,
+              onPress: () => marks.place(stageMenu.point),
+            },
+            { key: "marks", icon: "brush-outline", label: "마킹 · 사물 편집", onPress: startMarking },
+            ...(moves.canPaste
+              ? [{ key: "paste", icon: "clipboard-outline" as const, label: "위치 붙여넣기", onPress: moves.paste }]
+              : []),
+            {
+              key: "all",
+              icon: "checkmark-done-outline",
+              label: "모두 선택",
+              disabled: doc.dancers.length === 0,
+              onPress: () => selection.set(doc.dancers.map((d) => d.id)),
+            },
+            { key: "stage", icon: "resize-outline", label: "무대 설정", onPress: () => open("stage") },
+          ]}
+        />
+      ) : null}
+
+      {shown.prompt ? (
+        <DocPrompt
+          prompt={shown.prompt}
+          doc={doc}
+          onTitle={(title) => commit({ ...doc, title })}
+          onHold={formations.setHold}
+          onDancerName={dancers.rename}
+          onAddDancers={dancers.addNames}
+          onClose={() => close("prompt")}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** 저장이 막혔을 때 백업 창 위의 안내 */
+function SaveAlert({ notice }: { notice: SaveNotice }) {
+  return (
+    <View style={styles.alert} accessibilityRole="alert">
+      <Text style={styles.alertText}>{notice.help}</Text>
+      <Pressable style={styles.alertBtn} onPress={notice.fix.run} accessibilityRole="button">
+        <Text style={styles.alertBtnText}>{notice.fix.label}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+type DocPromptProps = {
+  prompt: Prompt;
+  doc: ChoreoDoc;
+  onTitle: (title: string) => void;
+  onHold: (index: number, sec: number) => void;
+  onDancerName: (id: string, name: string) => void;
+  onAddDancers: (names: string) => void;
+  onClose: () => void;
+};
+
+/** 글자를 적는 창의 제목 · 처음 글자 · 최대 길이 */
+function promptOf(prompt: Prompt, doc: ChoreoDoc) {
+  switch (prompt.kind) {
+    case "title":
+      return { title: "대형 이름", initial: doc.title, maxLength: TITLE_MAX };
+    case "hold":
+      return { title: "이 대형 길이 (초)", initial: String((doc.formations[prompt.index]?.holdMs ?? 0) / 1000), maxLength: 6 };
+    case "dancerName":
+      return { title: "인원 이름", initial: doc.dancers.find((d) => d.id === prompt.id)?.name ?? "", maxLength: NAME_MAX };
+    case "addDancer":
+      return { title: "인원 추가 (쉼표로 여러 명)", initial: "", maxLength: 400 };
+  }
+}
+
+function DocPrompt({ prompt, doc, onTitle, onHold, onDancerName, onAddDancers, onClose }: DocPromptProps) {
+  const submit = (value: string) => {
+    onClose();
+    const text = value.trim();
+    if (!text) return;
+    if (prompt.kind === "title") onTitle(text.slice(0, TITLE_MAX));
+    else if (prompt.kind === "dancerName") onDancerName(prompt.id, text);
+    else if (prompt.kind === "addDancer") onAddDancers(text);
+    else {
+      const sec = Number(text.replace(",", "."));
+      if (Number.isFinite(sec) && sec > 0) onHold(prompt.index, sec);
+    }
+  };
+  return (
+    <TextPrompt
+      visible
+      {...promptOf(prompt, doc)}
+      keyboardType={prompt.kind === "hold" ? "decimal-pad" : "default"}
+      onCancel={onClose}
+      onSubmit={submit}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  alert: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: "rgba(239,68,68,0.12)",
+  },
+  alertText: { flex: 1, color: colors.text, fontSize: 13, fontWeight: "600" },
+  alertBtn: {
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    backgroundColor: "rgba(236,236,238,0.08)",
+  },
+  alertBtnText: { color: colors.text, fontSize: 12.5, fontWeight: "600" },
+});

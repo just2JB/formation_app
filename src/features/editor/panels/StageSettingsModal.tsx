@@ -17,7 +17,6 @@ import {
 import type { StageSpec } from "@/model/types";
 
 type Props = {
-  visible: boolean;
   stage: StageSpec;
   flipped: boolean;
   onToggleFlipped: () => void;
@@ -115,7 +114,6 @@ function StageMini({ stage }: { stage: StageSpec }) {
  * 크기 프리셋 · 가로/세로 · 격자 · 무대 아래 공간 · 돌출 무대 · 마킹/사물 · 관객 방향 · 전체 삭제
  */
 export function StageSettingsModal({
-  visible,
   stage,
   flipped,
   onToggleFlipped,
@@ -139,7 +137,7 @@ export function StageSettingsModal({
   const offset = thrust?.offset ?? 0;
 
   return (
-    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
+    <Modal visible transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
       <View style={wide ? styles.drawerBackdrop : styles.sheetBackdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={wide ? styles.drawerPanel : [styles.sheetPanel, land && landSheetSize(width, height)]}>

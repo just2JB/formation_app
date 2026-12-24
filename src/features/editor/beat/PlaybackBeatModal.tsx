@@ -21,7 +21,6 @@ export type PlaybackTab = "playback" | "beat";
 
 type Props = Omit<PlaybackCardsProps, "bpmNow" | "onOpenBeat"> &
   Omit<BeatDisplayProps, "hasBpm"> & {
-    visible: boolean;
     initialTab: PlaybackTab;
     onClose: () => void;
     onBeatEnabled: (on: boolean) => void;
@@ -49,7 +48,7 @@ type BeatTab = "sync" | "display";
  * 웹은 박자 카운트를 시트 위에 따로 띄우지만, 앱은 같은 시트 안에서 넘어갔다가 뒤로 돌아온다.
  */
 export function PlaybackBeatModal(p: Props) {
-  const { visible, initialTab, onClose, beatEnabled, bpm, grid, time } = p;
+  const { initialTab, onClose, beatEnabled, bpm, grid, time } = p;
   // 폰 가로(21-landscape.css .fmOptSheet)는 폭이 넓어도 아래 창 · 가운데 좁게 · 손잡이 없음
   const { width, height, wide, land } = useEditorLayout();
   const [view, setView] = useState(initialTab);
@@ -94,7 +93,7 @@ export function PlaybackBeatModal(p: Props) {
 
   return (
     <Modal
-      visible={visible}
+      visible
       transparent
       animationType={wide ? "fade" : "slide"}
       onRequestClose={canGoBack ? goBack : onClose}

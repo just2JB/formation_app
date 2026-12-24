@@ -8,7 +8,7 @@ import type { CurveBend, Curves, Dancer, Point, Positions, StageMark, StageSpec,
 import { useStageMouse } from "../ui/pointerInput";
 import { PAD, PATH_TRIM, lerpPoint } from "./geometry";
 import { clampStageZoom, type StageViewState, type StageViewStore } from "./stageView";
-import type { CurveWhich, DistPin, DistanceMarks, FacingRing, StageShapeResult } from "./types";
+import type { CurveWhich, DistPin, DistanceMarks, FacingRing, Shift, StageShapeResult } from "./types";
 
 /** 웹 FormationStage.jsx 그대로: 이만큼 움직여야 끌기, 이만큼 누르고 있으면 꾹 누르기 */
 const DRAG_THRESHOLD_PX = 4;
@@ -48,7 +48,6 @@ export type StageLayout = {
   stage: StageSpec;
   shape: StageShapeResult;
   editable: boolean;
-  selectable: boolean;
   multiSelectMode: boolean;
   markMode: boolean;
   selectedIds: string[];
@@ -62,8 +61,8 @@ export type StageLayout = {
 export type StageHandlers = {
   /** 고른 사람이 바뀔 때 (누르기 · 영역 고르기 · 빈 곳 누르기) */
   onSelectionChange: (ids: string[]) => void;
-  /** 끄는 중 (아직 기록하지 않는 위치): 잡은 자리 + 같은 이동량. grabbedId = 손가락으로 잡은 사람 (웹 onDrag({dx,dy}, grabbedId, ids)) */
-  onDragMove: (moves: Positions, grabbedId: string) => void;
+  /** 끄는 중. by: 잡은 자리에서 끈 만큼 (m) · grabbedId: 손가락으로 잡은 사람 · ids: 함께 옮길 사람들 */
+  onDragMove: (by: Shift, grabbedId: string, ids: string[]) => void;
   onDragEnd: () => void;
   /** 동선 곡선 편집 (이전 · 다음 대형 동선 모두) */
   onCurveMove?: (which: CurveWhich, dancerId: string, bend: CurveBend) => void;
@@ -175,7 +174,6 @@ export function useStageGestures(layout: StageLayout, handlers: StageHandlers) {
   const state = useRef<GestureState>({ kind: "none" });
   /** 이번 제스처의 무대 왼쪽 위 화면 자리 (pageX/Y → 무대 안 px) */
   const originRef = useRef<XY>({ x: 0, y: 0 });
-  const baseRef = useRef<Record<string, Point> | null>(null);
 
   /** 무대 안 화면 위치(px) → 저장 무대 좌표 */
   const toStage = (lx: number, ly: number) => {
@@ -351,7 +349,6 @@ export function useStageGestures(layout: StageLayout, handlers: StageHandlers) {
     }
     if (s.kind === "marquee") setMarquee(null);
     if (s.kind === "empty" && s.armed) setArmedAt(null);
-    baseRef.current = null;
     state.current = { kind: "none" };
   };
 
@@ -467,7 +464,7 @@ export function useStageGestures(layout: StageLayout, handlers: StageHandlers) {
 
     // 2) 댄서 · 3) 동선 곡선 조절점: 웹은 사람 히트 원(1.6R)이 작아 가까운 조절점도 잡힌다.
     //    여기선 사람을 넓게 잡으니, 조절점이 사람보다 더 가까우면 조절점을 먼저
-    const dancerHit = L.selectable ? hitTestDancer(p) : null;
+    const dancerHit = hitTestDancer(p);
     const curveHit = hitTestCurveHandle(p);
     if (dancerHit && !(curveHit && curveHit.dist < dancerHit.dist)) {
       pressDancer(dancerHit.id, local, page, p);
@@ -520,15 +517,13 @@ export function useStageGestures(layout: StageLayout, handlers: StageHandlers) {
       armed: false,
       timer: null,
     };
-    if (L.selectable) {
-      g.timer = setTimeout(() => {
-        g.timer = null;
-        if (state.current !== g) return;
-        g.armed = true;
-        setArmedAt(g.startStage);
-        buzz();
-      }, LONG_PRESS_MS);
-    }
+    g.timer = setTimeout(() => {
+      g.timer = null;
+      if (state.current !== g) return;
+      g.armed = true;
+      setArmedAt(g.startStage);
+      buzz();
+    }, LONG_PRESS_MS);
     state.current = g;
   };
 
@@ -537,7 +532,6 @@ export function useStageGestures(layout: StageLayout, handlers: StageHandlers) {
     const s = state.current;
     clearTimer(s);
     state.current = { kind: "none" };
-    baseRef.current = null;
 
     if (s.kind === "dist") {
       setDistPin((cur) => (cur && cur.axis === s.pin.axis && cur.at === s.pin.at ? null : s.pin));
@@ -623,7 +617,7 @@ export function useStageGestures(layout: StageLayout, handlers: StageHandlers) {
     context: (x, y, pageX, pageY) => {
       if (layout.markMode) return;
       const p = toStage(x, y);
-      const hit = layout.selectable ? hitTestDancer(p) : null;
+      const hit = hitTestDancer(p);
       if (!hit) return handlers.onStageMenu?.(p, pageX, pageY);
       if (!handlers.onDancerMenu) return;
       const { selectedIds } = layout;
@@ -649,7 +643,6 @@ export function useStageGestures(layout: StageLayout, handlers: StageHandlers) {
         const lx = typeof first.locationX === "number" ? first.locationX : ne.locationX;
         const ly = typeof first.locationY === "number" ? first.locationY : ne.locationY;
         originRef.current = { x: first.pageX - lx, y: first.pageY - ly };
-        baseRef.current = null;
         ownRef.current = new Set(mine.map((t) => t.identifier));
         const touches = ownTouches(ne);
         if (touches.length >= 2) {
@@ -819,15 +812,7 @@ export function useStageGestures(layout: StageLayout, handlers: StageHandlers) {
             clearTimer(s);
           }
           if (!s.canDrag) return;
-          const { positions } = L.frames.get();
-          const base = baseRef.current ?? Object.fromEntries(s.ids.filter((id) => positions[id]).map((id) => [id, { ...positions[id] }]));
-          baseRef.current = base;
-          const moves: Positions = {};
-          for (const id of s.ids) {
-            const o = base[id];
-            if (o) moves[id] = { ...o, x: o.x + dx, y: o.y + dy };
-          }
-          handlersRef.current.onDragMove(moves, s.dancerId);
+          handlersRef.current.onDragMove({ dx, dy }, s.dancerId, s.ids);
         }
       },
       onPanResponderRelease: () => {
