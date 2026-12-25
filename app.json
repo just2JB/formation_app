@@ -43,7 +43,12 @@
           "granularPermissions": []
         }
       ],
-      "expo-video",
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": true
+        }
+      ],
       [
         "expo-image-picker",
         {

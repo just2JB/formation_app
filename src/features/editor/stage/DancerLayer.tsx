@@ -228,7 +228,7 @@ function DotPose({
 }
 
 /** 점 생김새 (웹 .fmDancer 그대로: 무대 단위 m × unit) */
-function dotLook(unit: number) {
+export function dotLook(unit: number) {
   const r = DANCER_RADIUS;
   // 테두리 0.02 는 원의 가장자리를 가운데에 두고 그린다
   const half = (r + 0.01) * unit;

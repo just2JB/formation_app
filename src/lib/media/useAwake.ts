@@ -1,7 +1,7 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useEffect, useId } from "react";
 
-/** 켜져 있는 동안 화면이 저절로 꺼지지 않게 한다. 화면이 꺼지면 재생도 멈춘다 */
+/** 켜져 있는 동안 화면이 저절로 꺼지지 않게 한다 */
 export function useAwake(on: boolean) {
   const tag = useId();
   useEffect(() => {

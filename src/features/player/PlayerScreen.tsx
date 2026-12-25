@@ -10,6 +10,7 @@ import { tell } from "@/lib/dialogs";
 import { useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
 import { useLeave } from "@/lib/hooks/useLeave";
+import { PLAYS_AWAY } from "@/lib/media/playAway";
 import { useAwake } from "@/lib/media/useAwake";
 import { loadPlayer, patchPlayerItem, removePlayerItems, usePlayerItem, type PlayerItem } from "@/lib/storage/playerShelf";
 import { colors } from "@/lib/theme";
@@ -50,9 +51,10 @@ export function PlayerScreen() {
 
 function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
   const media = useMediaPlayer(item);
-  const { player, onPlaced, ticker, status, playing, durationMs, rate, loop, repeat, toggle, split } = media;
+  const { player, onPlaced, ticker, clock, status, playing, durationMs, rate, loop, repeat, toggle, split } = media;
   const wave = useWave(item, status === "ready", durationMs);
-  useAwake(playing);
+  // 음원은 화면이 꺼져도 이어지므로 붙들어 두지 않는다
+  useAwake(playing && (item.video || !PLAYS_AWAY));
 
   const { height } = useWindowDimensions();
   const { land, wide } = useEditorLayout();
@@ -122,7 +124,7 @@ function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
   /* ───────── 두고 간 자리와 설정을 남긴다 ───────── */
   const save = useEffectEvent(() => {
     if (removed.current) return;
-    void patchPlayerItem(item.id, { atMs: ticker.get(), rate, loop, repeat, mirror, durationMs, openedAt: Date.now() }).catch(() => {});
+    void patchPlayerItem(item.id, { atMs: clock.now(), rate, loop, repeat, mirror, durationMs, openedAt: Date.now() }).catch(() => {});
   });
   useEffect(() => {
     if (!playing) save();
@@ -136,6 +138,14 @@ function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
       save();
     };
   }, []);
+  // 화면에 없는 동안 앱이 닫혀도 자리를 잃지 않게, 그사이에 가끔 오는 소식마다 남긴다
+  useEffect(
+    () =>
+      ticker.subscribe(() => {
+        if (AppState.currentState === "background") save();
+      }),
+    [ticker],
+  );
 
   const view = useRef<VideoPictureRef>(null);
   const [drawn, setDrawn] = useState(false);
@@ -222,7 +232,7 @@ function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
         ) : null}
       </View>
 
-      {item.video && split.needed ? <SoundPlayer uri={item.uri} onOpen={split.onOpen} /> : null}
+      {item.video && split.needed ? <SoundPlayer source={media.source} onOpen={split.onOpen} /> : null}
       {/* 음원에서 파형을 뽑는 숨은 칸 (일감이 있을 때만 뜬다) */}
       <TrackDecoder />
       {menu.element}

@@ -1,11 +1,11 @@
-import { useVideoPlayer, type VideoPlayer } from "expo-video";
+import { useVideoPlayer, type VideoPlayer, type VideoSource } from "expo-video";
 import { useEffect } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { VideoPicture } from "@/components/VideoPicture";
 import { useEvent } from "@/lib/hooks/useEvent";
 
 type Props = {
-  uri: string;
+  source: VideoSource;
   /** 틀 준비가 됐다 (열지 못했으면 null) */
   onOpen: (player: VideoPlayer | null) => void;
 };
@@ -13,8 +13,8 @@ type Props = {
 const nothing = () => {};
 
 /** 영상의 소리만 맡는 재생기. 화면에는 아무것도 보이지 않는다 */
-export function SoundPlayer({ uri, onOpen }: Props) {
-  const player = useVideoPlayer({ uri }, nothing);
+export function SoundPlayer({ source, onOpen }: Props) {
+  const player = useVideoPlayer(source, nothing);
   const open = useEvent(onOpen);
   useEffect(() => {
     const look = (status: string) => {

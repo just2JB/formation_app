@@ -55,7 +55,8 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="(tabs)" options={{ title: APP_NAME, headerShown: false }} />
-          <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: "목록" }} />
+          {/* 옆으로 밀려 들어오면 여는 동안 움직이는 점들과 겹쳐 어지럽다 */}
+          <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: "목록", animation: "fade", animationDuration: 200 }} />
           <Stack.Screen name="play/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="trash" options={{ title: "휴지통", headerBackTitle: "목록" }} />
           <Stack.Screen name="login" options={{ title: "로그인", headerBackTitle: "뒤로" }} />

@@ -24,6 +24,8 @@ type Options = {
   durationMs: number;
   /** 영상 소리를 내는 중 */
   loud: boolean;
+  /** 시키지 않았는데 영상이 멈췄다 (이어폰의 멈춤 버튼). 없으면 영상만 다시 튼다 */
+  onStopped?: () => void;
 };
 
 /** 곡 시계를 보는 간격. 곧 흐르기 시작할 때는 늦지 않게 더 자주 본다 */
@@ -58,6 +60,8 @@ function follow(player: VideoPlayer, now: () => Options, onWhere: (where: VideoW
   let checked = 0;
   let lead = 0;
   let learn = false;
+  /** 시키지 않았는데 멈춰 있는 것을 처음 본 때 */
+  let strayAt = 0;
   let last = { at: 0, t: 0 };
 
   const jump = (at: number, t: number) => {
@@ -67,7 +71,7 @@ function follow(player: VideoPlayer, now: () => Options, onWhere: (where: VideoW
   };
 
   const look = () => {
-    const { clock, rate, offsetMs, durationMs, loud } = now();
+    const { clock, rate, offsetMs, durationMs, loud, onStopped } = now();
     const spot = videoAt(clock.now(), offsetMs, durationMs);
     const at = spot.at;
     onWhere(spot.where as VideoWhere);
@@ -107,9 +111,21 @@ function follow(player: VideoPlayer, now: () => Options, onWhere: (where: VideoW
     }
     if (t < settled || t - checked < CHECK_MS) return;
     checked = t;
-    // 다른 앱에 갔다 오면 영상만 멈춰 있다
-    if (!player.playing) player.play();
+    // 자리를 물으면 앞서 시킨 일이 다 된 뒤에 답이 온다 (안드로이드). 멈췄는지는 그다음에 본다
     const video = player.currentTime;
+    if (!player.playing) {
+      if (onStopped && player.status === "readyToPlay") {
+        // 다른 앱으로 가는 중에도 영상이 먼저 멈춘다. 곧바로 한 번 더 보고 정한다
+        if (t - strayAt < CHECK_MS * 2) onStopped();
+        else {
+          strayAt = t;
+          checked = 0;
+        }
+        return;
+      }
+      // 다른 앱에 갔다 오면 영상만 멈춰 있다
+      player.play();
+    }
     if (learn) {
       learn = false;
       lead = Math.min(MAX_LEAD, Math.max(0, lead - (video - at)));
