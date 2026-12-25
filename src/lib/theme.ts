@@ -7,6 +7,8 @@ export const colors = {
   bg: "#0b0b0c",
   surface: "#18181a",
   surface2: "#232326",
+  /** 고른 탭의 표시. 움직이는 것이 보이게 조금 더 밝다 */
+  surface3: "#303034",
   border: "#3a3a3f",
   borderSub: "rgba(236, 236, 238, 0.12)",
   text: "#f2f2f3",
@@ -26,3 +28,6 @@ export const colors = {
 };
 
 export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };
+
+/** 탭 화면의 좌우 여백과 가장 넓을 때의 폭. narrow: 한 줄씩 읽는 화면 (설정 · 휴지통) */
+export const PAGE = { pad: 16, max: 1200, narrow: 720 };

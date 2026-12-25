@@ -58,6 +58,7 @@ describe("대형 파일", () => {
 
     assert.throws(() => parseShareFile(JSON.stringify({ ...file, formations: [] })), /하나 이상/);
     assert.throws(() => parseShareFile(JSON.stringify({ ...file, dancers: [{ id: "a" }, { id: "a" }] })), /인원 정보/);
+    assert.throws(() => parseShareFile(JSON.stringify({ ...file, dancers: [{ id: "__proto__" }] })), /인원 정보/);
     assert.throws(() => parseShareFile(JSON.stringify({ ...file, formations: [null] })), /대형 정보/);
   });
 

@@ -5,6 +5,7 @@ import {
   SPLIT_BAR,
   SPLIT_MAX,
   SPLIT_MIN,
+  buttonRoom,
   cleanVideo,
   cleanVideoView,
   dragSplit,
@@ -15,6 +16,7 @@ import {
   splitKey,
   splitRects,
   videoAt,
+  videoSoundOn,
   videoUsedElsewhere,
 } from "./stageVideo.js";
 
@@ -90,6 +92,17 @@ describe("떠 있는 창", () => {
   });
 });
 
+describe("창 위 버튼", () => {
+  it("폭에 들어가는 만큼만, 아무리 좁아도 하나는 둔다", () => {
+    assert.equal(buttonRoom(36), 1);
+    assert.equal(buttonRoom(77), 1);
+    assert.equal(buttonRoom(78), 2);
+    assert.equal(buttonRoom(113), 2);
+    assert.equal(buttonRoom(114), 3);
+    assert.equal(buttonRoom(600), 3);
+  });
+});
+
 describe("나눠 보기", () => {
   it("두 칸과 손잡이가 겹치지 않고 꽉 찬다", () => {
     for (const side of ["top", "bottom", "left", "right"]) {
@@ -109,6 +122,17 @@ describe("나눠 보기", () => {
     near(dragSplit(HOST, { side: "top", ratio: 0.4 }, 0, 46.6), 0.5);
     near(dragSplit(HOST, { side: "bottom", ratio: 0.4 }, 0, 46.6), 0.3);
     assert.equal(dragSplit(HOST, { side: "left", ratio: 0.4 }, -9999, 0), SPLIT_MIN);
+  });
+});
+
+describe("영상 소리", () => {
+  it("고른 적이 없으면 음원이 없을 때만 낸다", () => {
+    assert.equal(videoSoundOn({}, false), true);
+    assert.equal(videoSoundOn({}, true), false);
+  });
+  it("고른 것이 있으면 음원이 있든 없든 그대로", () => {
+    assert.equal(videoSoundOn({ sound: true }, true), true);
+    assert.equal(videoSoundOn({ sound: false }, false), false);
   });
 });
 
@@ -139,5 +163,14 @@ describe("곡에 맞춰 따라가기", () => {
       }
       near(video, song, 0.06);
     }
+  });
+  it("그림만 보일 때는 조금 어긋난 것을 1초 안에 따라잡는다", () => {
+    let video = 0;
+    let song = 0.1;
+    for (let i = 0; i < 3; i += 1) {
+      video += followStep(video, song, 1).rate * 0.25;
+      song += 0.25;
+    }
+    near(video, song, 0.03);
   });
 });

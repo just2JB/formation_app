@@ -1,10 +1,33 @@
 import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { Dimensions, useWindowDimensions } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { useEffect, useState } from "react";
+import { Dimensions, Platform, useWindowDimensions } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AuthProvider } from "@/lib/AuthContext";
+import { AuthProvider } from "@/lib/account/AuthContext";
+import { booting, isBooted } from "@/lib/boot";
+import { APP_NAME } from "@/lib/brand";
 import { colors } from "@/lib/theme";
+
+void SplashScreen.preventAutoHideAsync();
+
+/** 주소로 바로 열어도 아래에 목록이 있다: 뒤로 가면 앱이 꺼지지 않고 목록이 나온다 */
+export const unstable_settings = { anchor: "(tabs)" };
+
+/**
+ * 켤 때 읽을 것을 다 읽었는지. 그때까지 시작 화면이 덮고 있어서, 첫 화면은 목록이 채워진 채로 보인다.
+ * 웹 빌드는 덮어 둘 시작 화면이 없고 저장소도 바로 읽혀서 기다리지 않는다.
+ */
+function useBooted() {
+  const [booted, setBooted] = useState(() => Platform.OS === "web" || isBooted());
+  useEffect(() => {
+    void booting.then(() => setBooted(true));
+  }, []);
+  useEffect(() => {
+    if (booted) SplashScreen.hide();
+  }, [booted]);
+  return booted;
+}
 
 /** 폰 가로 화면인지. 상태 막대를 감추면 바뀌는 window 높이 대신 화면 전체 높이로 봐야 감췄다 보였다를 되풀이하지 않는다 */
 function usePhoneLandscape() {
@@ -16,29 +39,30 @@ function usePhoneLandscape() {
 /** 대형은 기기에 저장하고, 로그인은 클라우드를 쓸 때만 한다 (AuthProvider 는 앱을 켤 때 서버를 부르지 않는다) */
 export default function RootLayout() {
   const phoneLandscape = usePhoneLandscape();
+  if (!useBooted()) return null;
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <SafeAreaProvider>
-        {/* 안드로이드 폰 가로에선 상태 막대가 제목 줄을 덮어서 아이폰처럼 감춘다 */}
-        <StatusBar style="light" hidden={phoneLandscape} />
-        <AuthProvider>
-          <Stack
-            screenOptions={{
-              headerStyle: { backgroundColor: colors.bg },
-              headerShadowVisible: false,
-              headerTintColor: colors.text,
-              headerTitleStyle: { fontWeight: "700" },
-              contentStyle: { backgroundColor: colors.bg },
-            }}
-          >
-            <Stack.Screen name="index" options={{ title: "여기?" }} />
-            <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: "목록" }} />
-            <Stack.Screen name="trash" options={{ title: "휴지통", headerBackTitle: "목록" }} />
-            <Stack.Screen name="login" options={{ title: "로그인", headerBackTitle: "뒤로" }} />
-            <Stack.Screen name="auth" options={{ headerShown: false }} />
-          </Stack>
-        </AuthProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <SafeAreaProvider style={{ backgroundColor: colors.bg }}>
+      {/* 안드로이드 폰 가로에선 상태 막대가 제목 줄을 덮어서 아이폰처럼 감춘다 */}
+      <StatusBar style="light" hidden={phoneLandscape} />
+      <AuthProvider>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: colors.bg },
+            headerShadowVisible: false,
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontWeight: "700" },
+            contentStyle: { backgroundColor: colors.bg },
+          }}
+        >
+          <Stack.Screen name="(tabs)" options={{ title: APP_NAME, headerShown: false }} />
+          <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: "목록" }} />
+          <Stack.Screen name="play/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="trash" options={{ title: "휴지통", headerBackTitle: "목록" }} />
+          <Stack.Screen name="login" options={{ title: "로그인", headerBackTitle: "뒤로" }} />
+          <Stack.Screen name="licenses" options={{ title: "오픈소스 라이선스", headerBackTitle: "설정" }} />
+          <Stack.Screen name="auth" options={{ headerShown: false }} />
+        </Stack>
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }

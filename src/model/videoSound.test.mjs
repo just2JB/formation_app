@@ -66,8 +66,8 @@ async function take(file) {
 }
 /** 새 파일의 편집 목록에서 건너뛰는 눈금 */
 const skipOf = (head) => {
-  const at = Buffer.from(head).indexOf("elst");
-  return Buffer.from(head).readInt32BE(at + 16);
+  const at = String.fromCharCode(...head).indexOf("elst");
+  return new DataView(Uint8Array.from(head).buffer).getInt32(at + 16);
 };
 const from = (sound, a, b) => Array.from({ length: b - a }, (_, i) => sound(a + i)).flat();
 

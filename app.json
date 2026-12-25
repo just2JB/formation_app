@@ -38,7 +38,7 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "대형과 같이 볼 영상을 고르려면 필요해요.",
+          "photosPermission": "대형과 같이 보거나 플레이어에서 재생할 영상을 고르려면 필요해요.",
           "savePhotosPermission": "대형 정리표 이미지를 사진 앱에 저장하려면 필요해요.",
           "granularPermissions": []
         }
@@ -47,12 +47,20 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "대형과 같이 볼 영상을 고르려면 필요해요.",
+          "photosPermission": "대형과 같이 보거나 플레이어에서 재생할 영상을 고르려면 필요해요.",
           "cameraPermission": false,
           "microphonePermission": false
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0b0b0c"
+        }
+      ],
+      "expo-font",
+      "expo-system-ui"
     ],
     "scheme": "yeogi",
     "experiments": {

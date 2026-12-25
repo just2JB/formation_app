@@ -1,17 +1,11 @@
-import type { ChoreoSummary as LocalSummary, Choreography as LocalChoreography } from "@/lib/localChoreo";
+import type { CloudSummary, TeamSummary } from "@/model/cloudList";
+import type { StoredChoreo } from "@/model/types";
 import { api } from "./client";
 
-export type CloudSummary = LocalSummary & {
-  updatedByName?: string;
-  teamId?: string;
-  /** 링크로 공유 중이면 그 주소 (내 대형만) */
-  shareUrl?: string | null;
-};
-export type TeamSummary = { _id: string; name: string; teamColor: string | null; canEdit: boolean };
 export type TeamMember = { _id: string; username: string };
 
 /** 서버의 대형 하나. 기기 대형과 같은 문서에 버전 · 팀이 더 있다 */
-export type CloudChoreography = Omit<LocalChoreography, "localAudioUri" | "localAudioName"> & {
+export type CloudChoreography = StoredChoreo & {
   teamId: string | null;
   version: number;
 };

@@ -1,0 +1,56 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { memo } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { colors, radius } from "@/lib/theme";
+import type { EditorMode } from "./types";
+
+const MODES: { key: EditorMode; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: "edit", label: "편집", icon: "pencil" },
+  { key: "play", label: "재생", icon: "play" },
+];
+
+type Props = {
+  mode: EditorMode;
+  onChange: (next: EditorMode) => void;
+  /** 좁은 폰: 제목 자리가 남게 글자 대신 아이콘 */
+  compact?: boolean;
+};
+
+/** 폰 세로 위 막대: 편집 | 재생. 두 모드에서 같은 자리에 있어 같은 곳을 눌러 오간다 */
+export const ModeSwitch = memo(function ModeSwitch({ mode, onChange, compact = false }: Props) {
+  return (
+    <View style={styles.track} accessibilityRole="tablist">
+      {MODES.map(({ key, label, icon }) => {
+        const on = key === mode;
+        return (
+          <Pressable
+            key={key}
+            style={[styles.seg, compact && styles.segCompact, on && styles.segOn]}
+            hitSlop={{ top: 8, bottom: 8 }}
+            onPress={() => {
+              if (!on) onChange(key);
+            }}
+            accessibilityRole="tab"
+            accessibilityLabel={`${label} 모드`}
+            accessibilityState={{ selected: on }}
+          >
+            {compact ? (
+              <Ionicons name={icon} size={14} color={on ? colors.bg : colors.textSub} />
+            ) : (
+              <Text style={[styles.text, on && styles.textOn]}>{label}</Text>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  track: { flexDirection: "row", flexShrink: 0, padding: 2, borderRadius: radius.pill, backgroundColor: "rgba(236,236,238,0.1)" },
+  seg: { height: 28, paddingHorizontal: 10, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
+  segCompact: { width: 32, paddingHorizontal: 0 },
+  segOn: { backgroundColor: colors.text },
+  text: { color: colors.textSub, fontSize: 12, fontWeight: "700" },
+  textOn: { color: colors.bg },
+});

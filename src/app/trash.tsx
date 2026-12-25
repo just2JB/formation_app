@@ -1,1 +1,1 @@
-export { TrashScreen as default } from "@/features/TrashScreen";
+export { TrashScreen as default } from "@/features/trash/TrashScreen";

@@ -28,6 +28,9 @@ export function cleanVideo(raw) {
   };
 }
 
+/** 영상 소리: 고른 적이 없으면 연결한 음원이 없을 때만 낸다 */
+export const videoSoundOn = (video, hasMusic) => video.sound ?? !hasMusic;
+
 /** 이 파일을 쓰는 다른 대형이 있는지 (복사한 대형은 같은 파일을 같이 쓴다) */
 export function videoUsedElsewhere(shelf, id, uri) {
   return Object.entries(shelf).some(([other, video]) => other !== id && video?.uri === uri);
@@ -125,6 +128,9 @@ export function resizeFloat(host, view, aspect, width, anchor = { x: 0, y: 0 }) 
   );
 }
 
+/** 창 위쪽 줄에 들어가는 버튼 수 (버튼 30 · 사이와 가장자리 6). 가로 폰의 세로 영상처럼 좁으면 하나만 들어간다 */
+export const buttonRoom = (width) => clamp(Math.floor((width - 6) / 36), 1, 3);
+
 /** 이 칸에서 쓰는 나눠 보기 설정 이름 */
 export const splitKey = (host) => (host.w > host.h ? "wide" : "tall");
 
@@ -171,7 +177,7 @@ const FAR = 0.5;
 /** 이 안이면 맞은 것으로 본다 (초) */
 const NEAR = 0.03;
 /** 따라잡을 때 배속을 바꾸는 세기 · 한도. 소리를 내는 중이면 귀에 띄지 않게 약하게 */
-const PULL = { quiet: { gain: 1.2, max: 0.25 }, loud: { gain: 0.8, max: 0.1 } };
+const PULL = { quiet: { gain: 2, max: 0.35 }, loud: { gain: 0.8, max: 0.1 } };
 
 /** 재생 중 어긋남 고치기: 많이 어긋나면 옮기고(seek), 조금이면 배속을 살짝 바꿔 따라잡는다 */
 export function followStep(videoSec, targetSec, rate, loud = false) {
