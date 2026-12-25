@@ -383,3 +383,167 @@ describe("소리 싱크", () => {
     assert.deepEqual([other.currentTime, other.playing], [3, false]);
   });
 });
+
+/**
+ * 앱이 화면에 없는 안드로이드: 시각은 가고 재생기의 소식도 오지만 타이머는 돌지 않는다.
+ * 재생기는 시킨 간격(timeUpdateEventInterval)대로 흐르고, 위치를 옮기면 거기서 이어 간다
+ */
+function awayRunner({ player, engine }, rate = 1) {
+  const from = Date.now();
+  let gone = 0;
+  let at = player.currentTime * 1000;
+  let put = player.currentTime;
+  engine.setAway(true);
+  return (ms) => {
+    const until = gone + ms;
+    while (gone < until) {
+      const step = player.timeUpdateEventInterval * 1000;
+      gone += step;
+      mock.timers.setTime(from + gone);
+      if (player.currentTime !== put) at = player.currentTime * 1000;
+      else if (player.playing) at += step * rate;
+      put = player.currentTime = at / 1000;
+      player.emit("timeUpdate", { currentTime: at / 1000 });
+    }
+    return at;
+  };
+}
+
+describe("앱이 화면에 없을 때", () => {
+  it("자리는 드물게만 알리고, 돌아오면 바로 지금 자리를 알린다", () => {
+    const it = open({ video: false }, { duration: 300 });
+    it.at(1000);
+    it.player.currentTime = 1;
+    let ticks = 0;
+    it.engine.ticker.subscribe(() => (ticks += 1));
+    const run = awayRunner(it);
+    run(29_000);
+    assert.equal(ticks, 0);
+    run(2000);
+    assert.equal(ticks, 1);
+    // 두고 간 자리를 남길 때 쓰는 시계는 늘 맞다
+    assert.equal(it.engine.clock.now(), 32_000);
+    it.engine.setAway(false);
+    assert.equal(it.engine.ticker.get(), 32_000);
+  });
+
+  it("타이머가 멈춰 있어도 반복 구간의 끝에서 바로 돌아간다", () => {
+    const it = open({ video: false, atMs: 2000, loop: { start: 2000, end: 3000, on: true } });
+    it.player.currentTime = 2;
+    const run = awayRunner(it);
+    const seen = [];
+    for (let i = 0; i < 300; i += 1) seen.push(run(10));
+    // 끝을 지나쳐도 한 번 소식이 오는 사이(20ms)를 넘지 않는다
+    assert.ok(Math.max(...seen) <= 3020, `${Math.max(...seen)}`);
+    assert.ok(seen.filter((ms, i) => i && ms < seen[i - 1]).length >= 2, "여러 번 돌았다");
+    assert.equal(it.engine.getState().playing, true);
+    // 끝에서 멀어지면 다시 여느 때처럼 듣는다
+    assert.equal(it.player.timeUpdateEventInterval, 0.1);
+  });
+
+  it("배속해도 반복 구간의 끝을 지나치지 않는다", () => {
+    const it = open({ video: false, atMs: 2000, rate: 1.5, loop: { start: 2000, end: 4000, on: true } });
+    it.player.currentTime = 2;
+    const run = awayRunner(it, 1.5);
+    const seen = [];
+    for (let i = 0; i < 400; i += 1) seen.push(run(10));
+    assert.ok(Math.max(...seen) <= 4030, `${Math.max(...seen)}`);
+  });
+
+  it("잠금 화면에서 멈추면 멈춘 자리에서 멈춘 것으로 보고, 다시 틀면 이어 간다", () => {
+    const it = open({ video: false });
+    it.player.currentTime = 1;
+    const run = awayRunner(it);
+    run(5000);
+    it.player.playing = false;
+    it.player.emit("playingChange", { isPlaying: false });
+    run(200);
+    assert.equal(it.engine.getState().playing, true, "아직은 옮기느라 멈춘 것일 수 있다");
+    run(200);
+    assert.deepEqual([it.engine.getState().playing, it.engine.ticker.get()], [false, 6000]);
+    it.player.playing = true;
+    it.player.emit("playingChange", { isPlaying: true });
+    run(1000);
+    assert.deepEqual([it.engine.getState().playing, it.engine.clock.now()], [true, 7000]);
+  });
+
+  it("잠금 화면에서 옮기면 그 자리에서 이어 간다 (멈춰 있을 때도, 소리 싱크를 맞춰 두었어도)", () => {
+    const it = open({ video: false }, { duration: 60 });
+    it.engine.setSync(200);
+    it.player.currentTime = 20;
+    it.at(20_000);
+    const run = awayRunner(it);
+    run(1000);
+    it.player.currentTime = 11;
+    run(1000);
+    assert.ok(Math.abs(it.engine.clock.now() - 11_700) <= 100, `${it.engine.clock.now()}`);
+    it.player.playing = false;
+    it.player.emit("playingChange", { isPlaying: false });
+    run(1500);
+    const rest = it.engine.ticker.get();
+    assert.ok(Math.abs(rest - 11_900) <= 200, `${rest}`);
+    it.player.currentTime = 40;
+    run(1500);
+    assert.equal(it.engine.ticker.get(), 40_000);
+  });
+
+  it("끝까지 다 틀면 재생기도 멈춰 둔다 (알림이 남지 않게)", () => {
+    const it = open({ video: false });
+    it.engine.setSync(300);
+    it.player.currentTime = 9.5;
+    it.at(9500);
+    const run = awayRunner(it);
+    run(400);
+    it.player.playing = false;
+    it.player.emit("playToEnd");
+    it.player.emit("playingChange", { isPlaying: false });
+    assert.equal(it.engine.getState().playing, true, "마지막 소리가 아직 들린다");
+    run(400);
+    assert.deepEqual([it.engine.getState().playing, it.engine.ticker.get(), it.player.calls.at(-1)], [false, 10_000, "pause"]);
+  });
+});
+
+describe("이어폰의 재생 버튼이 소리 대신 그림에 닿았을 때 (안드로이드)", () => {
+  /** 그림만 틀어졌다는 소식 */
+  const pressed = (picture) => {
+    picture.playing = true;
+    picture.emit("playingChange", { isPlaying: true });
+  };
+
+  it("멈춰 있었으면 소리를 튼다. 앱이 화면에 없으면 그림은 다시 세운다", () => {
+    const { engine, picture, sound } = openApart({ splitButtons: true });
+    engine.pause();
+    mock.timers.tick(1000);
+    pressed(picture);
+    assert.deepEqual([engine.getState().playing, sound.playing, picture.playing], [true, true, true]);
+
+    engine.pause();
+    picture.pause();
+    engine.setAway(true);
+    mock.timers.tick(1000);
+    pressed(picture);
+    assert.deepEqual([engine.getState().playing, sound.playing, picture.playing], [true, true, false]);
+  });
+
+  it("시켜서 튼 것이면 그대로 두고, 멈추기 직전에 시킨 것이 늦게 되었으면 그림을 다시 멈춘다", () => {
+    const { engine, picture, sound } = openApart({ splitButtons: true });
+    pressed(picture);
+    assert.deepEqual([engine.getState().playing, picture.playing], [true, true]);
+    engine.pause();
+    mock.timers.tick(100);
+    pressed(picture);
+    assert.deepEqual([engine.getState().playing, sound.playing, picture.playing], [false, false, false]);
+    // 이미 멈춘 뒤에 온 옛 소식
+    mock.timers.tick(1000);
+    picture.emit("playingChange", { isPlaying: true });
+    assert.equal(engine.getState().playing, false);
+  });
+
+  it("버튼을 따로 받지 않는 기기에서는 듣지 않는다", () => {
+    const { engine, picture } = openApart();
+    engine.pause();
+    mock.timers.tick(1000);
+    pressed(picture);
+    assert.equal(engine.getState().playing, false);
+  });
+});

@@ -1,3 +1,4 @@
+import { createAlarm } from "./alarm.js";
 import { clampRate } from "./formationModel.js";
 import { NO_LOOP, activeLoop, loopStartPoint, withLoopOn, withLoopPoint } from "./loop.js";
 import { createHeardLine } from "./soundSync.js";
@@ -19,6 +20,14 @@ const NEAR_MS = 400;
 const SCRUB_MS = 100;
 /** 위치를 옮기거나 불러오느라 잠깐 멈춘 것과 정말 멈춘 것을 가리는 시간 (ms) */
 const STOP_WAIT_MS = 300;
+/** 멈춰 있는데 보이는 자리에서 이만큼 떨어져 있으면 잠금 화면에서 옮긴 것이다 (ms) */
+const MOVED_MS = 1000;
+/** 앱이 화면에 없는 동안 자리를 알리는 간격 (ms). 볼 사람은 없고, 두고 간 자리를 남기는 데만 쓴다 */
+const AWAY_SHOW_MS = 30_000;
+/** 멈춘 지 이만큼 안에 그림이 틀어졌으면, 멈추기 전에 시킨 것이 늦게 된 것으로 본다 (ms) */
+const JUST_RESTED_MS = 500;
+/** 앱이 화면에 없는 동안 반복 구간의 끝이 가까우면 이만큼 자주 위치를 듣는다 (ms). 타이머가 멈춰 있어 소식으로 때를 안다 */
+const AWAY_NEAR_MS = 20;
 
 /**
  * @typedef {import("expo-video").VideoPlayer} VideoPlayer
@@ -39,7 +48,8 @@ const STOP_WAIT_MS = 300;
  *   loop: LoopRange,
  *   repeat: boolean,
  *   pausesItself: boolean,
- * }} MediaStart  pausesItself: 끄는 동안 재생기가 스스로 멈추는지 (안드로이드)
+ *   splitButtons: boolean,
+ * }} MediaStart  pausesItself: 끄는 동안 재생기가 스스로 멈추는지 · splitButtons: 이어폰 버튼을 재생기마다 따로 받는지 (둘 다 안드로이드)
  */
 
 /**
@@ -68,17 +78,32 @@ export function createMediaEngine(picture, start) {
   let waiting = null;
   /** 막대를 끄는 중 @type {{ resume: boolean, movedAt: number } | null} */
   let scrub = null;
-  /** @type {ReturnType<typeof setTimeout> | null} */
-  let loopTimer = null;
-  /** @type {ReturnType<typeof setTimeout> | null} */
-  let stopTimer = null;
-  /** 소리는 끝났고, 화면이 마지막 소리까지 가기를 기다리는 중 @type {ReturnType<typeof setTimeout> | null} */
-  let endTimer = null;
+  /** 앱이 화면에 없다 (다른 앱에 갔거나 화면을 껐다) */
+  let away = false;
+  /** 화면에 자리를 알린 때 */
+  let shownAt = 0;
+  /** 위치를 AWAY_NEAR_MS 마다 듣는 중 */
+  let near = false;
+  /** 마지막으로 멈춘 때 */
+  let restedAt = 0;
+
+  /** 반복 구간의 끝에 닿는 때 */
+  const turnAlarm = createAlarm(() => {
+    const range = activeLoop(state.loop, endMs());
+    if (range) turn(range);
+  });
+  /** 멈췄다는 소식이 온 지 STOP_WAIT_MS 가 지난 때 */
+  const stopAlarm = createAlarm(() => {
+    if (state.playing && !player.playing && !scrub && !endAlarm.waits() && player.status !== "loading") rest();
+  });
+  /** 소리는 이미 끝났고, 화면이 마지막 소리까지 가는 때 */
+  const endAlarm = createAlarm(finish);
 
   /** @param {Partial<MediaState>} part */
   function update(part) {
     const next = { ...state, ...part };
     if (/** @type {(keyof MediaState)[]} */ (Object.keys(part)).every((key) => state[key] === next[key])) return;
+    if (state.playing && !next.playing) restedAt = Date.now();
     state = next;
     listeners.forEach((fn) => fn());
   }
@@ -91,18 +116,24 @@ export function createMediaEngine(picture, start) {
   /** 지금 들리는 자리 */
   const heard = () => within(line.look(late(), state.rate).at);
 
-  function dropLoopTimer() {
-    if (loopTimer) clearTimeout(loopTimer);
-    loopTimer = null;
+  /** 화면에 지금 들리는 자리를 알린다 */
+  function show() {
+    const now = Date.now();
+    if (away && now - shownAt < AWAY_SHOW_MS) return;
+    shownAt = now;
+    ticker.set(heard());
   }
-  function dropStopTimer() {
-    if (stopTimer) clearTimeout(stopTimer);
-    stopTimer = null;
+
+  function dropAlarms() {
+    turnAlarm.drop();
+    endAlarm.drop();
   }
-  function dropTimers() {
-    dropLoopTimer();
-    if (endTimer) clearTimeout(endTimer);
-    endTimer = null;
+
+  /** @param {boolean} on */
+  function listenClosely(on) {
+    if (on === near) return;
+    near = on;
+    player.timeUpdateEventInterval = (on ? AWAY_NEAR_MS : TICK_MS) / 1000;
   }
 
   /** 구간 반복이 켜져 있으면 파일 전체 반복은 쉰다 */
@@ -112,7 +143,7 @@ export function createMediaEngine(picture, start) {
 
   /** 소리를 그 자리로 @param {number} at */
   function put(at) {
-    dropTimers();
+    dropAlarms();
     aim = { at, until: Date.now() + SETTLE_MS };
     waiting = at;
     player.currentTime = at / 1000;
@@ -131,15 +162,15 @@ export function createMediaEngine(picture, start) {
     line.note(within(range.end));
     put(range.start);
     line.turn(range.start);
-    ticker.set(heard());
+    show();
   }
 
   function play() {
-    dropStopTimer();
+    stopAlarm.drop();
     const at = loopStartPoint(ticker.get(), state.loop, endMs());
     if (at !== ticker.get()) seek(at);
     else {
-      dropTimers();
+      dropAlarms();
       waiting = at;
       line.start(at);
     }
@@ -151,8 +182,10 @@ export function createMediaEngine(picture, start) {
   function rest() {
     if (late()) seek(heard());
     else {
-      dropTimers();
-      line.start(ticker.get());
+      const at = within(line.last());
+      dropAlarms();
+      line.start(at);
+      ticker.set(at);
     }
     update({ playing: false });
   }
@@ -171,30 +204,37 @@ export function createMediaEngine(picture, start) {
 
   /** @param {boolean} on */
   function onPlaying(on) {
-    dropStopTimer();
+    stopAlarm.drop();
     if (on) {
+      endAlarm.drop();
       update({ playing: true });
       return;
     }
-    // 전화가 오거나 다른 앱이 소리를 가져가 멈춘 것만 멈춘 것으로 본다
-    stopTimer = setTimeout(() => {
-      stopTimer = null;
-      if (state.playing && !player.playing && !scrub && !endTimer && player.status !== "loading") rest();
-    }, STOP_WAIT_MS);
+    // 전화가 오거나, 다른 앱이 소리를 가져가거나, 잠금 화면에서 멈춘 것만 멈춘 것으로 본다
+    stopAlarm.set(STOP_WAIT_MS);
   }
 
   /** @param {number} ms */
   function onTime(ms) {
     // 조각난 mp4(화면 녹화 · 내려받은 영상)는 읽어 가면서 전체 길이를 안다
     learn(player.duration);
-    if (scrub || endTimer) return;
+    stopAlarm.check();
+    endAlarm.check();
+    turnAlarm.check();
+    const range = activeLoop(state.loop, endMs());
+    /** 반복 구간의 끝까지 남은 시간 (ms) */
+    const left = range ? (range.end - ms) / state.rate : Infinity;
+    // 다음 소식은 이미 지난 뒤에 온다
+    const soon = state.playing && left < TICK_MS * 1.5;
+    listenClosely(away && soon && left > 0);
+    if (scrub || endAlarm.waits()) return;
     if (aim) {
       if (Math.abs(ms - aim.at) > NEAR_MS && Date.now() < aim.until) return;
       aim = null;
     }
     if (!state.playing) {
       // 소리를 앞당겨 두었으면 멈춘 자리는 화면이 정한다
-      if (late()) return;
+      if (late() && Math.abs(ms - ticker.get()) < MOVED_MS) return;
       // 끝까지 간 뒤에는 전체 길이보다 조금 뒤를 말하기도 한다 (안드로이드)
       const at = within(ms);
       line.start(at);
@@ -208,20 +248,37 @@ export function createMediaEngine(picture, start) {
       if (ms > waiting && ms < waiting + NEAR_MS) line.note(waiting, (ms - waiting) / state.rate);
       waiting = null;
     }
-    const range = activeLoop(state.loop, endMs());
-    if (range) {
-      const left = (range.end - ms) / state.rate;
-      if (left <= 0) {
-        turn(range);
-        return;
-      }
-      // 다음 소식은 이미 지난 뒤에 온다 → 끝나는 때에 맞춰 돌아간다
-      if (left < TICK_MS * 1.5) loopTimer ??= setTimeout(() => turn(range), left);
+    if (range && left <= 0) {
+      turn(range);
+      return;
     }
-    // 전체 반복으로 처음으로 돌아갔다
+    if (soon && !turnAlarm.waits()) turnAlarm.set(left);
+    // 전체 반복으로 처음으로 돌아갔거나, 잠금 화면에서 앞으로 옮겼다
     if (ms < line.last() - NEAR_MS) line.turn(ms);
     line.note(ms);
-    ticker.set(heard());
+    show();
+  }
+
+  /**
+   * 소리를 따로 트는데 그림이 틀어졌다. 시킨 적이 없으면 이어폰의 재생 버튼이 소리 대신 그림에 닿은 것이다: 소리를 튼다.
+   * 그림에 닿은 멈춤 버튼은 그림이 따라오는 쪽(useVideoFollow)이 알아챈다
+   */
+  function onPicturePlay() {
+    // 자리를 물으면 앞서 시킨 일이 다 된 뒤에 답이 온다. 그때 멈춰 있으면 늦게 온 소식이다
+    void picture.currentTime;
+    if (!picture.playing) return;
+    if (!state.playing && Date.now() - restedAt > JUST_RESTED_MS) play();
+    // 볼 사람이 없으면 소리만 튼다
+    if (away || !state.playing) picture.pause();
+  }
+
+  /** 끝까지 다 틀었다 */
+  function finish() {
+    line.start(state.durationMs);
+    ticker.set(state.durationMs);
+    // 끝에 닿기만 한 재생기는 아직 트는 중으로 남아, 안드로이드에서 알림이 지워지지 않는다
+    player.pause();
+    update({ playing: false });
   }
 
   function onEnd() {
@@ -233,14 +290,8 @@ export function createMediaEngine(picture, start) {
     }
     aim = null;
     if (state.repeat) return;
-    dropTimers();
-    const finish = () => {
-      endTimer = null;
-      line.start(state.durationMs);
-      ticker.set(state.durationMs);
-      update({ playing: false });
-    };
-    if (late() > 0) endTimer = setTimeout(finish, late());
+    dropAlarms();
+    if (late() > 0) endAlarm.set(late());
     else finish();
   }
 
@@ -270,6 +321,7 @@ export function createMediaEngine(picture, start) {
       sound.preservesPitch = true;
       sound.playbackRate = state.rate;
       sound.timeUpdateEventInterval = TICK_MS / 1000;
+      near = false;
       applyRepeat();
       let fresh = true;
       /** @param {string} status */
@@ -293,10 +345,11 @@ export function createMediaEngine(picture, start) {
         sound.addListener("timeUpdate", (e) => onTime(e.currentTime * 1000)),
         sound.addListener("playToEnd", onEnd),
       ];
+      if (start.splitButtons && apart()) subs.push(picture.addListener("playingChange", (e) => e.isPlaying && onPicturePlay()));
       onStatus(sound.status);
       return () => {
-        dropTimers();
-        dropStopTimer();
+        dropAlarms();
+        stopAlarm.drop();
         subs.forEach((sub) => sub.remove());
       };
     },
@@ -311,9 +364,14 @@ export function createMediaEngine(picture, start) {
     setSync(ms) {
       sync = ms;
     },
+    /** 앱이 화면에 없는 동안에도 이어서 튼다. 다시 그려도 볼 사람이 없으니 자리는 드물게만 알린다 @param {boolean} on */
+    setAway(on) {
+      away = on;
+      if (!on && state.playing && !scrub) show();
+    },
 
     scrubStart() {
-      dropTimers();
+      dropAlarms();
       scrub = { resume: state.playing, movedAt: 0 };
       // 음원은 놓을 때 한 번만 옮긴다 (끄는 동안 계속 옮기면 소리가 끊긴다)
       if (!start.video) return;
@@ -345,24 +403,24 @@ export function createMediaEngine(picture, start) {
     /** @param {number} next */
     setRate(next) {
       const rate = clampRate(next);
-      dropLoopTimer();
+      turnAlarm.drop();
       player.playbackRate = rate;
       update({ rate });
     },
     /** @param {"start" | "end"} which */
     setLoopPoint(which) {
-      dropLoopTimer();
+      turnAlarm.drop();
       update({ loop: withLoopPoint(state.loop, which, ticker.get()) });
       applyRepeat();
     },
     /** @param {boolean} on */
     setLoopOn(on) {
-      dropLoopTimer();
+      turnAlarm.drop();
       update({ loop: withLoopOn(state.loop, on) });
       applyRepeat();
     },
     clearLoop() {
-      dropLoopTimer();
+      turnAlarm.drop();
       update({ loop: NO_LOOP });
       applyRepeat();
     },
