@@ -1,14 +1,18 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useDeferredValue, useState } from "react";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useDeferredValue, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useAuth } from "@/lib/account/AuthContext";
 import { peekCloudSummary } from "@/lib/cloud/cloudList";
 import { useLeave } from "@/lib/hooks/useLeave";
 import { peekSummary } from "@/lib/storage/choreoShelf";
-import type { ChoreoSummary } from "@/model/choreoShelf";
+import { colors } from "@/lib/theme";
+import { buildPreview, type ChoreoSummary } from "@/model/choreoShelf";
 import { isCloudId } from "@/model/cloudDraft";
 import { Editor } from "./Editor";
+import { BarTitle } from "./EditorHeader";
 import { useCloudOpening, useDeviceOpening, type Opening } from "./hooks/useOpening";
-import { OpeningView, ProblemView } from "./OpeningView";
+import { OpeningCover } from "./opening/OpeningCover";
+import { ProblemView } from "./opening/ProblemView";
 import type { EditorMode } from "./types";
 
 type Target = { id: string; mode: EditorMode };
@@ -44,8 +48,11 @@ type GateProps = Target & {
 function Gate({ id, mode, opening, summary, onRetry, onLost }: GateProps) {
   const router = useRouter();
   const leave = useLeave();
-  // 편집기는 그릴 것이 많다: 누르자마자 가벼운 화면으로 넘어가고, 편집기는 이어서 그린다
+  // 편집기는 그릴 것이 많다: 누르자마자 가벼운 화면으로 넘어가고, 편집기는 그 아래에서 이어서 그린다
   const settled = useDeferredValue(true, false);
+  const opened = opening.phase === "ready" ? opening.opened : null;
+  // 이미 읽어 두었으면 그 대형으로, 아니면 목록에 보이던 것으로. 여는 사이에 그림이 바뀌지 않게 처음 것을 쓴다
+  const [preview] = useState(() => (opened ? buildPreview(opened.doc) : (summary?.preview ?? null)));
   if (opening.phase === "signin") {
     return <ProblemView text="로그인이 필요한 대형이에요" button="로그인" onPress={() => router.push("/login")} />;
   }
@@ -53,6 +60,25 @@ function Gate({ id, mode, opening, summary, onRetry, onLost }: GateProps) {
     const { problem, again } = opening;
     return <ProblemView text={problem} button={again ? "다시 불러오기" : "목록으로"} onPress={again ? onRetry : leave} />;
   }
-  if (opening.phase === "ready" && settled) return <Editor id={id} initialMode={mode} opened={opening.opened} onLost={onLost} />;
-  return <OpeningView summary={summary} mode={mode} waiting={opening.phase === "loading"} />;
+  const drawn = opened != null && settled;
+  return (
+    <View style={styles.screen}>
+      {drawn ? (
+        <Editor id={id} initialMode={mode} opened={opened} onLost={onLost} />
+      ) : (
+        <OpeningBar title={opened?.doc.title ?? summary?.title ?? ""} />
+      )}
+      <OpeningCover preview={preview} mode={mode} waiting={!opened} drawn={drawn} />
+    </View>
+  );
 }
+
+/** 여는 동안의 위 막대. 편집기가 뜨면 EditorBar 가 이어받는다 */
+function OpeningBar({ title }: { title: string }) {
+  const options = useMemo(() => ({ gestureEnabled: false, headerTitle: () => <BarTitle title={title} /> }), [title]);
+  return <Stack.Screen options={options} />;
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+});

@@ -25,6 +25,14 @@ describe("기기 대형 목록", () => {
     assert.equal("dancers" in summary, false);
   });
 
+  it("네모 하나로 그릴 수 없는 무대는 나머지 모양도 담는다", () => {
+    const doc = item("local_a", 1);
+    assert.equal("extra" in summarize(doc).preview, false);
+    const thrust = { width: 4, depth: 2, offset: 0 };
+    const stage = { ...doc.stage, front: 1.5, left: 0, thrust, grid: 0.5 };
+    assert.deepEqual(summarize({ ...doc, stage }).preview.extra, { front: 1.5, thrust, grid: 0.5 });
+  });
+
   it("표가 없거나 깨졌으면 빈 표로 본다", () => {
     for (const raw of [null, "", "{깨짐", "3", '{"a":1}']) assert.deepEqual(parseIndex(raw), []);
     const good = summarize(item("local_a", 1));

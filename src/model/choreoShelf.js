@@ -6,8 +6,8 @@ import { totalDurationMs } from "./formationModel.js";
  * 표는 빨리 열기 위한 것이라, 없거나 어긋나면 저장된 대형을 보고 맞춘다.
  *
  * @typedef {{ x: number, y: number }} Spot
- * @typedef {{ w: number, h: number, dots: (Spot & { c: string | null, to?: Spot | null })[] }} Preview
- *   to: 다음 대형에서 설 자리
+ * @typedef {{ w: number, h: number, extra?: Partial<import("./types").StageSpec>, dots: (Spot & { c: string | null, to?: Spot | null })[] }} Preview
+ *   to: 다음 대형에서 설 자리 · extra: 네모 하나로 그릴 수 없는 무대의 나머지 모양 (예전에 저장한 표에는 없다)
  * @typedef {object} ChoreoSummary
  * @property {string} _id
  * @property {string} title
@@ -26,18 +26,26 @@ const parse = (raw) => {
   }
 };
 
+/** 무대 아래 공간(앞 · 뒤 · 좌 · 우) · 돌출 무대 · 1m 가 아닌 격자가 있을 때만 (웹 choreoSummary.js 와 같다) */
+function shapeOf(stage) {
+  const parts = ["front", "back", "left", "right", "thrust"].filter((part) => stage?.[part]);
+  const extra = Object.fromEntries(parts.map((part) => [part, stage[part]]));
+  if (stage?.grid && stage.grid !== 1) extra.grid = stage.grid;
+  return Object.keys(extra).length ? { extra } : {};
+}
+
 /**
  * 첫 대형의 자리와 다음 대형으로 가는 곳
  * @returns {Preview}
  */
-function buildPreview({ stage, dancers, formations }) {
+export function buildPreview({ stage, dancers, formations }) {
   const [first, next] = formations;
   const colorById = new Map(dancers.map((d) => [d.id, d.color]));
   const dots = Object.entries(first?.positions ?? {}).map(([id, p]) => {
     const to = next?.positions[id];
     return { x: p.x, y: p.y, c: colorById.get(id) ?? null, to: to ? { x: to.x, y: to.y } : null };
   });
-  return { w: stage?.width || 10, h: stage?.depth || 8, dots };
+  return { w: stage?.width || 10, h: stage?.depth || 8, ...shapeOf(stage), dots };
 }
 
 /**
