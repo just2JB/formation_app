@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Stack, useLocalSearchParams, type Href } from "expo-router";
+import { Stack, useLocalSearchParams, useNavigation, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { ActivityIndicator, AppState, BackHandler, Image, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent } from "react-native";
@@ -8,31 +8,47 @@ import { TrackDecoder } from "@/components/TrackDecoder";
 import { VideoPicture, type VideoPictureRef } from "@/components/VideoPicture";
 import { tell } from "@/lib/dialogs";
 import { useEditorLayout } from "@/lib/hooks/useEditorLayout";
+import { useEvent } from "@/lib/hooks/useEvent";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
 import { useLeave } from "@/lib/hooks/useLeave";
+import { useSlow } from "@/lib/hooks/useSlow";
 import { PLAYS_AWAY } from "@/lib/media/playAway";
 import { useAwake } from "@/lib/media/useAwake";
+import { HIDDEN_PX } from "@/lib/media/useVideoFile";
 import { loadPlayer, patchPlayerItem, removePlayerItems, usePlayerItem, type PlayerItem } from "@/lib/storage/playerShelf";
+import { SETTINGS, savedSetting, useSavedSetting } from "@/lib/storage/useSavedSetting";
 import { colors } from "@/lib/theme";
+import { REPEAT, besideInQueue, nextRepeat } from "@/model/playerQueue";
 import { PlayerControls } from "./PlayerControls";
 import { BigTime, SeekBar } from "./SeekBar";
 import { SoundPlayer } from "./SoundPlayer";
 import type { Tool } from "./ToolStrip";
 import { useMediaMenu } from "./useMediaMenu";
 import { useMediaPlayer } from "./useMediaPlayer";
+import { useQueue, type Queue } from "./useQueue";
 import { useWave } from "./useWave";
 
 const PLAYER = "/player" as Href;
 /** 영상 위에 겹친 버튼을 보여 주는 시간 */
 const SHOW_MS = 3500;
+/** 금방 열리면 여는 중이라고 보이지 않는다 */
+const SLOW_MS = 300;
+/** 그림이 나왔다는 소식이 없어도 이만큼 지나면 덮어 둔 장면을 걷는다 */
+const COVER_MS = 1000;
+/** 이만큼 튼 뒤에 누른 이전은 이 파일의 처음으로 간다 */
+const RESTART_MS = 3000;
 const BAR_H = 52;
 const PANEL_MAX = 720;
 
-/** 영상 · 음원 하나를 트는 화면 */
+/** 영상 · 음원을 트는 화면. id: 연 파일 · now: 거기서 이어서 넘어간 파일 */
 export function PlayerScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, now } = useLocalSearchParams<{ id: string; now?: string }>();
+  // 이 화면의 주소만 고친다: 다른 화면이 위에 떠 있을 때도 넘어간다
+  const navigation = useNavigation<{ setParams: (params: { now: string }) => void }>();
   const leave = useLeave(PLAYER);
-  const item = usePlayerItem(id);
+  const item = usePlayerItem(now ?? id);
+  const queue = useQueue(id, now ?? id);
+  const go = useCallback((next: string) => navigation.setParams({ now: next }), [navigation]);
   const missing = useEffectEvent(() => {
     tell("파일을 찾지 못했어요.");
     leave();
@@ -46,12 +62,37 @@ export function PlayerScreen() {
       alive = false;
     };
   }, [id]);
-  return item ? <Player key={item.id} item={item} leave={leave} /> : null;
+  return item ? <Player item={item} opened={now == null} queue={queue} onGo={go} leave={leave} /> : null;
 }
 
-function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
-  const media = useMediaPlayer(item);
-  const { player, onPlaced, ticker, clock, status, playing, durationMs, rate, loop, repeat, toggle, split } = media;
+type Props = {
+  item: PlayerItem;
+  /** 목록이나 다른 앱에서 연 파일인지. 아니면 앞 파일에 이어서 튼다 */
+  opened: boolean;
+  queue: Queue;
+  /** 다른 파일로 넘어간다 */
+  onGo: (id: string) => void;
+  leave: () => void;
+};
+
+/** 파일이 바뀌어도 이 화면과 재생기는 그대로 둔다 (useMediaPlayer) */
+function Player({ item, opened, queue, onGo, leave }: Props) {
+  const { id } = item;
+  const next = besideInQueue(queue.ids, id, 1);
+  const prev = besideInQueue(queue.ids, id, -1);
+  const [repeat, setRepeat] = useSavedSetting(SETTINGS.playerRepeat);
+  const all = repeat === REPEAT.all;
+  const media = useMediaPlayer(item, {
+    opened,
+    again: repeat === REPEAT.one || (all && next == null),
+    onEnd: () => {
+      if (!all || next == null) return false;
+      onGo(next);
+      return true;
+    },
+  });
+  const { player, onPlaced, ticker, status, playing, durationMs, toggle, seek, split, keep } = media;
+  const slow = useSlow(status === "loading", SLOW_MS);
   const wave = useWave(item, status === "ready", durationMs);
   // 음원은 화면이 꺼져도 이어지므로 붙들어 두지 않는다
   useAwake(playing && (item.video || !PLAYS_AWAY));
@@ -59,19 +100,20 @@ function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
   const { height } = useWindowDimensions();
   const { land, wide } = useEditorLayout();
   const insets = useBarInsets();
-  const [mirror, setMirror] = useState(item.mirror);
+  const { mirror } = item;
   const removed = useRef(false);
   const menu = useMediaMenu({
     onRemove: () => {
       removed.current = true;
       leave();
       // 화면이 닫혀 재생기가 파일을 놓은 뒤에 지운다
-      setTimeout(() => void removePlayerItems([item.id]).catch(() => {}), 600);
+      setTimeout(() => void removePlayerItems([id]).catch(() => {}), 600);
     },
   });
 
   /* ───────── 전체 화면: 영상 위에 버튼을 겹치고, 재생 중에는 저절로 숨긴다 ───────── */
-  const [full, setFull] = useState(false);
+  const [wantsFull, setFull] = useState(false);
+  const full = wantsFull && item.video;
   const over = item.video && (full || land);
   const low = height <= 500;
   const [shown, setShown] = useState(true);
@@ -114,49 +156,63 @@ function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
   const [tool, setTool] = useState<Tool | null>(null);
   const { prepare } = split;
   const onTool = useCallback(
-    (next: Tool) => {
-      if (next === "sync") prepare();
-      setTool((now) => (now === next ? null : next));
+    (one: Tool) => {
+      if (one === "sync") prepare();
+      setTool((now) => (now === one ? null : one));
     },
     [prepare],
   );
 
   /* ───────── 두고 간 자리와 설정을 남긴다 ───────── */
-  const save = useEffectEvent(() => {
+  const save = useCallback(() => {
     if (removed.current) return;
-    void patchPlayerItem(item.id, { atMs: clock.now(), rate, loop, repeat, mirror, durationMs, openedAt: Date.now() }).catch(() => {});
-  });
+    // 이어서 튼 파일은 연 것으로 치지 않는다: 최근에 연 순서로 놓인 목록이 뒤섞인다
+    void patchPlayerItem(id, { ...keep(), ...(opened && { openedAt: Date.now() }) }).catch(() => {});
+  }, [id, keep, opened]);
+  // 다른 파일로 넘어가거나 화면을 나갈 때
+  useEffect(() => save, [save]);
   useEffect(() => {
     if (!playing) save();
-  }, [playing]);
+  }, [playing, save]);
   useEffect(() => {
     const sub = AppState.addEventListener("change", (now) => {
       if (now !== "active") save();
     });
-    return () => {
-      sub.remove();
-      save();
-    };
-  }, []);
+    return () => sub.remove();
+  }, [save]);
   // 화면에 없는 동안 앱이 닫혀도 자리를 잃지 않게, 그사이에 가끔 오는 소식마다 남긴다
   useEffect(
     () =>
       ticker.subscribe(() => {
         if (AppState.currentState === "background") save();
       }),
-    [ticker],
+    [save, ticker],
   );
 
+  /* ───────── 폴더 전체 반복: 열 수 없는 파일은 건너뛴다 ───────── */
+  const broken = useRef(new Set<string>());
+  const passBroken = useEffectEvent(() => {
+    broken.current.add(id);
+    // 모두 열 수 없으면 그만둔다
+    if (!opened && all && next != null && broken.current.size < queue.ids.length) onGo(next);
+  });
+  useEffect(() => {
+    if (status === "ready") broken.current.clear();
+    if (status === "error") passBroken();
+  }, [status]);
+
+  /* ───────── 그림 ───────── */
   const view = useRef<VideoPictureRef>(null);
-  const [drawn, setDrawn] = useState(false);
-  const onFirstFrame = useCallback(() => {
-    setDrawn(true);
+  /** 그림이 나온 파일 */
+  const [drawn, setDrawn] = useState<string | null>(null);
+  const settled = useSlow(status === "ready", COVER_MS);
+  const covered = item.thumbUri != null && drawn !== id && !settled;
+  const onFirstFrame = useEvent(() => {
+    setDrawn(id);
     if (Platform.OS !== "web") return;
     const el = (view.current as unknown as { nativeRef?: { current?: HTMLVideoElement | null } } | null)?.nativeRef?.current;
-    if (el?.videoWidth) void patchPlayerItem(item.id, { aspect: el.videoWidth / el.videoHeight });
-  }, [item.id]);
-
-  const picture = <VideoPicture ref={view} player={player} onPlaced={onPlaced} onFirstFrame={onFirstFrame} />;
+    if (el?.videoWidth) void patchPlayerItem(id, { aspect: el.videoWidth / el.videoHeight });
+  });
 
   const failed = status === "error";
   const side = { paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right };
@@ -172,10 +228,23 @@ function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
     <View style={[styles.panel, side, { paddingBottom: (low ? 4 : 12) + insets.bottom }]}>
       <PlayerControls
         media={media}
+        dim={slow || failed}
         low={low}
         tool={tool}
         onTool={onTool}
-        video={item.video ? { mirror, onMirror: () => setMirror((on) => !on), full, onFull: land && !full ? null : toggleFull } : null}
+        repeat={{ mode: repeat, inFolder: queue.inFolder }}
+        // 화면을 다시 그리기 전에 또 눌러도 한 칸씩 넘어간다
+        onRepeat={() => setRepeat(nextRepeat(savedSetting(SETTINGS.playerRepeat)))}
+        beside={
+          prev != null && next != null
+            ? { onPrev: () => (ticker.get() > RESTART_MS ? seek(0) : onGo(prev)), onNext: () => onGo(next) }
+            : null
+        }
+        video={
+          item.video
+            ? { mirror, onMirror: () => void patchPlayerItem(id, { mirror: !mirror }), full, onFull: land && !full ? null : toggleFull }
+            : null
+        }
       />
     </View>
   );
@@ -187,29 +256,24 @@ function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
       <View style={styles.fill} onStartShouldSetResponderCapture={onTouch}>
         {over ? null : bar}
         <View style={styles.fill}>
-          {item.video ? (
-            <Pressable
-              style={styles.video}
-              onPress={() => (over ? setShown(!visible) : toggle())}
-              disabled={failed}
-              accessibilityLabel={over ? (visible ? "버튼 숨기기" : "버튼 보이기") : playing ? "멈춤" : "재생"}
-            >
-              <View style={[StyleSheet.absoluteFill, mirror && styles.mirror]} pointerEvents="none">
-                {picture}
-                {/* 영상이 열리기 전까지 목록에서 보던 장면을 그대로 둔다 */}
-                {item.thumbUri && !drawn ? <Image source={{ uri: item.thumbUri }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
-              </View>
-            </Pressable>
-          ) : (
+          {/* 음원도 같은 재생기를 쓴다. 웹 빌드는 화면에 있어야 소리가 나고, 다음 파일이 영상이면 여기에 그대로 나온다 */}
+          <Pressable
+            style={item.video ? styles.video : styles.hidden}
+            onPress={() => (over ? setShown(!visible) : toggle())}
+            disabled={failed || !item.video}
+            accessible={item.video}
+            accessibilityLabel={over ? (visible ? "버튼 숨기기" : "버튼 보이기") : playing ? "멈춤" : "재생"}
+          >
+            <View style={[StyleSheet.absoluteFill, mirror && styles.mirror]} pointerEvents="none">
+              <VideoPicture ref={view} player={player} onPlaced={onPlaced} onFirstFrame={onFirstFrame} />
+              {/* 영상이 열리기 전까지 목록에서 보던 장면을 그대로 둔다 */}
+              {covered ? <Image source={{ uri: item.thumbUri! }} style={StyleSheet.absoluteFill} resizeMode="contain" fadeDuration={0} /> : null}
+            </View>
+          </Pressable>
+          {item.video || failed ? null : (
             <View style={styles.song}>
-              {/* 음원도 같은 재생기를 쓴다. 웹 빌드는 화면에 있어야 소리가 난다 */}
-              <View style={styles.hidden}>{picture}</View>
-              {failed ? null : (
-                <>
-                  <BigTime media={media} />
-                  <SeekBar media={media} waveHeight={low ? 80 : 168} wave={wave} />
-                </>
-              )}
+              <BigTime media={media} />
+              <SeekBar media={media} waveHeight={low ? 80 : 168} wave={wave} />
             </View>
           )}
           {failed ? (
@@ -218,7 +282,7 @@ function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
                 이 파일은 재생할 수 없어요.
               </Text>
             </View>
-          ) : status === "loading" ? (
+          ) : slow ? (
             <ActivityIndicator style={[StyleSheet.absoluteFill, styles.pass]} color={colors.text} />
           ) : null}
         </View>
@@ -232,7 +296,7 @@ function Player({ item, leave }: { item: PlayerItem; leave: () => void }) {
         ) : null}
       </View>
 
-      {item.video && split.needed ? <SoundPlayer source={media.source} onOpen={split.onOpen} /> : null}
+      {split.needed ? <SoundPlayer source={media.source} onOpen={split.onOpen} /> : null}
       {/* 음원에서 파형을 뽑는 숨은 칸 (일감이 있을 때만 뜬다) */}
       <TrackDecoder />
       {menu.element}
@@ -264,7 +328,7 @@ const styles = StyleSheet.create({
   icon: { width: 48, height: BAR_H, alignItems: "center", justifyContent: "center" },
   name: { flex: 1, minWidth: 0, color: colors.text, fontSize: 16, fontWeight: "600", textAlign: "center" },
   video: { ...StyleSheet.absoluteFill, backgroundColor: "#000" },
-  hidden: { position: "absolute", width: 1, height: 1, opacity: 0 },
+  hidden: { position: "absolute", width: HIDDEN_PX, height: HIDDEN_PX, opacity: 0 },
   pass: { pointerEvents: "none" },
   mirror: { transform: [{ scaleX: -1 }] },
   failed: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", padding: 24, pointerEvents: "none" },

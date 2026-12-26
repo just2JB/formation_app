@@ -113,7 +113,7 @@ export function SeekBar({ media, waveHeight = 0, wave = null }: Props) {
         </View>
       ) : (
         <View style={[styles.track, styles.pass]}>
-          <Animated.View style={[styles.fill, { transform: [{ translateX: along(pos, -width, 0) }] }]} />
+          {width > 0 ? <Animated.View style={[styles.fill, { transform: [{ translateX: along(pos, -width, 0) }] }]} /> : null}
         </View>
       )}
       {known && loop.start != null && loop.end != null ? (

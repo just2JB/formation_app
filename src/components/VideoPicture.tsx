@@ -1,14 +1,14 @@
 import { VideoView, type VideoPlayer } from "expo-video";
 import { memo, type ComponentRef, type Ref } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, type LayoutChangeEvent } from "react-native";
 
 export type VideoPictureRef = ComponentRef<typeof VideoView>;
 
 type Props = {
   ref?: Ref<VideoPictureRef>;
   player: VideoPlayer;
-  /** 자리를 잡았을 때 */
-  onPlaced?: () => void;
+  /** 자리를 잡았을 때 · 크기가 바뀌었을 때 */
+  onPlaced?: (e: LayoutChangeEvent) => void;
   onFirstFrame?: () => void;
 };
 

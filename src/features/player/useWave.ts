@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { loadTrack } from "@/lib/media/trackAnalysis";
 import { patchPlayerItem, type PlayerItem } from "@/lib/storage/playerShelf";
 import { packWave } from "@/model/playerItem";
@@ -11,25 +11,18 @@ const MAX_BYTES = 40 * 1024 * 1024;
 
 /** 음원의 파형. 한 번 뽑으면 목록에 남겨 다음부터 바로 보인다. 못 뽑아도 재생은 된다 */
 export function useWave(item: PlayerItem, ready: boolean, durationMs: number): number[] | null {
-  const [wave, setWave] = useState(item.wave);
-  const wanted = !item.video && !wave && ready && durationMs > 0 && durationMs <= MAX_MS && item.bytes <= MAX_BYTES;
+  const wanted = !item.video && !item.wave && ready && durationMs > 0 && durationMs <= MAX_MS && item.bytes <= MAX_BYTES;
   useEffect(() => {
     if (!wanted) return undefined;
-    let alive = true;
     const timer = setTimeout(() => {
       loadTrack(item.uri)
         .then((track) => {
-          const next = packWave(track.peaks);
-          if (!next) return;
-          void patchPlayerItem(item.id, { wave: next });
-          if (alive) setWave(next);
+          const wave = packWave(track.peaks);
+          if (wave) void patchPlayerItem(item.id, { wave });
         })
         .catch(() => {});
     }, WAIT_MS);
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
   }, [item.id, item.uri, wanted]);
-  return wave;
+  return item.wave;
 }

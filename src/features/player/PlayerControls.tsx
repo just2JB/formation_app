@@ -4,39 +4,54 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { G, Path, Text as SvgText } from "react-native-svg";
 import { colors } from "@/lib/theme";
 import { formatRate } from "@/model/formationModel";
+import { REPEAT } from "@/model/playerQueue";
 import { syncText } from "@/model/soundSync";
+import { RangeIcon, RepeatIcon } from "./RepeatIcon";
 import { PlayTime, SeekBar } from "./SeekBar";
 import { ToolStrip, type Tool } from "./ToolStrip";
 import type { MediaPlayer } from "./useMediaPlayer";
 
 const SKIP_SEC = 5;
 
+/** 앞뒤 파일로 넘어가기 */
+type Beside = { onPrev: () => void; onNext: () => void };
+/** 반복 방법 (REPEAT). inFolder: 폴더 안의 파일이면 그 폴더 안에서 되풀이한다 */
+type Repeat = { mode: number; inFolder: boolean };
+
 type Props = {
   media: MediaPlayer;
+  /** 재생 버튼을 흐리게: 여는 데 오래 걸리거나 열 수 없는 파일 */
+  dim: boolean;
   /** 낮은 화면: 버튼을 한 줄에 */
   low: boolean;
   /** 펼쳐 둔 배속 · 구간 반복 · 소리 싱크 */
   tool: Tool | null;
   onTool: (tool: Tool) => void;
+  repeat: Repeat;
+  /** 다음 반복 방법으로 */
+  onRepeat: () => void;
+  /** 넘어갈 파일이 없으면 null */
+  beside: Beside | null;
   /** 영상만: 좌우 반전 · 전체 화면. 전체 화면으로 바꿀 수 없으면 onFull 이 null */
   video: { mirror: boolean; onMirror: () => void; full: boolean; onFull: (() => void) | null } | null;
 };
 
 /** 재생 위치(영상) · 재생 버튼 · 재생 설정. 음원의 위치는 화면 가운데의 파형이 맡는다 */
-export function PlayerControls({ media, low, tool, onTool, video }: Props) {
-  const { rate, loop, repeat, sync } = media;
+export function PlayerControls({ media, dim, low, tool, onTool, repeat, onRepeat, beside, video }: Props) {
+  const { rate, loop, sync } = media;
+  const repeated = repeatText(repeat);
   const options = [
     <Option key="rate" label="배속" on={rate !== 1} value={formatRate(rate)} open={tool === "rate"} onPress={() => onTool("rate")}>
       <Text style={styles.rate}>{formatRate(rate)}</Text>
     </Option>,
     <Option key="loop" label="구간 반복" on={loop.on} value={loop.on ? "켜짐" : "꺼짐"} tone={colors.loop} open={tool === "loop"} onPress={() => onTool("loop")}>
-      <Ionicons name="repeat" size={ICON} color={loop.on ? colors.loop : colors.text} />
+      <RangeIcon size={ICON + 1} color={loop.on ? colors.loop : colors.text} />
     </Option>,
     <Option key="sync" label="소리 싱크" on={sync !== 0} value={syncText(sync)} open={tool === "sync"} onPress={() => onTool("sync")}>
       <Ionicons name="headset-outline" size={ICON} color={colors.text} />
     </Option>,
-    <Option key="repeat" label="전체 반복" on={repeat} value={repeat ? "켜짐" : "꺼짐"} onPress={() => media.setRepeat(!repeat)}>
-      <Ionicons name="infinite" size={ICON} color={colors.text} />
+    <Option key="repeat" label={repeated.label} say={repeated.say} on={repeat.mode !== REPEAT.off} onPress={onRepeat}>
+      <RepeatIcon mode={repeat.mode} size={ICON + 2} color={colors.text} />
     </Option>,
   ];
   if (video) {
@@ -54,10 +69,11 @@ export function PlayerControls({ media, low, tool, onTool, video }: Props) {
     );
   }
   const half = Math.ceil(options.length / 2);
+  const strip = tool ? <ToolStrip tool={tool} media={media} /> : null;
 
   return low ? (
     <View>
-      {tool ? <ToolStrip tool={tool} media={media} /> : null}
+      {strip}
       {video ? (
         <View style={styles.lowSeek}>
           <PlayTime media={media} side="now" />
@@ -69,13 +85,13 @@ export function PlayerControls({ media, low, tool, onTool, video }: Props) {
       ) : null}
       <View style={styles.lowRow}>
         <View style={styles.lowSide}>{options.slice(0, half)}</View>
-        <Transport media={media} size={52} />
+        <Transport media={media} dim={dim} beside={beside} size={52} />
         <View style={styles.lowSide}>{options.slice(half)}</View>
       </View>
     </View>
   ) : (
     <View>
-      {tool ? <ToolStrip tool={tool} media={media} /> : null}
+      {strip}
       {video ? (
         <>
           <SeekBar media={media} />
@@ -85,20 +101,28 @@ export function PlayerControls({ media, low, tool, onTool, video }: Props) {
           </View>
         </>
       ) : null}
-      <Transport media={media} size={68} />
+      <Transport media={media} dim={dim} beside={beside} size={68} />
       <View style={styles.options}>{options}</View>
     </View>
   );
 }
 
-function Transport({ media, size }: { media: MediaPlayer; size: number }) {
+/** 지금의 반복 방법. label: 타일에 적는 말, say: 화면 읽기에서 읽는 말 */
+function repeatText({ mode, inFolder }: Repeat) {
+  if (mode === REPEAT.off) return { label: "반복", say: "반복 꺼짐" };
+  if (mode === REPEAT.one) return { label: "1곡 반복", say: "1곡 반복" };
+  return inFolder ? { label: "폴더 반복", say: "폴더 반복" } : { label: "전체 반복", say: "전체 반복" };
+}
+
+function Transport({ media, dim, beside, size }: Pick<Props, "media" | "dim" | "beside"> & { size: number }) {
   const { playing, status, toggle, seekBy } = media;
   const locked = status !== "ready";
   return (
-    <View style={[styles.transport, { height: size, gap: size * 0.4 }]}>
-      <Skip back onPress={() => seekBy(-SKIP_SEC * 1000)} disabled={locked} />
+    <View style={[styles.transport, { height: size, gap: size * (beside ? 0.16 : 0.4) }]}>
+      {beside ? <Move back onPress={beside.onPrev} /> : null}
+      <Skip back onPress={() => seekBy(-SKIP_SEC * 1000)} disabled={locked} dim={dim} />
       <Pressable
-        style={({ pressed }) => [styles.play, { width: size, height: size, borderRadius: size / 2 }, (pressed || locked) && styles.dim]}
+        style={({ pressed }) => [styles.play, { width: size, height: size, borderRadius: size / 2 }, (pressed || dim) && styles.dim]}
         onPress={toggle}
         disabled={locked}
         accessibilityRole="button"
@@ -106,18 +130,33 @@ function Transport({ media, size }: { media: MediaPlayer; size: number }) {
       >
         <Ionicons name={playing ? "pause" : "play"} size={size * 0.46} color={colors.bg} style={playing ? undefined : { marginLeft: size * 0.05 }} />
       </Pressable>
-      <Skip onPress={() => seekBy(SKIP_SEC * 1000)} disabled={locked} />
+      <Skip onPress={() => seekBy(SKIP_SEC * 1000)} disabled={locked} dim={dim} />
+      {beside ? <Move onPress={beside.onNext} /> : null}
     </View>
   );
 }
 
-function Skip({ back = false, disabled, onPress }: { back?: boolean; disabled: boolean; onPress: () => void }) {
+/** 앞뒤 파일로 */
+function Move({ back = false, onPress }: { back?: boolean; onPress: () => void }) {
   return (
     <Pressable
-      style={({ pressed }) => [styles.skip, (pressed || disabled) && styles.dim]}
+      style={({ pressed }) => [styles.skip, pressed && styles.dim]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={back ? "이전 파일" : "다음 파일"}
+    >
+      <Ionicons name={back ? "play-skip-back" : "play-skip-forward"} size={22} color={colors.text} />
+    </Pressable>
+  );
+}
+
+function Skip({ back = false, disabled, dim, onPress }: { back?: boolean; disabled: boolean; dim: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.skip, (pressed || dim) && styles.dim]}
       onPress={onPress}
       disabled={disabled}
-      hitSlop={6}
+      hitSlop={4}
       accessibilityRole="button"
       accessibilityLabel={back ? `${SKIP_SEC}초 뒤로` : `${SKIP_SEC}초 앞으로`}
     >
@@ -140,6 +179,8 @@ type OptionProps = {
   on?: boolean;
   /** 화면 읽기에서 읽을 지금 값 */
   value?: string;
+  /** 누를 때마다 바뀌는 버튼: 화면 읽기에서 label 대신 읽고, 바뀌면 다시 읽는다 */
+  say?: string;
   tone?: string;
   /** 위에 줄을 펼치는 버튼: 펼쳐져 있는지 */
   open?: boolean;
@@ -147,13 +188,14 @@ type OptionProps = {
   children: ReactNode;
 };
 
-function Option({ label, on = false, value, tone, open, onPress, children }: OptionProps) {
+function Option({ label, on = false, value, say, tone, open, onPress, children }: OptionProps) {
   return (
     <Pressable
       style={({ pressed }) => [styles.option, pressed && styles.dim]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={value ? `${label} ${value}` : label}
+      accessibilityLabel={say ?? (value ? `${label} ${value}` : label)}
+      accessibilityLiveRegion={say ? "polite" : undefined}
       accessibilityState={{ selected: on, expanded: open }}
     >
       <View style={[styles.mark, on && (tone ? styles.markLoop : styles.markOn), open && styles.markOpen]}>{children}</View>

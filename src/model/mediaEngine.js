@@ -1,6 +1,6 @@
 import { createAlarm } from "./alarm.js";
 import { clampRate } from "./formationModel.js";
-import { NO_LOOP, activeLoop, loopStartPoint, withLoopOn, withLoopPoint } from "./loop.js";
+import { NEAR_END_MS, NO_LOOP, activeLoop, loopStartPoint, withLoopOn, withLoopPoint } from "./loop.js";
 import { createHeardLine } from "./soundSync.js";
 import { createTicker } from "./ticker.js";
 
@@ -47,9 +47,11 @@ const AWAY_NEAR_MS = 20;
  *   rate: number,
  *   loop: LoopRange,
  *   repeat: boolean,
+ *   playing: boolean,
  *   pausesItself: boolean,
  *   splitButtons: boolean,
- * }} MediaStart  pausesItself: 끄는 동안 재생기가 스스로 멈추는지 · splitButtons: 이어폰 버튼을 재생기마다 따로 받는지 (둘 다 안드로이드)
+ * }} MediaStart  playing: 앞 파일에 이어서 트는 중인지 · pausesItself: 끄는 동안 재생기가 스스로 멈추는지 ·
+ *   splitButtons: 이어폰 버튼을 재생기마다 따로 받는지 (둘 다 안드로이드)
  */
 
 /**
@@ -61,11 +63,13 @@ export function createMediaEngine(picture, start) {
   const line = createHeardLine(() => Date.now());
   line.start(start.atMs);
   /** @type {MediaState} */
-  let state = { status: "loading", playing: false, durationMs: start.durationMs, rate: start.rate, loop: start.loop, repeat: start.repeat };
+  let state = { status: "loading", playing: start.playing, durationMs: start.durationMs, rate: start.rate, loop: start.loop, repeat: start.repeat };
   /** @type {Set<() => void>} */
   const listeners = new Set();
   /** 소리를 내는 재생기 */
   let player = picture;
+  /** 그 재생기의 소식을 듣는 중 */
+  let attached = false;
   /** 그림은 clock 을 보고 따로 따라온다 */
   const apart = () => player !== picture;
   /** 소리 싱크 (ms) */
@@ -86,6 +90,8 @@ export function createMediaEngine(picture, start) {
   let near = false;
   /** 마지막으로 멈춘 때 */
   let restedAt = 0;
+  /** 다 틀었을 때 이어서 틀 파일로 넘어간다 (없으면 거짓) */
+  let next = () => false;
 
   /** 반복 구간의 끝에 닿는 때 */
   const turnAlarm = createAlarm(() => {
@@ -138,7 +144,7 @@ export function createMediaEngine(picture, start) {
 
   /** 구간 반복이 켜져 있으면 파일 전체 반복은 쉰다 */
   function applyRepeat() {
-    player.loop = state.repeat && !state.loop.on;
+    if (attached) player.loop = state.repeat && !state.loop.on;
   }
 
   /** 소리를 그 자리로 @param {number} at */
@@ -268,20 +274,25 @@ export function createMediaEngine(picture, start) {
     void picture.currentTime;
     if (!picture.playing) return;
     if (!state.playing && Date.now() - restedAt > JUST_RESTED_MS) play();
-    // 볼 사람이 없으면 소리만 튼다
-    if (away || !state.playing) picture.pause();
+    // 볼 사람이 없거나 음원이면 소리만 튼다
+    if (away || !state.playing || !start.video) picture.pause();
   }
 
   /** 끝까지 다 틀었다 */
   function finish() {
     line.start(state.durationMs);
     ticker.set(state.durationMs);
+    // 멈춰 둔 채로 막대를 끝까지 끈 것은 다 튼 것이 아니다.
+    // 넘어갈 때는 재생기를 멈추지 않는다: 안드로이드는 앱이 화면에 없는 동안 한번 멈추면 다시 틀지 못할 수 있다
+    if (state.playing && next()) return;
     // 끝에 닿기만 한 재생기는 아직 트는 중으로 남아, 안드로이드에서 알림이 지워지지 않는다
     player.pause();
     update({ playing: false });
   }
 
   function onEnd() {
+    // 막대를 끄는 동안 끝에 닿은 것은 놓을 때 본다
+    if (scrub) return;
     const range = activeLoop(state.loop, endMs());
     if (range) {
       turn(range);
@@ -318,6 +329,7 @@ export function createMediaEngine(picture, start) {
      */
     attach(sound = picture) {
       player = sound;
+      attached = true;
       sound.preservesPitch = true;
       sound.playbackRate = state.rate;
       sound.timeUpdateEventInterval = TICK_MS / 1000;
@@ -348,6 +360,7 @@ export function createMediaEngine(picture, start) {
       if (start.splitButtons && apart()) subs.push(picture.addListener("playingChange", (e) => e.isPlaying && onPicturePlay()));
       onStatus(sound.status);
       return () => {
+        attached = false;
         dropAlarms();
         stopAlarm.drop();
         subs.forEach((sub) => sub.remove());
@@ -397,7 +410,10 @@ export function createMediaEngine(picture, start) {
         picture.seekTolerance = {};
       }
       seek(ms);
-      if (resume) player.play();
+      if (!resume) return;
+      player.play();
+      // 끝까지 끌어 놓으면 다 틀었다는 소식이 오지 않는 재생기도 있다
+      if (ms >= endMs() - NEAR_END_MS) onEnd();
     },
 
     /** @param {number} next */
@@ -428,6 +444,10 @@ export function createMediaEngine(picture, start) {
     setRepeat(repeat) {
       update({ repeat });
       applyRepeat();
+    },
+    /** 다 틀었을 때 할 일. 이어서 틀 파일로 넘어갔으면 참을 돌려준다 @param {() => boolean} fn */
+    setNext(fn) {
+      next = fn;
     },
   };
 }

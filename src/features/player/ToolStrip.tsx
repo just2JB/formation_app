@@ -5,6 +5,7 @@ import { Slider } from "@/components/Slider";
 import { colors, radius } from "@/lib/theme";
 import { RATE_MAX, RATE_MIN, RATE_PRESETS, RATE_STEP, formatRate, formatTime } from "@/model/formationModel";
 import { SYNC_MAX_MS, SYNC_STEP_MS, syncMark, syncText } from "@/model/soundSync";
+import { RangeIcon } from "./RepeatIcon";
 import type { MediaPlayer } from "./useMediaPlayer";
 
 export type Tool = "rate" | "loop" | "sync";
@@ -39,7 +40,7 @@ function LoopTools({ media: { loop, setLoopPoint, setLoopOn, clearLoop } }: { me
     <>
       <Chip text={start != null ? `${formatTime(start)}부터` : "여기부터"} loop={start != null} onPress={() => setLoopPoint("start")} />
       <Chip text={end != null ? `${formatTime(end)}까지` : "여기까지"} loop={end != null} onPress={() => setLoopPoint("end")} />
-      {start != null && end != null ? <IconChip icon="repeat" label={on ? "구간 반복 끄기" : "구간 반복 켜기"} on={on} onPress={() => setLoopOn(!on)} /> : null}
+      {start != null && end != null ? <IconChip icon="range" label={on ? "구간 반복 끄기" : "구간 반복 켜기"} on={on} onPress={() => setLoopOn(!on)} /> : null}
       {any ? <IconChip icon="trash-outline" label="구간 지우기" onPress={clearLoop} /> : null}
     </>
   );
@@ -91,9 +92,10 @@ function Chip({ text, label, on = false, loop = false, onPress }: { text: string
   );
 }
 
-type IconChipProps = { icon: keyof typeof Ionicons.glyphMap; label: string; on?: boolean; disabled?: boolean; onPress: () => void };
+type IconChipProps = { icon: keyof typeof Ionicons.glyphMap | "range"; label: string; on?: boolean; disabled?: boolean; onPress: () => void };
 
 function IconChip({ icon, label, on = false, disabled = false, onPress }: IconChipProps) {
+  const color = on ? colors.loop : colors.text;
   return (
     <Pressable
       style={({ pressed }) => [styles.chip, styles.icon, on && styles.loopOn, (pressed || disabled) && styles.dim]}
@@ -103,7 +105,7 @@ function IconChip({ icon, label, on = false, disabled = false, onPress }: IconCh
       accessibilityLabel={label}
       accessibilityState={{ selected: on }}
     >
-      <Ionicons name={icon} size={18} color={on ? colors.loop : colors.text} />
+      {icon === "range" ? <RangeIcon size={19} color={color} /> : <Ionicons name={icon} size={18} color={color} />}
     </Pressable>
   );
 }

@@ -32,7 +32,7 @@ function fakePlayer({ duration = 10 } = {}) {
   };
 }
 
-const START = { video: true, atMs: 0, durationMs: 0, rate: 1, loop: NO_LOOP, repeat: false, pausesItself: false };
+const START = { video: true, atMs: 0, durationMs: 0, rate: 1, loop: NO_LOOP, repeat: false, playing: false, pausesItself: false };
 
 function open(start = {}, about = {}) {
   const player = fakePlayer(about);
@@ -503,6 +503,94 @@ describe("앱이 화면에 없을 때", () => {
   });
 });
 
+describe("다음 파일로 이어서 틀기", () => {
+  /** 넘어간 횟수를 세는 엔진 */
+  const chained = (it) => {
+    const moved = { times: 0 };
+    it.engine.setNext(() => {
+      moved.times += 1;
+      return true;
+    });
+    return { ...it, moved };
+  };
+
+  it("다 틀면 재생기를 멈추지 않고 넘긴다. 자리는 끝에 둔다", () => {
+    const { player, engine, at, moved } = chained(open());
+    at(9900);
+    player.emit("playToEnd");
+    assert.equal(moved.times, 1);
+    assert.equal(player.calls.includes("pause"), false);
+    assert.deepEqual([engine.getState().playing, engine.clock.now()], [true, 10_000]);
+  });
+
+  it("넘어갈 파일이 없으면 끝에서 멈춘다", () => {
+    const { player, engine, at } = open();
+    engine.setNext(() => false);
+    at(9900);
+    player.emit("playToEnd");
+    assert.deepEqual([player.playing, engine.getState().playing, engine.ticker.get()], [false, false, 10_000]);
+  });
+
+  it("이 파일만 되풀이하거나 구간을 되풀이하는 동안에는 넘어가지 않는다", () => {
+    const one = chained(open({ repeat: true }));
+    one.player.emit("playToEnd");
+    const part = chained(open({ loop: { start: 6000, end: 10_000, on: true } }));
+    part.player.emit("playToEnd");
+    assert.deepEqual([one.moved.times, part.moved.times, part.player.currentTime], [0, 0, 6]);
+  });
+
+  it("멈춰 둔 채로 끝까지 끌면 넘어가지 않고, 틀던 중에 끝까지 끌어 놓으면 넘어간다", () => {
+    const { player, engine, moved } = chained(open());
+    engine.pause();
+    engine.scrubStart();
+    engine.scrubTo(10_000);
+    player.emit("playToEnd");
+    engine.scrubEnd(10_000);
+    player.emit("playToEnd");
+    assert.deepEqual([moved.times, engine.getState().playing], [0, false]);
+    engine.play();
+    engine.scrubStart();
+    engine.scrubTo(10_000);
+    player.emit("playToEnd");
+    assert.equal(moved.times, 0);
+    engine.scrubEnd(10_000);
+    assert.equal(moved.times, 1);
+  });
+
+  it("끄는 동안 끝에 닿았어도 앞에 놓으면 거기서 이어 튼다", () => {
+    const { player, engine, moved } = chained(open({ video: false }));
+    engine.scrubStart();
+    engine.scrubTo(4000);
+    player.playing = false;
+    player.emit("playToEnd");
+    player.emit("playingChange", { isPlaying: false });
+    mock.timers.tick(1000);
+    engine.scrubEnd(4000);
+    assert.deepEqual([moved.times, player.currentTime, player.playing, engine.getState().playing], [0, 4, true, true]);
+  });
+
+  it("소리 싱크를 맞춘 영상은 마지막 소리가 들린 다음에 넘어간다", () => {
+    const { sound, run, moved } = chained(openApart({ atMs: 9000 }));
+    run(9100, 9900);
+    mock.timers.tick(100);
+    sound.playing = false;
+    sound.emit("playToEnd");
+    mock.timers.tick(150);
+    assert.equal(moved.times, 0);
+    mock.timers.tick(50);
+    assert.equal(moved.times, 1);
+  });
+
+  it("이어서 트는 파일은 열리기 전부터 트는 중으로 보이고, 열리면 처음부터 튼다", () => {
+    const player = fakePlayer();
+    const engine = createMediaEngine(player, { ...START, playing: true });
+    assert.deepEqual([engine.getState().status, engine.getState().playing], ["loading", true]);
+    engine.attach();
+    player.emit("statusChange", { status: "readyToPlay" });
+    assert.deepEqual([player.playing, player.currentTime, engine.getState().status], [true, 0, "ready"]);
+  });
+});
+
 describe("이어폰의 재생 버튼이 소리 대신 그림에 닿았을 때 (안드로이드)", () => {
   /** 그림만 틀어졌다는 소식 */
   const pressed = (picture) => {
@@ -537,6 +625,14 @@ describe("이어폰의 재생 버튼이 소리 대신 그림에 닿았을 때 (�
     mock.timers.tick(1000);
     picture.emit("playingChange", { isPlaying: true });
     assert.equal(engine.getState().playing, false);
+  });
+
+  it("음원을 트는 동안에는 앞 영상의 그림을 다시 틀지 않는다", () => {
+    const { engine, picture, sound } = openApart({ video: false, splitButtons: true });
+    engine.pause();
+    mock.timers.tick(1000);
+    pressed(picture);
+    assert.deepEqual([engine.getState().playing, sound.playing, picture.playing], [true, true, false]);
   });
 
   it("버튼을 따로 받지 않는 기기에서는 듣지 않는다", () => {

@@ -35,7 +35,6 @@ export function cleanPlayerItem(raw) {
     atMs: count(raw.atMs),
     rate: clampRate(raw.rate ?? 1),
     loop: cleanLoop(raw.loop),
-    repeat: raw.repeat === true,
     mirror: raw.mirror === true,
   };
 }

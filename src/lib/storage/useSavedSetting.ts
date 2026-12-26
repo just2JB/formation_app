@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useSyncExternalStore } from "react";
 import { COUNTDOWN_OPTIONS, clampRate } from "@/model/formationModel";
+import { REPEAT } from "@/model/playerQueue";
 import { cleanSync } from "@/model/soundSync";
 import { readKeys } from "./readKeys";
 
@@ -34,6 +35,8 @@ export const SETTINGS = {
   /** 홈에서 마지막에 본 쪽이 클라우드인지 */
   homeCloud: { key: "yeogi.local.homeCloud.v1", fallback: 0, clean: oneOf([0, 1]) },
   clickVolume: { key: "yeogi.local.clickVolume.v1", fallback: 0.7, clean: unit },
+  /** 플레이어의 반복 (REPEAT) */
+  playerRepeat: { key: "yeogi.local.playerRepeat.v1", fallback: REPEAT.off, clean: oneOf(Object.values(REPEAT)) },
 } satisfies Record<string, Setting>;
 
 const values = new Map<string, number>();
@@ -59,9 +62,13 @@ export async function loadSettings(): Promise<void> {
   tellAll();
 }
 
+/** 지금 값 (화면 밖에서 읽을 때) */
+export const savedSetting = ({ key, fallback }: Setting) => values.get(key) ?? fallback;
+
 /** 숫자 설정 하나. 바꾸면 기기에 남긴다 */
-export function useSavedSetting({ key, fallback, clean }: Setting): [number, (next: number) => void] {
-  const read = () => values.get(key) ?? fallback;
+export function useSavedSetting(setting: Setting): [number, (next: number) => void] {
+  const { key, clean } = setting;
+  const read = () => savedSetting(setting);
   const value = useSyncExternalStore(subscribe, read, read);
   const save = useCallback(
     (raw: number) => {
