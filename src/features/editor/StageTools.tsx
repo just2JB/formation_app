@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import type { ViewOptions } from "./hooks/useViewOptions";
 import { DismissZone } from "./ui/DismissZone";
 
@@ -34,17 +35,17 @@ export const StageTools = memo(function StageTools({ editMode, view, snap, onSna
         contentContainerStyle={[styles.row, land && styles.rowLand]}
       >
         <Tool icon="cube-outline" label="3D" on={view.view3d} onPress={toggle.view3d} />
-        <Tool icon="layers-outline" label="이전 대형" on={view.ghost} onPress={toggle.ghost} />
-        <Tool icon="arrow-forward-circle-outline" label="다음 대형" on={view.next} onPress={toggle.next} />
+        <Tool icon="layers-outline" label={t("이전 대형#보기")} on={view.ghost} onPress={toggle.ghost} />
+        <Tool icon="arrow-forward-circle-outline" label={t("다음 대형#보기")} on={view.next} onPress={toggle.next} />
         {editMode ? (
           <>
-            <Tool icon="grid-outline" label="칸에 맞추기" on={snap} onPress={onSnap} />
-            <Tool icon="checkmark-done-outline" label="다중 선택" on={adding} onPress={onAdding} />
+            <Tool icon="grid-outline" label={t("칸에 맞추기")} on={snap} onPress={onSnap} />
+            <Tool icon="checkmark-done-outline" label={t("다중 선택")} on={adding} onPress={onAdding} />
           </>
         ) : (
           <>
-            <Tool icon="swap-horizontal-outline" label="좌우 반전" on={view.mirrored} onPress={toggle.mirrored} />
-            <Tool icon="swap-vertical-outline" label="관객 위로" on={view.flipped} onPress={toggle.flipped} />
+            <Tool icon="swap-horizontal-outline" label={t("좌우 반전")} on={view.mirrored} onPress={toggle.mirrored} />
+            <Tool icon="swap-vertical-outline" label={t("관객 위로")} on={view.flipped} onPress={toggle.flipped} />
           </>
         )}
       </ScrollView>

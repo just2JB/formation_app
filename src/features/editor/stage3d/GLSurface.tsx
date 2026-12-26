@@ -1,5 +1,6 @@
 import { GLView, type ExpoWebGLRenderingContext, type GLViewProps } from "expo-gl";
 import { StyleSheet } from "react-native";
+import { t } from "@/model/i18n";
 import type { GLContext } from "./scene";
 
 export type GLSurfaceProps = {
@@ -50,7 +51,7 @@ export function GLSurface({ onReady, onFail }: GLSurfaceProps) {
         } catch (e) {
           // 준비하는 사이에 없어졌으면 못 쓰는 기기가 아니다
           if (isGone(gl)) return;
-          console.warn("3D 보기를 시작하지 못했어요", e);
+          console.warn(t("3D 보기를 시작하지 못했어요"), e);
           onFail();
         }
       }}

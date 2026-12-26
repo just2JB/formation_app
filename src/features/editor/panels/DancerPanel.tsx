@@ -5,6 +5,7 @@ import type { TeamMember } from "@/api/choreography";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { colors, radius } from "@/lib/theme";
 import { MAX_DANCERS } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { ChoreoDoc } from "@/model/types";
 import { LinkButton } from "../ui/LinkButton";
 import { CenterStats } from "./CenterStats";
@@ -76,16 +77,16 @@ export function DancerPanel({
           <Ionicons name="search" size={16} color={colors.textSub} />
           <TextInput
             style={styles.findInput}
-            placeholder="이름 또는 초성"
+            placeholder={t("이름 또는 초성")}
             placeholderTextColor={colors.textSub}
             value={query}
             onChangeText={setQuery}
             autoCorrect={false}
             returnKeyType="search"
-            accessibilityLabel="인원 이름 찾기"
+            accessibilityLabel={t("인원 이름 찾기")}
           />
           {query ? (
-            <Pressable style={styles.clear} onPress={() => setQuery("")} accessibilityRole="button" accessibilityLabel="찾기 지우기">
+            <Pressable style={styles.clear} onPress={() => setQuery("")} accessibilityRole="button" accessibilityLabel={t("찾기 지우기")}>
               <Ionicons name="close" size={16} color={colors.textSub} />
             </Pressable>
           ) : null}
@@ -95,17 +96,17 @@ export function DancerPanel({
       {dancers.length > 0 ? (
         <View style={styles.bar}>
           <Text style={styles.meta}>
-            {searching ? `${shown.length}명 찾음` : selectedIds.length > 0 ? `${selectedIds.length}명 고름` : ""}
+            {searching ? t("{n}명 찾음", { n: shown.length }) : selectedIds.length > 0 ? t("{n}명 고름", { n: selectedIds.length }) : ""}
           </Text>
           {shownIds.length > 0 ? (
             <LinkButton
-              label={allPicked ? "선택 해제" : searching ? "찾은 사람 모두 선택" : "모두 선택"}
+              label={allPicked ? t("선택 해제") : searching ? t("찾은 사람 모두 선택") : t("모두 선택")}
               onPress={() => onSelectIds(allPicked ? [] : shownIds)}
             />
           ) : null}
         </View>
       ) : (
-        <Text style={styles.empty}>아직 댄서가 없어요</Text>
+        <Text style={styles.empty}>{t("아직 댄서가 없어요")}</Text>
       )}
 
       <View style={styles.list}>
@@ -133,9 +134,9 @@ export function DancerPanel({
         accessibilityRole="button"
       >
         <Ionicons name="person-add" size={15} color={colors.text} />
-        <Text style={styles.addText}>댄서 추가</Text>
+        <Text style={styles.addText}>{t("댄서 추가")}</Text>
       </Pressable>
-      {full ? <Text style={styles.meta}>최대 {MAX_DANCERS}명</Text> : null}
+      {full ? <Text style={styles.meta}>{t("최대 {n}명", { n: MAX_DANCERS })}</Text> : null}
 
       {dancers.length > 0 && formations.length > 0 ? <CenterStats doc={doc} onSetCenter={onSetCenter} /> : null}
     </View>

@@ -1,4 +1,5 @@
 import { Alert, Platform, type ModalProps } from "react-native";
+import { t } from "@/model/i18n";
 
 /**
  * 편집기 창(Modal)이 가로 화면에서 열려도 세로로 돌리지 않게.
@@ -31,37 +32,42 @@ export function tell(title: string, message?: string) {
     (globalThis as { alert?: (text: string) => void }).alert?.(message ? `${title}\n${message}` : title);
     return;
   }
-  Alert.alert(title, message, [{ text: "확인" }]);
+  Alert.alert(title, message, [{ text: t("확인") }]);
 }
 
 /**
  * 확인 창: 앱은 Alert, 웹(react-native-web)은 Alert 가 아무것도 하지 않아 window.confirm 으로.
  * (웹 편집기는 modal(..., "confirm") 으로 같은 물음을 띄운다)
  */
-export function confirmAsk(title: string, message: string, okText: string, onOk: () => void) {
+function ask(title: string, message: string, okText: string, onOk: () => void, style: "default" | "destructive") {
   if (Platform.OS === "web") {
-    const ask = (globalThis as { confirm?: (text: string) => boolean }).confirm;
-    if (!ask || ask(message ? `${title}\n${message}` : title)) onOk();
+    const confirm = (globalThis as { confirm?: (text: string) => boolean }).confirm;
+    if (!confirm || confirm(message ? `${title}\n${message}` : title)) onOk();
     return;
   }
   Alert.alert(title, message || undefined, [
-    { text: "취소", style: "cancel" },
-    { text: okText, style: "destructive", onPress: onOk },
+    { text: t("취소"), style: "cancel" },
+    { text: okText, style, onPress: onOk },
   ]);
 }
 
-type Choice = { text: string; onPress?: () => void; cancel?: boolean };
+export const confirmAsk = (title: string, message: string, okText: string, onOk: () => void) => ask(title, message, okText, onOk, "default");
+
+/** 지울지 묻는 확인 창 */
+export const confirmRemove = (title: string, message: string, okText: string, onOk: () => void) => ask(title, message, okText, onOk, "destructive");
+
+type Choice = { text: string; onPress?: () => void; cancel?: boolean; danger?: boolean };
 
 /** 여럿 가운데 고르기 (안드로이드 Alert 는 세 개까지). 웹 빌드는 차례로 하나씩 묻는다 */
 export function askChoice(title: string, message: string, choices: Choice[]) {
   if (Platform.OS === "web") {
-    const ask = (globalThis as { confirm?: (text: string) => boolean }).confirm;
-    choices.find((c) => !c.cancel && ask?.(`${title}\n${message}\n\n확인: ${c.text}`))?.onPress?.();
+    const confirm = (globalThis as { confirm?: (text: string) => boolean }).confirm;
+    choices.find((c) => !c.cancel && confirm?.(`${title}\n${message}\n\n${t("확인")}: ${c.text}`))?.onPress?.();
     return;
   }
   Alert.alert(
     title,
     message,
-    choices.map(({ text, onPress, cancel }) => ({ text, onPress, style: cancel ? "cancel" : "default" })),
+    choices.map(({ text, onPress, cancel, danger }) => ({ text, onPress, style: cancel ? "cancel" : danger ? "destructive" : "default" })),
   );
 }

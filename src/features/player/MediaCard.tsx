@@ -7,6 +7,7 @@ import type { PlayerItem } from "@/lib/storage/playerShelf";
 import { colors, radius } from "@/lib/theme";
 import { timeAgo } from "@/lib/timeAgo";
 import { formatBytes, formatClock } from "@/model/format";
+import { t } from "@/model/i18n";
 import { resumeAt } from "@/model/playerItem";
 import { MEDIA_ASPECT, MediaArt } from "./MediaArt";
 
@@ -41,7 +42,7 @@ export const MediaCard = memo(function MediaCard({ item, width, picked, held, on
         onPress={press}
         onLongPress={hold}
         accessibilityRole={picking ? "checkbox" : "button"}
-        accessibilityLabel={picking ? name : `${name} 재생`}
+        accessibilityLabel={picking ? name : t("{name} 재생", { name })}
         aria-checked={picked ?? undefined}
       >
         <View style={[styles.art, { height }]}>
@@ -64,7 +65,7 @@ export const MediaCard = memo(function MediaCard({ item, width, picked, held, on
       </Jelly>
       <CardTitle title={name} onPress={press} onLongPress={hold} onMenu={picking ? undefined : (x, y) => onMenu(item, x, y)} />
       <Text style={styles.meta} numberOfLines={1} onPress={press} onLongPress={hold}>
-        {[video ? "영상" : "음원", item.bytes > 0 ? formatBytes(item.bytes) : "", timeAgo(item.openedAt)].filter(Boolean).join(" · ")}
+        {[video ? t("영상") : t("음원"), item.bytes > 0 ? formatBytes(item.bytes) : "", timeAgo(item.openedAt)].filter(Boolean).join(" · ")}
       </Text>
     </View>
   );

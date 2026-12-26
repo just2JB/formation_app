@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from "expo-file-system";
+import { t } from "@/model/i18n";
 
 export type TextStore = {
   write: (id: string, text: string) => Promise<void>;
@@ -25,7 +26,7 @@ export function createTextStore({ folder }: { folder: string[]; webKey: string }
   const nextOf = (id: string) => new File(dir(), `${id}.next`);
   return {
     async write(id, text) {
-      if (!isFileId(id)) throw new Error("저장할 수 없는 이름이에요.");
+      if (!isFileId(id)) throw new Error(t("저장할 수 없는 이름이에요."));
       // 쓰다가 앱이 꺼져도 앞의 것이나 새것 가운데 하나는 온전히 남게: 옆에 다 쓴 뒤 바꿔 끼운다
       const next = nextOf(id);
       next.parentDirectory.create({ intermediates: true, idempotent: true });

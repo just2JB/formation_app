@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { colors } from "@/lib/theme";
 import { DANCER_COLORS } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 
 type Props = {
   /** 지금 색. 여러 명의 색이 서로 다르면 null */
@@ -12,13 +13,13 @@ type Props = {
 /** 인원 색 고르기 (웹 .fmSwatch) */
 export function ColorSwatches({ value, onPick, style }: Props) {
   return (
-    <View style={[styles.row, style]} accessibilityLabel="색 고르기">
+    <View style={[styles.row, style]} accessibilityLabel={t("색 고르기")}>
       {DANCER_COLORS.map((color: string) => (
         <Pressable
           key={color}
           onPress={() => onPick(color)}
           accessibilityRole="button"
-          accessibilityLabel={`색 ${color}`}
+          accessibilityLabel={t("색 {color}", { color })}
           aria-pressed={value === color}
           style={({ pressed }) => [
             styles.swatch,

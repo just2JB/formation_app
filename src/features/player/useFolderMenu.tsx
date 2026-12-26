@@ -3,6 +3,7 @@ import { PopMenu } from "@/components/PopMenu";
 import { TextPrompt } from "@/components/TextPrompt";
 import { askChoice } from "@/lib/dialogs";
 import { renamePlayerFolder } from "@/lib/storage/playerFolders";
+import { t } from "@/model/i18n";
 import { FOLDER_NAME_MAX } from "@/model/playerFolder";
 import type { FolderView } from "./useShelf";
 
@@ -23,10 +24,10 @@ export function useFolderMenu(onRemove: (folder: FolderView, withFiles: boolean)
       onRemove(folder, false);
       return;
     }
-    askChoice(`'${folder.name}' 폴더 삭제`, `파일 ${count}개가 들어 있어요.`, [
-      { text: "폴더만 삭제", onPress: () => onRemove(folder, false) },
-      { text: "파일까지 삭제", onPress: () => onRemove(folder, true) },
-      { text: "취소", cancel: true },
+    askChoice(t("'{name}' 폴더 삭제", { name: folder.name }), t("파일 {n}개가 들어 있어요.", { n: count }), [
+      { text: t("폴더만 삭제"), onPress: () => onRemove(folder, false) },
+      { text: t("파일까지 삭제"), onPress: () => onRemove(folder, true), danger: true },
+      { text: t("취소"), cancel: true },
     ]);
   };
 
@@ -37,17 +38,17 @@ export function useFolderMenu(onRemove: (folder: FolderView, withFiles: boolean)
           jelly
           x={menu.x}
           y={menu.y}
-          label={`${menu.folder.name} 메뉴`}
+          label={t("{name} 메뉴", { name: menu.folder.name })}
           title={menu.folder.name}
           onClose={() => setMenu(null)}
           items={[
-            { key: "rename", icon: "create-outline", label: "이름 바꾸기", onPress: () => setRenaming(menu.folder) },
-            { key: "delete", icon: "trash-outline", label: "폴더 삭제", danger: true, onPress: () => askRemove(menu.folder) },
+            { key: "rename", icon: "create-outline", label: t("이름 바꾸기"), onPress: () => setRenaming(menu.folder) },
+            { key: "delete", icon: "trash-outline", label: t("폴더 삭제"), danger: true, onPress: () => askRemove(menu.folder) },
           ]}
         />
       ) : null}
       {renaming ? (
-        <TextPrompt title="폴더 이름" initial={renaming.name} maxLength={FOLDER_NAME_MAX} onCancel={() => setRenaming(null)} onSubmit={rename} />
+        <TextPrompt title={t("폴더 이름")} initial={renaming.name} maxLength={FOLDER_NAME_MAX} onCancel={() => setRenaming(null)} onSubmit={rename} />
       ) : null}
     </>
   );

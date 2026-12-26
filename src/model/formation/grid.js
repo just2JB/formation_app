@@ -1,6 +1,7 @@
 /* 격자 · 칸에 맞추기 · 무대 숫자 */
 
 import { clampN, round2 } from "./helpers.js";
+import { k } from "../i18n.js";
 
 /** 그리드 스냅 간격 (m) */
 export const SNAP_STEP = 0.5;
@@ -8,8 +9,8 @@ export const SNAP_STEP = 0.5;
 export const GRID_MIN = 0.3;
 export const GRID_MAX = 2;
 export const GRID_PRESETS = [
-  { label: "무대 표준", value: 1 },
-  { label: "발발", value: 0.5 },
+  { label: k("무대 표준"), value: 1 },
+  { label: k("발발#격자"), value: 0.5 },
 ];
 
 /** 격자 한 칸 (m) */

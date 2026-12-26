@@ -3,6 +3,7 @@ import { useLatest } from "@/lib/hooks/useLatest";
 import { loadTrack } from "@/lib/media/trackAnalysis";
 import { detectBeat } from "@/model/beatDetect";
 import { TEMPO_GAP_MS, cleanBpm, earliestBarOffset, gridSectionAt, sectionBarOffset, tempoGrid } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { ChoreoDoc, TempoChange } from "@/model/types";
 
 type TempoDoc = Pick<ChoreoDoc, "bpm" | "beatOffsetMs" | "tempoChanges">;
@@ -46,7 +47,7 @@ export function useTempoEditor(options: Options) {
       if (!d) return;
       const bpm = cleanBpm(value) as number | null;
       if (value !== "" && bpm == null) {
-        say("BPM은 30~300 사이로 넣어 주세요.");
+        say(t("BPM은 30~300 사이로 넣어 주세요."));
         return;
       }
       say("");
@@ -94,7 +95,7 @@ export function useTempoEditor(options: Options) {
       const prev = i === 1 ? 0 : d.tempoChanges[i - 2].atMs;
       const next = d.tempoChanges[i]?.atMs ?? Infinity;
       if (at - prev < TEMPO_GAP_MS || next - at < TEMPO_GAP_MS || at >= optionsRef.current.endMs) {
-        say("곡 처음 · 앞뒤 구간과 0.5초 넘게 떨어져야 해요.");
+        say(t("곡 처음 · 앞뒤 구간과 0.5초 넘게 떨어져야 해요."));
         return;
       }
       say("");
@@ -108,7 +109,7 @@ export function useTempoEditor(options: Options) {
       const atMs = Math.round(optionsRef.current.getTimeMs());
       const bounds = [0, ...d.tempoChanges.map((c) => c.atMs)];
       if (atMs >= optionsRef.current.endMs || bounds.some((b) => Math.abs(b - atMs) < TEMPO_GAP_MS)) {
-        say("곡 처음 · 다른 구간과 0.5초 넘게 떨어져야 해요.");
+        say(t("곡 처음 · 다른 구간과 0.5초 넘게 떨어져야 해요."));
         return null;
       }
       const grid = tempoGrid(d.bpm, d.beatOffsetMs, d.tempoChanges as never[])!;
@@ -140,15 +141,15 @@ export function useTempoEditor(options: Options) {
         if (latest && optionsRef.current.audioUri === uri) {
           if (i === 0) {
             patch({ bpm: result.bpm, beatOffsetMs: earliestBarOffset(result.offsetMs, result.bpm) });
-            message = `${result.bpm} BPM · 빠르기가 다르면 ×2 · ÷2`;
+            message = t("{bpm} BPM · 빠르기가 다르면 ×2 · ÷2", { bpm: result.bpm });
           } else if (latest.tempoChanges[i - 1]?.atMs === fromMs) {
             setSection(latest, i, { bpm: result.bpm, offsetMs: sectionBarOffset(result.offsetMs, fromMs, result.bpm) });
-            message = `이 구간 ${result.bpm} BPM · 빠르기가 다르면 ×2 · ÷2`;
+            message = t("이 구간 {bpm} BPM · 빠르기가 다르면 ×2 · ÷2", { bpm: result.bpm });
           }
         }
       } catch {
         // 기다리는 사이 음원이 바뀌었으면 알릴 것이 없다
-        if (optionsRef.current.audioUri === uri) message = "음원을 분석하지 못했어요. BPM을 직접 넣어 주세요.";
+        if (optionsRef.current.audioUri === uri) message = t("음원을 분석하지 못했어요. BPM을 직접 넣어 주세요.");
       }
       busy.current = false;
       setTask({ analyzing: false, message });

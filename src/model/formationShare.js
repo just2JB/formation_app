@@ -15,12 +15,13 @@ import {
   stageOutline,
   stageShape,
 } from "./formationModel.js";
+import { t } from "./i18n.js";
 
 const FILE_TYPE = "manchui-formation";
 const FILE_VERSION = 1;
 
 /** 파일 이름에 못 쓰는 글자 빼기 */
-export function safeFileName(title, fallback = "대형") {
+export function safeFileName(title, fallback = t("대형")) {
   const name = String(title ?? "")
     .replace(/[\\/:*?"<>|]/g, "")
     .replace(/\s+/g, " ")
@@ -41,7 +42,7 @@ export function buildShareFile(doc) {
     tempoChanges: doc.tempoChanges ?? [],
     dancers: doc.dancers.map((d, i) => ({
       id: d.id,
-      name: `댄서 ${i + 1}`,
+      name: t("댄서 {n}", { n: i + 1 }),
       color: d.color,
     })),
     formations: doc.formations,
@@ -55,13 +56,13 @@ export function parseShareFile(text) {
     // 메모장 등으로 다시 저장한 파일은 맨 앞에 BOM 이 붙는다
     data = JSON.parse(String(text).replace(/^\uFEFF/, ""));
   } catch {
-    throw new Error("대형 파일이 아니에요.");
+    throw new Error(t("대형 파일이 아니에요."));
   }
   if (!data || data.type !== FILE_TYPE || !Array.isArray(data.formations) || !Array.isArray(data.dancers)) {
-    throw new Error("대형 파일이 아니에요.");
+    throw new Error(t("대형 파일이 아니에요."));
   }
   if (Number(data.version) > FILE_VERSION) {
-    throw new Error("더 새 버전에서 만든 파일이에요. 앱을 업데이트한 뒤 다시 해 주세요.");
+    throw new Error(t("더 새 버전에서 만든 파일이에요. 앱을 업데이트한 뒤 다시 해 주세요."));
   }
   return cleanImported(data);
 }
@@ -111,16 +112,16 @@ function cleanCurve(raw, max) {
 }
 
 function cleanImported(data) {
-  if (data.dancers.length > MAX_DANCERS) throw new Error(`인원은 ${MAX_DANCERS}명까지 넣을 수 있어요.`);
-  if (data.formations.length > MAX_FORMATIONS) throw new Error(`대형은 ${MAX_FORMATIONS}개까지 만들 수 있어요.`);
-  if (data.formations.length === 0) throw new Error("대형이 하나 이상 있어야 해요.");
+  if (data.dancers.length > MAX_DANCERS) throw new Error(t("인원은 {n}명까지 넣을 수 있어요.", { n: MAX_DANCERS }));
+  if (data.formations.length > MAX_FORMATIONS) throw new Error(t("대형은 {n}개까지 만들 수 있어요.", { n: MAX_FORMATIONS }));
+  if (data.formations.length === 0) throw new Error(t("대형이 하나 이상 있어야 해요."));
   // 무대 · 마킹 · 박자는 pickDoc 이 범위 안으로 맞춘다
-  const doc = pickDoc({ ...data, title: cleanText(data.title, TITLE_MAX) || "가져온 대형", audioAssetId: null });
+  const doc = pickDoc({ ...data, title: cleanText(data.title, TITLE_MAX) || t("가져온 대형"), audioAssetId: null });
   const b = stageShape(doc.stage).bounds;
   const maxBend = Math.max(b.x1 - b.x0, b.y1 - b.y0);
 
-  const dancerIds = uniqueIds(data.dancers, "인원 정보가 올바르지 않아요.");
-  const formationIds = uniqueIds(data.formations, "대형 정보가 올바르지 않아요.");
+  const dancerIds = uniqueIds(data.dancers, t("인원 정보가 올바르지 않아요."));
+  const formationIds = uniqueIds(data.formations, t("대형 정보가 올바르지 않아요."));
   const pickEach = (raw, clean) => {
     const from = asObject(raw);
     const out = {};
@@ -135,7 +136,7 @@ function cleanImported(data) {
     ...doc,
     dancers: data.dancers.map((d, i) => ({
       id: dancerIds[i],
-      name: cleanText(d.name, NAME_MAX) || `댄서 ${i + 1}`,
+      name: cleanText(d.name, NAME_MAX) || t("댄서 {n}", { n: i + 1 }),
       color: COLOR_RE.test(String(d.color ?? "")) ? String(d.color).toLowerCase() : "#ff655c",
       memberId: null,
     })),
@@ -310,10 +311,16 @@ export function layoutSheet(
   const items = [];
   const text = (value, x, y, size, weight, fill, extra) => items.push({ t: "text", text: value, x, y, size, weight, fill, ...extra });
   items.push({ t: "rect", x: 0, y: 0, w: width, h: height, fill: c.bg });
-  text(fitText(doc.title || "대형", 22, width - MARGIN * 2, true), MARGIN, MARGIN + 14, 22, 800, c.text);
-  const pageText = pages > 1 ? ` · ${page}/${pages}장` : "";
+  text(fitText(doc.title || t("대형"), 22, width - MARGIN * 2, true), MARGIN, MARGIN + 14, 22, 800, c.text);
   text(
-    `대형 ${total}개 · 인원 ${doc.dancers.length}명 · 무대 ${doc.stage.width}×${doc.stage.depth}칸${pageText}`,
+    [
+      t("대형 {n}개", { n: total }),
+      t("인원 {n}명", { n: doc.dancers.length }),
+      t("무대 {width}×{depth}칸", { width: doc.stage.width, depth: doc.stage.depth }),
+      pages > 1 && t("{at}/{all}장", { at: page, all: pages }),
+    ]
+      .filter(Boolean)
+      .join(" · "),
     MARGIN,
     MARGIN + 38,
     13,
@@ -385,7 +392,7 @@ export function layoutSheet(
       }
     });
 
-    text("관객", x0 + CELL_W / 2, flipped ? y0 + HEAD + AUD / 2 : y0 + HEAD + stageH + STAGE_PAD * 2 + AUD / 2, 12, 400, c.sub, {
+    text(t("관객"), x0 + CELL_W / 2, flipped ? y0 + HEAD + AUD / 2 : y0 + HEAD + stageH + STAGE_PAD * 2 + AUD / 2, 12, 400, c.sub, {
       mid: true,
     });
 

@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useSyncExternalStore } from "react";
 import { COUNTDOWN_OPTIONS, clampRate } from "@/model/formationModel";
+import { k, LANGS, type Words } from "@/model/i18n";
 import { REPEAT } from "@/model/playerQueue";
 import { cleanSync } from "@/model/soundSync";
 import { readKeys } from "./readKeys";
@@ -12,15 +13,17 @@ const oneOf = (options: number[]) => (n: number) => (options.includes(n) ? n : n
 
 /** 무대 오른쪽 위 카운트 표시 방법 (웹 BEAT_DISPLAYS). 기기에는 몇 번째인지로 남긴다 */
 export type BeatDisplay = "dots" | "big" | "small" | "off";
-export const BEAT_DISPLAYS: [BeatDisplay, string][] = [
-  ["dots", "점 + 숫자"],
-  ["big", "큰 숫자"],
-  ["small", "작게"],
-  ["off", "숨김"],
+export const BEAT_DISPLAYS: [BeatDisplay, Words][] = [
+  ["dots", k("점 + 숫자")],
+  ["big", k("큰 숫자")],
+  ["small", k("작게")],
+  ["off", k("숨김")],
 ];
 
-/** 이 기기에 기억하는 재생 설정 (웹 editorStorage.js 와 같은 뜻 · 같은 기본값) */
+/** 이 기기에 기억하는 설정. 재생에 관한 것은 웹 editorStorage.js 와 뜻 · 기본값이 같다 */
 export const SETTINGS = {
+  /** 화면의 말: 0 은 기기의 말, 그다음은 LANGS 의 몇 번째인지 */
+  language: { key: "yeogi.local.language.v1", fallback: 0, clean: oneOf([0, ...LANGS.map((_, i) => i + 1)]) },
   volume: { key: "yeogi.local.volume.v1", fallback: 1, clean: unit },
   rate: { key: "yeogi.local.rate.v1", fallback: 1, clean: (n) => (Number.isFinite(n) ? clampRate(n) : null) },
   countdown: { key: "yeogi.local.countdown.v1", fallback: 0, clean: oneOf(COUNTDOWN_OPTIONS) },
@@ -42,7 +45,7 @@ export const SETTINGS = {
 const values = new Map<string, number>();
 const listeners = new Set<() => void>();
 const tellAll = () => listeners.forEach((fn) => fn());
-function subscribe(fn: () => void) {
+export function subscribeSettings(fn: () => void) {
   listeners.add(fn);
   return () => {
     listeners.delete(fn);
@@ -69,7 +72,7 @@ export const savedSetting = ({ key, fallback }: Setting) => values.get(key) ?? f
 export function useSavedSetting(setting: Setting): [number, (next: number) => void] {
   const { key, clean } = setting;
   const read = () => savedSetting(setting);
-  const value = useSyncExternalStore(subscribe, read, read);
+  const value = useSyncExternalStore(subscribeSettings, read, read);
   const save = useCallback(
     (raw: number) => {
       const next = clean(raw);

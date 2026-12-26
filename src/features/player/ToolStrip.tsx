@@ -4,6 +4,7 @@ import { Reveal } from "@/components/Reveal";
 import { Slider } from "@/components/Slider";
 import { colors, radius } from "@/lib/theme";
 import { RATE_MAX, RATE_MIN, RATE_PRESETS, RATE_STEP, formatRate, formatTime } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import { SYNC_MAX_MS, SYNC_STEP_MS, syncMark, syncText } from "@/model/soundSync";
 import { RangeIcon } from "./RepeatIcon";
 import type { MediaPlayer } from "./useMediaPlayer";
@@ -24,11 +25,11 @@ export function ToolStrip({ tool, media }: { tool: Tool; media: MediaPlayer }) {
 function RateTools({ media: { rate, setRate } }: { media: MediaPlayer }) {
   return (
     <>
-      <IconChip icon="remove" label="느리게" disabled={rate <= RATE_MIN} onPress={() => setRate(rate - RATE_STEP)} />
+      <IconChip icon="remove" label={t("느리게")} disabled={rate <= RATE_MIN} onPress={() => setRate(rate - RATE_STEP)} />
       {RATE_PRESETS.map((one) => (
-        <Chip key={one} text={formatRate(one)} label={`${one}배속`} on={one === rate} onPress={() => setRate(one)} />
+        <Chip key={one} text={formatRate(one)} label={t("{one}배속", { one })} on={one === rate} onPress={() => setRate(one)} />
       ))}
-      <IconChip icon="add" label="빠르게" disabled={rate >= RATE_MAX} onPress={() => setRate(rate + RATE_STEP)} />
+      <IconChip icon="add" label={t("빠르게")} disabled={rate >= RATE_MAX} onPress={() => setRate(rate + RATE_STEP)} />
     </>
   );
 }
@@ -38,10 +39,10 @@ function LoopTools({ media: { loop, setLoopPoint, setLoopOn, clearLoop } }: { me
   const any = start != null || end != null;
   return (
     <>
-      <Chip text={start != null ? `${formatTime(start)}부터` : "여기부터"} loop={start != null} onPress={() => setLoopPoint("start")} />
-      <Chip text={end != null ? `${formatTime(end)}까지` : "여기까지"} loop={end != null} onPress={() => setLoopPoint("end")} />
-      {start != null && end != null ? <IconChip icon="range" label={on ? "구간 반복 끄기" : "구간 반복 켜기"} on={on} onPress={() => setLoopOn(!on)} /> : null}
-      {any ? <IconChip icon="trash-outline" label="구간 지우기" onPress={clearLoop} /> : null}
+      <Chip text={start != null ? t("{time}부터", { time: formatTime(start) }) : t("여기부터")} loop={start != null} onPress={() => setLoopPoint("start")} />
+      <Chip text={end != null ? t("{time}까지", { time: formatTime(end) }) : t("여기까지")} loop={end != null} onPress={() => setLoopPoint("end")} />
+      {start != null && end != null ? <IconChip icon="range" label={on ? t("구간 반복 끄기") : t("구간 반복 켜기")} on={on} onPress={() => setLoopOn(!on)} /> : null}
+      {any ? <IconChip icon="trash-outline" label={t("구간 지우기")} onPress={clearLoop} /> : null}
     </>
   );
 }
@@ -50,7 +51,7 @@ function LoopTools({ media: { loop, setLoopPoint, setLoopOn, clearLoop } }: { me
 function SyncTools({ media: { sync, setSync } }: { media: MediaPlayer }) {
   return (
     <>
-      <IconChip icon="remove" label="소리 느리게" disabled={sync <= -SYNC_MAX_MS} onPress={() => setSync(sync - SYNC_STEP_MS)} />
+      <IconChip icon="remove" label={t("소리 느리게")} disabled={sync <= -SYNC_MAX_MS} onPress={() => setSync(sync - SYNC_STEP_MS)} />
       <Slider
         style={styles.slider}
         value={sync}
@@ -59,16 +60,16 @@ function SyncTools({ media: { sync, setSync } }: { media: MediaPlayer }) {
         max={SYNC_MAX_MS}
         step={SYNC_STEP_MS}
         center={0}
-        label="소리 싱크"
+        label={t("소리 싱크")}
         valueText={syncText(sync)}
       />
-      <IconChip icon="add" label="소리 빠르게" disabled={sync >= SYNC_MAX_MS} onPress={() => setSync(sync + SYNC_STEP_MS)} />
+      <IconChip icon="add" label={t("소리 빠르게")} disabled={sync >= SYNC_MAX_MS} onPress={() => setSync(sync + SYNC_STEP_MS)} />
       <Pressable
         style={({ pressed }) => [styles.chip, styles.value, pressed && styles.dim]}
         onPress={() => setSync(0)}
         disabled={sync === 0}
         accessibilityRole="button"
-        accessibilityLabel="소리 싱크 0초로"
+        accessibilityLabel={t("소리 싱크 0초로")}
       >
         <Text style={styles.text}>{syncMark(sync)}</Text>
       </Pressable>

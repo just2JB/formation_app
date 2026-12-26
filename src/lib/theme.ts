@@ -16,6 +16,8 @@ export const colors = {
   textMuted: "#71717a",
   accent: "#f2f2f3",
   danger: "#ef4444",
+  /** 흰 글자를 얹는 빨간 바탕. 글자가 읽히게 danger 보다 조금 어둡다 */
+  dangerFill: "#dc2626",
   ok: "#16a34a",
   loop: "#38bdf8",
   tempo: "#a78bfa",

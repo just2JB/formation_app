@@ -17,6 +17,7 @@ import {
   saveVersion,
 } from "@/lib/storage/localChoreo";
 import { pickDoc } from "@/model/formationModel";
+import { k, t, type Words } from "@/model/i18n";
 import type { ChoreoDoc, LinkedAudio } from "@/model/types";
 import type { BackupSource, OpenedDoc } from "../types";
 import { SAVE_LABEL, isStuck, useAutosave, type SaveState } from "./useAutosave";
@@ -30,14 +31,14 @@ const CLOUD_SAVE_MS = 1000;
 const CLOUD_RETRY_MS = 10000;
 
 /** 저장이 막힌 까닭 */
-const SAVE_HELP: Record<SaveFailure, string> = {
-  error: "저장하지 못했어요.",
-  offline: "서버에 연결하지 못했어요. 고친 내용은 이 기기에 남아 있고, 연결되면 저절로 저장돼요.",
-  signin: "로그인이 풀렸어요. 고친 내용은 이 기기에 남아 있고, 다시 로그인하면 저장돼요.",
-  conflict: "다른 사람이 이 대형을 먼저 수정했어요.",
-  denied: "이 대형을 편집할 권한이 없어졌어요. 고친 내용은 기기 대형으로 남길 수 있어요.",
-  gone: "클라우드에서 지워진 대형이에요. 고친 내용은 기기 대형으로 남길 수 있어요.",
-  invalid: "저장할 수 없는 내용이 있거나 대형이 너무 커요. 대형 수나 메모를 줄인 뒤 다시 저장해 주세요.",
+const SAVE_HELP: Record<SaveFailure, Words> = {
+  error: k("저장하지 못했어요."),
+  offline: k("서버에 연결하지 못했어요. 고친 내용은 이 기기에 남아 있고, 연결되면 저절로 저장돼요."),
+  signin: k("로그인이 풀렸어요. 고친 내용은 이 기기에 남아 있고, 다시 로그인하면 저장돼요."),
+  conflict: k("다른 사람이 이 대형을 먼저 수정했어요."),
+  denied: k("이 대형을 편집할 권한이 없어졌어요. 고친 내용은 기기 대형으로 남길 수 있어요."),
+  gone: k("클라우드에서 지워진 대형이에요. 고친 내용은 기기 대형으로 남길 수 있어요."),
+  invalid: k("저장할 수 없는 내용이 있거나 대형이 너무 커요. 대형 수나 메모를 줄인 뒤 다시 저장해 주세요."),
 };
 
 type Options = {
@@ -104,11 +105,11 @@ export function useSave({ id, opened, edits, device, onShow, onCanEdit, onLost }
       await saveToDevice(owner, id, doc.title, doc);
       await dropKept(owner, id);
     } catch {
-      tell("기기에 저장하지 못했어요.");
+      tell(t("기기에 저장하지 못했어요."));
       return;
     }
     settle();
-    tell("기기 대형으로 저장했어요.");
+    tell(t("기기 대형으로 저장했어요."));
     leave();
   });
   const removeDoc = useEvent(async () => {
@@ -118,7 +119,7 @@ export function useSave({ id, opened, edits, device, onShow, onCanEdit, onLost }
       if (onDevice) await deleteChoreography(id);
       else if (owner) await deleteInCloud(owner, id);
     } catch (error) {
-      tell(errorMessage(error, "대형을 지우지 못했어요."));
+      tell(errorMessage(error, t("대형을 지우지 못했어요.")));
       return;
     }
     settle();
@@ -130,14 +131,14 @@ export function useSave({ id, opened, edits, device, onShow, onCanEdit, onLost }
   const notice = useMemo(() => {
     const fix =
       state === "conflict"
-        ? { label: "고르기", run: askConflict }
+        ? { label: t("고르기"), run: askConflict }
         : state === "signin"
-          ? { label: "로그인", run: () => router.push("/login") }
+          ? { label: t("로그인"), run: () => router.push("/login") }
           : state === "denied" || state === "gone"
-            ? { label: "기기에 남기기", run: () => void keepOnDevice() }
-            : { label: "다시 저장", run: () => void saveNow() };
+            ? { label: t("기기에 남기기"), run: () => void keepOnDevice() }
+            : { label: t("다시 저장"), run: () => void saveNow() };
     const stuck = isStuck(state);
-    return { label: SAVE_LABEL[state], stuck, help: stuck ? SAVE_HELP[state as SaveFailure] : "", fix };
+    return { label: t(SAVE_LABEL[state]), stuck, help: stuck ? t(SAVE_HELP[state as SaveFailure]) : "", fix };
   }, [state, askConflict, router, keepOnDevice, saveNow]);
 
   // 저절로 풀리지 않는 까닭은 처음 한 번 창으로 알린다 (고칠 때마다 다시 해 보며 상태가 오가도 또 묻지 않게)
@@ -149,7 +150,7 @@ export function useSave({ id, opened, edits, device, onShow, onCanEdit, onLost }
     toldRef.current = state;
     askChoice(notice.label, notice.help, [
       { text: notice.fix.label, onPress: notice.fix.run },
-      { text: "나중에", cancel: true },
+      { text: t("나중에"), cancel: true },
     ]);
   }, [state, notice]);
 

@@ -1,13 +1,14 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, View, type PanResponderCallbacks, type ViewStyle } from "react-native";
 import { PopMenu, type PopMenuItem } from "@/components/PopMenu";
-import { confirmAsk, tell } from "@/lib/dialogs";
+import { confirmRemove, tell } from "@/lib/dialogs";
 import { useBoxSize } from "@/lib/hooks/useBoxSize";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { useLatest } from "@/lib/hooks/useLatest";
 import { usePan } from "@/lib/hooks/usePan";
 import type { StageVideo } from "@/lib/storage/localVideo";
 import { colors } from "@/lib/theme";
+import { k, t, type Words } from "@/model/i18n";
 import { buttonRoom, dragSplit, floatRect, moveFloat, resizeFloat, splitKey, splitRects, videoSoundOn } from "@/model/stageVideo";
 import type { Ticker } from "@/model/ticker";
 import type { PlaybackClock } from "../playback/usePlayback";
@@ -43,11 +44,11 @@ type Props = {
   children: ReactNode;
 };
 
-const SIDES: [VideoSide, string][] = [
-  ["top", "위에 나눠 보기"],
-  ["bottom", "아래에 나눠 보기"],
-  ["left", "왼쪽에 나눠 보기"],
-  ["right", "오른쪽에 나눠 보기"],
+const SIDES: [VideoSide, Words][] = [
+  ["top", k("위에 나눠 보기")],
+  ["bottom", k("아래에 나눠 보기")],
+  ["left", k("왼쪽에 나눠 보기")],
+  ["right", k("오른쪽에 나눠 보기")],
 ];
 
 type Host = { w: number; h: number };
@@ -147,7 +148,7 @@ function Placed(props: PlacedProps) {
   };
   const onSwitch = useEvent(() => place(spot ? "float" : "split"));
   const onSound = useEvent(() => {
-    if (musicOff) tell("메트로놈만 듣는 중이에요", "박자 설정에서 '메트로놈만'을 꺼 주세요.");
+    if (musicOff) tell(t("메트로놈만 듣는 중이에요"), t("박자 설정에서 '메트로놈만'을 꺼 주세요."));
     else onPatch({ sound: !videoSoundOn(video, hasMusic) });
   });
   const onHide = useEvent(() => onPatch({ hidden: true }));
@@ -164,44 +165,44 @@ function Placed(props: PlacedProps) {
   const switchGlyph = useMemo(() => <VideoLayoutGlyph place={floating ? side : "float"} />, [floating, side]);
 
   const menuItems = (): PopMenuItem[] => [
-    { key: "sync", icon: "timer-outline", label: "영상 맞추기", onPress: () => onSyncing(true) },
+    { key: "sync", icon: "timer-outline", label: t("영상 맞추기"), onPress: () => onSyncing(true) },
     // 창이 좁아 버튼으로 두지 못한 것
     ...(buttonRoom(rect.width) < 2
       ? [
           {
             key: "loud",
             icon: soundOn ? ("volume-mute-outline" as const) : ("volume-medium-outline" as const),
-            label: soundOn ? "영상 소리 끄기" : "영상 소리 켜기",
+            label: soundOn ? t("영상 소리 끄기") : t("영상 소리 켜기"),
             onPress: onSound,
           },
-          { key: "hide", icon: "eye-off-outline" as const, label: "영상 숨기기", onPress: onHide },
+          { key: "hide", icon: "eye-off-outline" as const, label: t("영상 숨기기"), onPress: onHide },
         ]
       : []),
-    { key: "float", glyph: <VideoLayoutGlyph place="float" />, label: "띄워 보기", checked: floating, onPress: () => place("float") },
+    { key: "float", glyph: <VideoLayoutGlyph place="float" />, label: t("띄워 보기"), checked: floating, onPress: () => place("float") },
     ...SIDES.map(([key, label]) => ({
       key,
       glyph: <VideoLayoutGlyph place={key} />,
-      label,
+      label: t(label),
       checked: !floating && side === key,
       onPress: () => place(key),
     })),
     {
       key: "mirror",
       icon: "swap-horizontal-outline",
-      label: "영상 좌우 반전",
+      label: t("영상 좌우 반전"),
       checked: video.mirror,
       onPress: () => onPatch({ mirror: !video.mirror }),
     },
     ...(props.onTakeSound
-      ? [{ key: "sound", icon: "musical-notes-outline" as const, label: "영상 소리를 음원으로", onPress: props.onTakeSound }]
+      ? [{ key: "sound", icon: "musical-notes-outline" as const, label: t("영상 소리를 음원으로"), onPress: props.onTakeSound }]
       : []),
-    { key: "replace", icon: "film-outline", label: "다른 영상 고르기", onPress: () => menu && props.onReplace(menu.x, menu.y) },
+    { key: "replace", icon: "film-outline", label: t("다른 영상 고르기"), onPress: () => menu && props.onReplace(menu.x, menu.y) },
     {
       key: "remove",
       icon: "trash-outline",
-      label: "영상 빼기",
+      label: t("영상 빼기"),
       danger: true,
-      onPress: () => confirmAsk("영상을 뺄까요?", "사진 앱에 있는 원본은 그대로 있어요.", "빼기", props.onRemove),
+      onPress: () => confirmRemove(t("영상을 뺄까요?"), t("사진 앱에 있는 원본은 그대로 있어요."), t("빼기"), props.onRemove),
     },
   ];
 
@@ -238,7 +239,7 @@ function Placed(props: PlacedProps) {
           onClose={() => onSyncing(false)}
         />
       ) : null}
-      {menu ? <PopMenu x={menu.x} y={menu.y} label="영상 메뉴" title={video.name} items={menuItems()} onClose={() => setMenu(null)} /> : null}
+      {menu ? <PopMenu x={menu.x} y={menu.y} label={t("영상 메뉴")} title={video.name} items={menuItems()} onClose={() => setMenu(null)} /> : null}
     </>
   );
 }
@@ -264,7 +265,7 @@ function SplitBar({ host, view, bar, setView }: { host: Host; view: VideoView; b
       hitSlop={across ? { left: 8, right: 8 } : { top: 8, bottom: 8 }}
       accessible
       accessibilityRole="adjustable"
-      accessibilityLabel="영상과 무대 비율"
+      accessibilityLabel={t("영상과 무대 비율")}
       aria-valuemin={20}
       aria-valuemax={80}
       aria-valuenow={Math.round((ratio ?? split.ratio) * 100)}

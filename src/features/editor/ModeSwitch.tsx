@@ -2,11 +2,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
+import { k, t, type Words } from "@/model/i18n";
 import type { EditorMode } from "./types";
 
-const MODES: { key: EditorMode; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { key: "edit", label: "편집", icon: "pencil" },
-  { key: "play", label: "재생", icon: "play" },
+const MODES: { key: EditorMode; label: Words; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: "edit", label: k("편집"), icon: "pencil" },
+  { key: "play", label: k("재생"), icon: "play" },
 ];
 
 type Props = {
@@ -31,13 +32,13 @@ export const ModeSwitch = memo(function ModeSwitch({ mode, onChange, compact = f
               if (!on) onChange(key);
             }}
             accessibilityRole="tab"
-            accessibilityLabel={`${label} 모드`}
+            accessibilityLabel={t("{label} 모드", { label: t(label) })}
             accessibilityState={{ selected: on }}
           >
             {compact ? (
               <Ionicons name={icon} size={14} color={on ? colors.bg : colors.textSub} />
             ) : (
-              <Text style={[styles.text, on && styles.textOn]}>{label}</Text>
+              <Text style={[styles.text, on && styles.textOn]}>{t(label)}</Text>
             )}
           </Pressable>
         );

@@ -6,6 +6,7 @@ import { useEvent } from "@/lib/hooks/useEvent";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
 import { usePop } from "@/lib/hooks/usePop";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 
 export type PopMenuItem = {
   key: string;
@@ -86,7 +87,7 @@ export function PopMenu({ x, y, label, title, items, onClose, children, jelly = 
       onDismiss={() => chosen && finish(chosen)}
       {...MODAL_PROPS}
     >
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="닫기" />
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("닫기")} />
       <Animated.View
         role="menu"
         accessibilityLabel={label}

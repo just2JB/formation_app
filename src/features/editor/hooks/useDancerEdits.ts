@@ -1,6 +1,7 @@
-import { confirmAsk } from "@/lib/dialogs";
+import { confirmRemove } from "@/lib/dialogs";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { NAME_MAX, addDancers, removeDancers, updateDancers } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { ChoreoDoc } from "@/model/types";
 import type { Edits } from "./useEdits";
 import type { Selection } from "./useSelection";
@@ -20,8 +21,9 @@ export function useDancerEdits({ edits, editMode, selection }: Options) {
   const ask = useEvent((ids: string[]) => {
     const names = doc.dancers.filter((d) => ids.includes(d.id)).map((d) => d.name);
     if (names.length === 0) return;
-    const who = names.length === 1 ? `${names[0]}님을` : `${names.length}명을`;
-    confirmAsk(`${who} 인원에서 뺄까요?`, "모든 대형에서 빠져요.", "빼기", () => drop(ids));
+    const n = names.length;
+    const question = n === 1 ? t("{name}님을 인원에서 뺄까요?", { name: names[0] }) : t("{n}명을 인원에서 뺄까요?", { n });
+    confirmRemove(question, t("모든 대형에서 빠져요."), t("빼기"), () => drop(ids));
   });
 
   return {

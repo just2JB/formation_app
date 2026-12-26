@@ -18,6 +18,7 @@ import { HIDDEN_PX } from "@/lib/media/useVideoFile";
 import { loadPlayer, patchPlayerItem, removePlayerItems, usePlayerItem, type PlayerItem } from "@/lib/storage/playerShelf";
 import { SETTINGS, savedSetting, useSavedSetting } from "@/lib/storage/useSavedSetting";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { REPEAT, besideInQueue, nextRepeat } from "@/model/playerQueue";
 import { PlayerControls } from "./PlayerControls";
 import { BigTime, SeekBar } from "./SeekBar";
@@ -50,7 +51,7 @@ export function PlayerScreen() {
   const queue = useQueue(id, now ?? id);
   const go = useCallback((next: string) => navigation.setParams({ now: next }), [navigation]);
   const missing = useEffectEvent(() => {
-    tell("파일을 찾지 못했어요.");
+    tell(t("파일을 찾지 못했어요."));
     leave();
   });
   useEffect(() => {
@@ -262,7 +263,7 @@ function Player({ item, opened, queue, onGo, leave }: Props) {
             onPress={() => (over ? setShown(!visible) : toggle())}
             disabled={failed || !item.video}
             accessible={item.video}
-            accessibilityLabel={over ? (visible ? "버튼 숨기기" : "버튼 보이기") : playing ? "멈춤" : "재생"}
+            accessibilityLabel={over ? (visible ? t("버튼 숨기기") : t("버튼 보이기")) : playing ? t("멈춤") : t("재생")}
           >
             <View style={[StyleSheet.absoluteFill, mirror && styles.mirror]} pointerEvents="none">
               <VideoPicture ref={view} player={player} onPlaced={onPlaced} onFirstFrame={onFirstFrame} />
@@ -279,7 +280,7 @@ function Player({ item, opened, queue, onGo, leave }: Props) {
           {failed ? (
             <View style={styles.failed}>
               <Text style={styles.failedText} accessibilityRole="alert">
-                이 파일은 재생할 수 없어요.
+                {t("이 파일은 재생할 수 없어요.")}
               </Text>
             </View>
           ) : slow ? (
@@ -307,13 +308,13 @@ function Player({ item, opened, queue, onGo, leave }: Props) {
 function TopBar({ name, style, onBack, onMenu }: { name: string; style: object; onBack: () => void; onMenu: (e: GestureResponderEvent) => void }) {
   return (
     <View style={[styles.bar, style]}>
-      <Pressable style={({ pressed }) => [styles.icon, pressed && styles.dim]} onPress={onBack} accessibilityRole="button" accessibilityLabel="뒤로">
+      <Pressable style={({ pressed }) => [styles.icon, pressed && styles.dim]} onPress={onBack} accessibilityRole="button" accessibilityLabel={t("뒤로")}>
         <Ionicons name="chevron-back" size={26} color={colors.text} />
       </Pressable>
       <Text style={styles.name} numberOfLines={1} accessibilityRole="header">
         {name}
       </Text>
-      <Pressable style={({ pressed }) => [styles.icon, pressed && styles.dim]} onPress={onMenu} accessibilityRole="button" accessibilityLabel="메뉴">
+      <Pressable style={({ pressed }) => [styles.icon, pressed && styles.dim]} onPress={onMenu} accessibilityRole="button" accessibilityLabel={t("메뉴")}>
         <Ionicons name="ellipsis-horizontal" size={20} color={colors.text} />
       </Pressable>
     </View>

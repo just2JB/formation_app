@@ -1,5 +1,7 @@
 /* 프리셋 모양: "칸" 단위(옆 사람과 1칸)로 만든다. y 가 클수록 관객 쪽(앞) */
 
+import { k, t } from "../i18n.js";
+
 /** 한 줄 k 명의 x (가운데 0) */
 const rowOf = (k) => Array.from({ length: k }, (_, i) => i - (k - 1) / 2);
 
@@ -72,110 +74,110 @@ const label = (sizes) => sizes.join("·");
 export const PRESET_CATEGORIES = [
   {
     id: "rows",
-    label: "줄",
+    label: k("줄"),
     presets: [
-      { id: "line", label: "한 줄", variants: (n) => [{ key: "1", label: "", spots: rowsShape([n]) }] },
+      { id: "line", label: k("한 줄"), variants: (n) => [{ key: "1", label: "", spots: rowsShape([n]) }] },
       {
         id: "column",
-        label: "세로 한 줄",
+        label: k("세로 한 줄"),
         variants: (n) => (n < 2 ? [] : [{ key: "1", label: "", spots: rowOf(n).map((y) => ({ x: 0, y: -y - (n - 1) / 2 })) }]),
       },
       {
         id: "twoRows",
-        label: "두 줄",
+        label: k("두 줄"),
         variants: (n) =>
-          n < 3 ? [] : evenSplits(n, 2).map((s) => ({ key: label(s), label: `앞 ${s[0]} · 뒤 ${s[1]}`, spots: rowsShape(s) })),
+          n < 3 ? [] : evenSplits(n, 2).map((s) => ({ key: label(s), label: t("앞 {a} · 뒤 {b}", { a: s[0], b: s[1] }), spots: rowsShape(s) })),
       },
       {
         id: "twoRowsStagger",
-        label: "두 줄 엇갈림",
+        label: k("두 줄 엇갈림"),
         variants: (n) =>
           n < 4
             ? []
             : evenSplits(n, 2).map((s) => ({
                 key: label(s),
-                label: `앞 ${s[0]} · 뒤 ${s[1]}`,
+                label: t("앞 {a} · 뒤 {b}", { a: s[0], b: s[1] }),
                 spots: rowsShape(s, { stagger: true }),
               })),
       },
       {
         id: "threeRows",
-        label: "세 줄",
+        label: k("세 줄"),
         variants: (n) =>
-          n < 5 ? [] : evenSplits(n, 3).map((s) => ({ key: label(s), label: `앞부터 ${label(s)}`, spots: rowsShape(s, { stagger: true }) })),
+          n < 5 ? [] : evenSplits(n, 3).map((s) => ({ key: label(s), label: t("앞부터 {list}", { list: label(s) }), spots: rowsShape(s, { stagger: true }) })),
       },
     ],
   },
   {
     id: "triangle",
-    label: "V · 삼각",
+    label: k("V · 삼각"),
     presets: [
       {
         id: "v",
-        label: "V자",
+        label: k("V자"),
         variants: (n) =>
           n < 3 ? [] : [{ key: "1", label: "", spots: rowOf(n).map((x) => ({ x, y: -Math.abs(x) * 0.7 })) }],
       },
       {
         id: "invV",
-        label: "역V자",
+        label: k("역V자"),
         variants: (n) =>
           n < 3 ? [] : [{ key: "1", label: "", spots: rowOf(n).map((x) => ({ x, y: Math.abs(x) * 0.7 })) }],
       },
       {
         id: "pyramid",
-        label: "피라미드",
+        label: k("피라미드"),
         variants: (n) => {
           if (n < 3) return [];
           const s = pyramidSizes(n);
-          return [{ key: label(s), label: `앞부터 ${label(s)}`, spots: rowsShape(s) }];
+          return [{ key: label(s), label: t("앞부터 {list}", { list: label(s) }), spots: rowsShape(s) }];
         },
       },
       {
         id: "invPyramid",
-        label: "역피라미드",
+        label: k("역피라미드"),
         variants: (n) => {
           if (n < 3) return [];
           const s = pyramidSizes(n).reverse();
-          return [{ key: label(s), label: `앞부터 ${label(s)}`, spots: rowsShape(s) }];
+          return [{ key: label(s), label: t("앞부터 {list}", { list: label(s) }), spots: rowsShape(s) }];
         },
       },
     ],
   },
   {
     id: "diagonal",
-    label: "사선",
+    label: k("사선"),
     presets: [
       {
         id: "diagRight",
-        label: "대각선 ↘",
+        label: k("대각선 ↘"),
         variants: (n) => (n < 2 ? [] : [{ key: "1", label: "", spots: rowOf(n).map((t) => ({ x: t * 0.8, y: t * 0.6 })) }]),
       },
       {
         id: "diagLeft",
-        label: "대각선 ↙",
+        label: k("대각선 ↙"),
         variants: (n) => (n < 2 ? [] : [{ key: "1", label: "", spots: rowOf(n).map((t) => ({ x: -t * 0.8, y: t * 0.6 })) }]),
       },
       {
         id: "zigzag",
-        label: "지그재그",
+        label: k("지그재그"),
         variants: (n) =>
           n < 3
             ? []
             : [
-                { key: "a", label: "왼쪽 끝 앞", spots: rowOf(n).map((x, i) => ({ x, y: i % 2 === 0 ? 0 : -0.8 })) },
-                { key: "b", label: "왼쪽 끝 뒤", spots: rowOf(n).map((x, i) => ({ x, y: i % 2 === 0 ? -0.8 : 0 })) },
+                { key: "a", label: t("왼쪽 끝 앞"), spots: rowOf(n).map((x, i) => ({ x, y: i % 2 === 0 ? 0 : -0.8 })) },
+                { key: "b", label: t("왼쪽 끝 뒤"), spots: rowOf(n).map((x, i) => ({ x, y: i % 2 === 0 ? -0.8 : 0 })) },
               ],
       },
     ],
   },
   {
     id: "round",
-    label: "원 · 곡선",
+    label: k("원 · 곡선"),
     presets: [
       {
         id: "circle",
-        label: "원",
+        label: k("원"),
         variants: (n) => {
           if (n < 3) return [];
           const r = n / (2 * Math.PI);
@@ -191,7 +193,7 @@ export const PRESET_CATEGORIES = [
             const ro = Math.max(outer / (2 * Math.PI), 1);
             list.push({
               key: "center",
-              label: "가운데 1명",
+              label: t("가운데 1명"),
               spots: [
                 { x: 0, y: 0 },
                 ...Array.from({ length: outer }, (_, i) => {
@@ -206,14 +208,14 @@ export const PRESET_CATEGORIES = [
       },
       {
         id: "arcBack",
-        label: "반원 (관객 감싸기)",
+        label: k("반원"),
         variants: (n) => {
           if (n < 3) return [];
           const r = Math.max((n - 1) / Math.PI, 1);
           return [
             {
               key: "1",
-              label: "",
+              label: t("관객 감싸기"),
               spots: Array.from({ length: n }, (_, i) => {
                 const a = Math.PI * (i / (n - 1));
                 return { x: -Math.cos(a) * r, y: -Math.sin(a) * r };
@@ -224,14 +226,14 @@ export const PRESET_CATEGORIES = [
       },
       {
         id: "arcFront",
-        label: "아치 (앞으로 볼록)",
+        label: k("아치"),
         variants: (n) => {
           if (n < 3) return [];
           const r = Math.max((n - 1) / Math.PI, 1);
           return [
             {
               key: "1",
-              label: "",
+              label: t("앞으로 볼록"),
               spots: Array.from({ length: n }, (_, i) => {
                 const a = Math.PI * (i / (n - 1));
                 return { x: -Math.cos(a) * r, y: Math.sin(a) * r };
@@ -244,11 +246,11 @@ export const PRESET_CATEGORIES = [
   },
   {
     id: "block",
-    label: "블록",
+    label: k("블록"),
     presets: [
       {
         id: "grid",
-        label: "바둑판",
+        label: k("바둑판"),
         variants: (n) => {
           if (n < 4) return [];
           const list = [];
@@ -256,14 +258,14 @@ export const PRESET_CATEGORIES = [
           for (let cols = Math.max(2, around - 1); cols <= Math.min(n - 1, around + 1); cols += 1) {
             const rows = Math.ceil(n / cols);
             const sizes = Array.from({ length: rows }, (_, r) => Math.min(cols, n - r * cols));
-            list.push({ key: `${cols}`, label: `${cols}열 × ${rows}줄`, spots: rowsShape(sizes) });
+            list.push({ key: `${cols}`, label: t("{cols}열 × {rows}줄", { cols, rows }), spots: rowsShape(sizes) });
           }
           return list;
         },
       },
       {
         id: "checker",
-        label: "체커 (엇갈림)",
+        label: k("체커 (엇갈림)"),
         variants: (n) => {
           if (n < 5) return [];
           const list = [];
@@ -277,14 +279,14 @@ export const PRESET_CATEGORIES = [
               sizes.push(take);
               left -= take;
             }
-            list.push({ key: `${cols}`, label: `앞부터 ${label(sizes)}`, spots: rowsShape(sizes, { rowGap: 0.8 }) });
+            list.push({ key: `${cols}`, label: t("앞부터 {list}", { list: label(sizes) }), spots: rowsShape(sizes, { rowGap: 0.8 }) });
           }
           return list;
         },
       },
       {
         id: "diamond",
-        label: "마름모",
+        label: k("마름모"),
         variants: (n) => (n < 4 ? [] : [{ key: "1", label: "", spots: diamondShape(n) }]),
       },
     ],

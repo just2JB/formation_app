@@ -17,7 +17,8 @@ npx expo start
 
 ```bash
 npm run typecheck   # 타입 검사
-npm test            # 대형 계산 단위 테스트 (웹과 같은 테스트)
+npm run lint        # 문법 검사와 t() 없이 적은 글 찾기
+npm test            # 대형 계산 단위 테스트 (웹과 같은 테스트), 영어 낱말표
 ```
 
 ## 구조
@@ -35,6 +36,16 @@ npm test            # 대형 계산 단위 테스트 (웹과 같은 테스트)
 - `src/api/` 서버 부르기
 - `src/model/` 계산만 합니다(화면과 저장소를 모름). 대형 문서의 모양은 `types.ts`, 계산은 `formation/`에 쓰임새별로 있고 쓰는 쪽은 `formationModel.js`에서 가져옵니다. 이 둘과 `formationModel.test.mjs`는 웹과 같은 파일입니다
 - `plugins/` 네이티브 프로젝트를 만들 때 `app.json`만으로는 고칠 수 없는 것을 고칩니다
+
+## 언어
+
+한국어와 영어가 있습니다. 처음에는 기기의 말을 따르고, 설정에서 바꿀 수 있습니다.
+
+- 화면의 글은 한국어로 적고 `t("…")` 로 감쌉니다. 그 한국어가 영어 낱말표(`src/lib/i18n/en/`)에서 찾는 말이 됩니다. 자세한 쓰임은 `src/model/i18n.js` 맨 위에 있습니다.
+- `t()` 를 빠뜨린 글은 `npm run lint` 가, 낱말표에 없거나 이제 쓰지 않는 글은 `npm test` 가 알려 줍니다.
+- 권한 안내처럼 기기가 보여 주는 글은 `languages/` 에 있습니다.
+- 서버 안내문은 서버가 옮깁니다. 앱은 한국어가 아닐 때 `X-Formation-Lang` 을 붙여 부릅니다.
+- 말을 더할 때 고치는 곳: `src/model/i18n.js` 의 `LANGS`, `src/lib/i18n/` 의 낱말표, `languages/`, `app.json` 의 `locales` 와 `supportedLocales`, 서버의 `utils/formation/english.js`.
 
 ## 클라우드
 

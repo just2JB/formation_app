@@ -8,6 +8,7 @@ import type { ReturnParams } from "@/lib/account/authReturn";
 import { tell } from "@/lib/dialogs";
 import { HOME } from "@/lib/hooks/useLeave";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 
 // 웹 빌드: 이 화면은 작은 창에서 열린다. 창을 연 쪽에 주소를 넘기고 닫는다
 const { type: handedOver } = maybeCompleteAuthSession();
@@ -23,7 +24,7 @@ export default function AuthReturnScreen() {
     if (!ready || started.current || handedOver === "success") return;
     started.current = true;
     finishReturn(params)
-      .catch((error) => tell("로그인하지 못했어요.", errorMessage(error)))
+      .catch((error) => tell(t("로그인하지 못했어요."), errorMessage(error)))
       .finally(() => router.dismissTo(HOME));
   }, [ready, finishReturn, params, router]);
 

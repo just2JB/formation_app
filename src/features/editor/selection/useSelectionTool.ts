@@ -8,6 +8,7 @@ import {
   selectionSpacing,
   setSpacing,
 } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { ChoreoDoc } from "@/model/types";
 
 export type ToolKind = "spacing" | "rotate" | "align";
@@ -56,7 +57,8 @@ function wrapSteps(steps: number, n: number) {
 function valueLabel({ kind, value }: ToolState) {
   if (kind === "spacing") return `${value.toFixed(2)}m`;
   const steps = Math.round(value);
-  return steps === 0 ? "제자리" : `${steps > 0 ? "시계" : "반시계"} ${Math.abs(steps)}칸`;
+  if (steps === 0) return t("제자리");
+  return steps > 0 ? t("시계 {n}칸", { n: steps }) : t("반시계 {n}칸", { n: -steps });
 }
 
 export type SelectionTool = ReturnType<typeof useSelectionTool>;

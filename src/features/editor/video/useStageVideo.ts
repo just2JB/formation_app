@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { tell } from "@/lib/dialogs";
 import type { MediaSource } from "@/lib/media/pickMedia";
 import { getStageVideo, pickStageVideo, saveStageVideo, stageVideos, type StageVideo } from "@/lib/storage/localVideo";
+import { t } from "@/model/i18n";
 
 /** 영상 맞추기 막대를 끄는 동안 계속 쓰지 않게 */
 const SAVE_DELAY_MS = 400;
@@ -61,7 +62,7 @@ export function useStageVideo(choreoId: string) {
         if (alive.current) show(picked);
         return picked;
       } catch {
-        tell("영상을 넣지 못했어요", "저장 공간이 넉넉한지 확인한 뒤 다시 골라 주세요.");
+        tell(t("영상을 넣지 못했어요"), t("저장 공간이 넉넉한지 확인한 뒤 다시 골라 주세요."));
         return null;
       } finally {
         if (alive.current) setBusy(false);

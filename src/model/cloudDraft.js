@@ -2,6 +2,8 @@
  * 클라우드 대형의 판단 부분 (순수 함수): 어디에 저장된 대형인지, 기기에 남은 것과 서버 것 가운데 무엇을 쓸지.
  */
 
+import { t } from "./i18n.js";
+
 /** 서버가 만든 id(24자리 16진수)면 클라우드 대형, "local_…" 이면 기기 대형 */
 export function isCloudId(id) {
   return /^[0-9a-f]{24}$/i.test(String(id ?? ""));
@@ -115,7 +117,7 @@ const extOf = (text) => /\.([a-z0-9]{2,5})$/i.exec(String(text ?? "").split(/[?#
 
 /** 올릴 때 쓸 파일 이름. 이름에 확장자가 없거나 다르면 실제 파일의 것을 붙인다. 못 올리는 형식이면 null */
 export function uploadName(name, uri) {
-  const base = String(name ?? "").trim() || "음원";
+  const base = String(name ?? "").trim() || t("음원");
   const ext = extOf(base);
   if (CLOUD_AUDIO_EXT.includes(ext)) return base;
   const real = extOf(uri);

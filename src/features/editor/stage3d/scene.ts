@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { curveAnchors } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import {
   DEG,
   FOV,
@@ -190,7 +191,7 @@ export class StageScene {
     this.floorText.geometry.dispose();
     this.floorText.visible = Boolean(numbers);
     if (numbers) this.floorText.geometry = numbers;
-    this.audience.set([{ x: 0, y: 0.25 - stage.drop, z: stage.shape.bounds.y1 - stage.cz + 1, text: "관객" }], 0.4, atlas);
+    this.audience.set([{ x: 0, y: 0.25 - stage.drop, z: stage.shape.bounds.y1 - stage.cz + 1, text: t("관객") }], 0.4, atlas);
   }
 
   private personAt(d: Dancer, n: number, p: Point): Person {

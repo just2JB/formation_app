@@ -1,6 +1,7 @@
 import { getMediaLibraryPermissionsAsync, requestMediaLibraryPermissionsAsync } from "expo-image-picker";
 import { getPermissionsAsync, requestPermissionsAsync, type PermissionResponse } from "expo-media-library";
 import { Linking, Platform } from "react-native";
+import { t } from "@/model/i18n";
 import { askChoice } from "../dialogs";
 
 /** ask: 아직 묻지 않았다, limited: 고른 항목만 (iOS) */
@@ -39,9 +40,9 @@ export async function canSaveImages(): Promise<boolean> {
   const access = await askSaveAccess();
   if (access === "granted" || access === "limited") return true;
   if (access === "denied") {
-    askChoice("사진 앱에 저장할 권한이 없어요", "기기 설정에서 사진 추가를 허용해 주세요.", [
-      { text: "설정 열기", onPress: openDeviceSettings },
-      { text: "닫기", cancel: true },
+    askChoice(t("사진 앱에 저장할 권한이 없어요"), t("기기 설정에서 사진 추가를 허용해 주세요."), [
+      { text: t("설정 열기"), onPress: openDeviceSettings },
+      { text: t("닫기"), cancel: true },
     ]);
   }
   return false;

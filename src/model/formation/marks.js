@@ -4,22 +4,23 @@
 
 import { clampN, makeId, round2 } from "./helpers.js";
 import { stageShape } from "./stageShape.js";
+import { k } from "../i18n.js";
 
 export const MARK_MAX = 60;
 export const MARK_SHAPES = [
-  { value: "t", label: "T자" },
-  { value: "x", label: "X자" },
-  { value: "plus", label: "+자" },
-  { value: "line", label: "가로선" },
-  { value: "dot", label: "점" },
+  { value: "t", label: k("T자") },
+  { value: "x", label: k("X자") },
+  { value: "plus", label: k("+자") },
+  { value: "line", label: k("가로선") },
+  { value: "dot", label: k("점") },
 ];
 /* 무대 위 사물: 마킹과 같이 놓고 옮기고 돌린다. size 는 배율 (w · d 바닥 크기, h 높이, m 단위)
  * 계단은 높은 쪽이 무대 뒤(그림 위쪽) */
 export const MARK_OBJECTS = [
-  { value: "cube", label: "큐브", w: 0.6, d: 0.6, h: 0.6 },
-  { value: "stairs", label: "계단", w: 1.2, d: 0.9, h: 0.6, steps: 3 },
-  { value: "riser", label: "단상", w: 2, d: 1, h: 0.4 },
-  { value: "pillar", label: "기둥", w: 0.5, d: 0.5, h: 2, round: true },
+  { value: "cube", label: k("큐브"), w: 0.6, d: 0.6, h: 0.6 },
+  { value: "stairs", label: k("계단"), w: 1.2, d: 0.9, h: 0.6, steps: 3 },
+  { value: "riser", label: k("단상"), w: 2, d: 1, h: 0.4 },
+  { value: "pillar", label: k("기둥"), w: 0.5, d: 0.5, h: 2, round: true },
 ];
 export const MARK_SIZE_MIN = 0.5;
 export const MARK_SIZE_MAX = 3;

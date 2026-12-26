@@ -6,6 +6,7 @@ import { useAppear } from "@/lib/hooks/useAppear";
 import { landSheetSize, useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { SheetScroll } from "./ui/SheetScroll";
 
 type Props = {
@@ -53,7 +54,7 @@ export function EditorSheet({ title, count, side = "left", tall = false, onClose
   return (
     <Modal visible transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
       <View style={[styles.backdrop, wide ? (right ? styles.toRight : styles.toLeft) : styles.toBottom]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="닫기" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("닫기")} />
         <Animated.View style={[panelStyle, { paddingBottom: bottom }]} accessibilityViewIsModal>
           {wide ? null : <View style={styles.handle} />}
           <View style={styles.head}>
@@ -65,7 +66,7 @@ export function EditorSheet({ title, count, side = "left", tall = false, onClose
               onPress={onClose}
               hitSlop={6}
               accessibilityRole="button"
-              accessibilityLabel="닫기"
+              accessibilityLabel={t("닫기")}
               style={({ pressed }) => [styles.close, pressed && styles.closePressed]}
             >
               <Ionicons name="close" size={20} color={colors.text} />

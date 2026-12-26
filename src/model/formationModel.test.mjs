@@ -408,9 +408,10 @@ describe("카운트 · 박자", () => {
   });
 
   test("이름", () => {
-    assert.equal(countInLabel(0, "초"), "끔");
-    assert.equal(countInLabel(8, "박"), "8박");
-    assert.equal(countInLabel(COUNT_5678, "초"), "5·6·7·8");
+    assert.equal(countInLabel(0, false), "끔");
+    assert.equal(countInLabel(8, true), "8박");
+    assert.equal(countInLabel(4, false), "4초");
+    assert.equal(countInLabel(COUNT_5678, true), "5·6·7·8");
   });
 
   test("8카운트 번호 (음수 박 포함)", () => {

@@ -3,6 +3,7 @@ import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { BeatDisplay } from "@/lib/storage/useSavedSetting";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 
 const BEATS = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -24,7 +25,7 @@ export const BeatDock = memo(function BeatDock({ eight, beat, display, enabled, 
   return (
     <View style={styles.dock} pointerEvents="box-none">
       {beat != null && display !== "off" ? (
-        <View style={styles.beat} pointerEvents="none" accessible accessibilityLabel={eight != null ? `${eight}번째 8카운트 ${beat}박` : `${beat}박`}>
+        <View style={styles.beat} pointerEvents="none" accessible accessibilityLabel={eight != null ? t("{n}번째 8카운트 {beat}박", { n: eight, beat }) : t("{n}박", { n: beat })}>
           {display !== "small" && eight != null ? <Text style={[styles.eight, display === "big" && styles.eightBig]}>{eight}</Text> : null}
           {display === "dots" ? (
             <View style={styles.dots}>
@@ -44,7 +45,7 @@ export const BeatDock = memo(function BeatDock({ eight, beat, display, enabled, 
         onPress={onOpen}
         hitSlop={6}
         accessibilityRole="button"
-        accessibilityLabel={`박자 카운트 ${enabled ? "켜짐" : "꺼짐"} · 설정`}
+        accessibilityLabel={enabled ? t("박자 카운트 켜짐 · 설정") : t("박자 카운트 꺼짐 · 설정")}
       >
         <Ionicons name="pulse-outline" size={17} color={enabled ? "#000" : "rgba(255,255,255,0.75)"} />
         {marked && bpm ? <View style={styles.mark} /> : null}

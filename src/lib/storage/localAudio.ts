@@ -1,5 +1,6 @@
 import { Directory, File, FileMode, Paths } from "expo-file-system";
 import { Platform } from "react-native";
+import { t } from "@/model/i18n";
 import type { LinkedAudio } from "@/model/types";
 import { extractSound, isVideoFile, soundName } from "@/model/videoSound";
 import { dropFile, keepMedia, mediaExt, newMediaName, pickMediaFile } from "../media/pickMedia";
@@ -66,7 +67,7 @@ export async function soundFromVideo(uri: string, videoName: string): Promise<{ 
 
 /** 기기 파일 앱에서 음원 선택 → 앱 저장소로 복사해 오프라인 보관. 영상을 고르면 소리만 떼어 둔다 (onExtract: 떼기 시작할 때) */
 export async function pickLocalAudio(onExtract?: () => void): Promise<{ uri: string; name: string } | null> {
-  const picked = await pickMediaFile(["audio/*", "video/*"], "음원.m4a");
+  const picked = await pickMediaFile(["audio/*", "video/*"], t("음원.m4a"));
   if (!picked) return null;
   const { uri, name } = picked;
 
@@ -99,7 +100,7 @@ export function localAudioFileUri(uri: string): string {
 export async function copyLocalAudio(uri: string): Promise<string> {
   if (Platform.OS === "web") return uri;
   const src = new File(uri);
-  if (!src.exists) throw new Error("음원 파일이 없어요.");
+  if (!src.exists) throw new Error(t("음원 파일이 없어요."));
   const dest = new File(ensureAudioDir(), newAudioName(mediaExt(undefined, uri)));
   await src.copy(dest);
   return dest.uri;

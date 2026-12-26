@@ -5,6 +5,7 @@ import { Slider } from "@/components/Slider";
 import { useAppear } from "@/lib/hooks/useAppear";
 import { colors, radius } from "@/lib/theme";
 import { RATE_MAX, RATE_MIN, clampRate, formatRate, formatTime } from "@/model/formationModel";
+import { k, t, type Words } from "@/model/i18n";
 import type { QuickAnchor, QuickKind } from "./QuickButtons";
 import type { PlaybackSettings } from "./usePlaybackSettings";
 import type { Transport } from "./useTransport";
@@ -18,7 +19,7 @@ type Props = {
   onClose: () => void;
 };
 
-const NAMES: Record<QuickKind, string> = { loop: "구간 반복", rate: "배속", volume: "볼륨" };
+const NAMES: Record<QuickKind, Words> = { loop: k("구간 반복"), rate: k("배속"), volume: k("볼륨") };
 /** 재생 줄 배속 버튼 한 번에 바뀌는 양 */
 const RATE_QUICK_STEP = 0.05;
 const EDGE = 8;
@@ -70,7 +71,7 @@ export function QuickPopover({ kind, anchor, play, settings, onClose }: Props) {
       <Animated.View
         style={[styles.pop, kind === "volume" && styles.popVolume, { left, bottom, opacity: pop }]}
         onLayout={(e) => setPopW(e.nativeEvent.layout.width)}
-        accessibilityLabel={NAMES[kind]}
+        accessibilityLabel={t(NAMES[kind])}
       >
         {kind === "volume" ? <VolumeRow settings={settings} /> : kind === "loop" ? <LoopRow play={play} /> : <RateRow settings={settings} />}
         <View style={[styles.tail, { left: tail }]} />
@@ -82,7 +83,7 @@ export function QuickPopover({ kind, anchor, play, settings, onClose }: Props) {
 function VolumeRow({ settings: { volume, setVolume } }: { settings: PlaybackSettings }) {
   return (
     <>
-      <Slider style={{ flex: 1 }} value={volume} onChange={setVolume} label="음악 볼륨" />
+      <Slider style={{ flex: 1 }} value={volume} onChange={setVolume} label={t("음악 볼륨")} />
       <Text style={styles.volumeValue}>{Math.round(volume * 100)}</Text>
     </>
   );
@@ -92,16 +93,16 @@ function LoopRow({ play: { loop, setLoopPoint, setLoopOn, clearLoop } }: { play:
   const { start, end, on } = loop;
   return (
     <>
-      <PopButton small="시작" text={start != null ? formatTime(start) : "—"} onPress={() => setLoopPoint("start")} />
-      <PopButton small="끝" text={end != null ? formatTime(end) : "—"} onPress={() => setLoopPoint("end")} />
+      <PopButton small={t("시작")} text={start != null ? formatTime(start) : "—"} onPress={() => setLoopPoint("start")} />
+      <PopButton small={t("끝")} text={end != null ? formatTime(end) : "—"} onPress={() => setLoopPoint("end")} />
       <PopButton
-        text={on ? "켜짐" : "꺼짐"}
+        text={on ? t("켜짐") : t("꺼짐")}
         style={on ? styles.loopOn : undefined}
         color={on ? colors.loop : colors.textSub}
         disabled={start == null || end == null}
         onPress={() => setLoopOn(!on)}
       />
-      <PopIcon icon="trash-outline" label="구간 지우기" disabled={start == null && end == null} onPress={clearLoop} />
+      <PopIcon icon="trash-outline" label={t("구간 지우기")} disabled={start == null && end == null} onPress={clearLoop} />
     </>
   );
 }
@@ -109,9 +110,9 @@ function LoopRow({ play: { loop, setLoopPoint, setLoopOn, clearLoop } }: { play:
 function RateRow({ settings: { rate, setRate } }: { settings: PlaybackSettings }) {
   return (
     <>
-      <PopIcon icon="chevron-back" label="느리게" disabled={rate <= RATE_MIN} onPress={() => setRate(clampRate(rate - RATE_QUICK_STEP))} />
-      <PopButton text={formatRate(rate)} label={`지금 ${formatRate(rate)}, 눌러서 1배속`} onPress={() => setRate(1)} />
-      <PopIcon icon="chevron-forward" label="빠르게" disabled={rate >= RATE_MAX} onPress={() => setRate(clampRate(rate + RATE_QUICK_STEP))} />
+      <PopIcon icon="chevron-back" label={t("느리게")} disabled={rate <= RATE_MIN} onPress={() => setRate(clampRate(rate - RATE_QUICK_STEP))} />
+      <PopButton text={formatRate(rate)} label={t("지금 {rate}, 눌러서 1배속", { rate: formatRate(rate) })} onPress={() => setRate(1)} />
+      <PopIcon icon="chevron-forward" label={t("빠르게")} disabled={rate >= RATE_MAX} onPress={() => setRate(clampRate(rate + RATE_QUICK_STEP))} />
     </>
   );
 }

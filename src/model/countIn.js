@@ -6,7 +6,7 @@ export const countInSeconds = (option) => (option === COUNT_5678 ? 4 : option);
 /** 버튼 · 설정 창에 보일 시작 카운트. inBeats: 박자로 세는지 */
 export function shownCountIn(option, inBeats) {
   const value = inBeats ? option : countInSeconds(option);
-  return { value, text: countInLabel(value, inBeats ? "박" : "초"), on: value > 0 };
+  return { value, text: countInLabel(value, inBeats), on: value > 0 };
 }
 
 /**

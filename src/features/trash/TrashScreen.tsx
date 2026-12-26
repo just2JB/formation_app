@@ -10,9 +10,10 @@ import { ListNotice } from "@/components/ListNotice";
 import { PopMenu } from "@/components/PopMenu";
 import { useAuth } from "@/lib/account/AuthContext";
 import { removalsDone } from "@/lib/cloud/cloudList";
-import { confirmAsk } from "@/lib/dialogs";
+import { confirmRemove } from "@/lib/dialogs";
 import { useJob } from "@/lib/hooks/useJob";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { deletedText, leftText } from "@/model/trash";
 
 type Section = { key: string; teamId?: string; title: string; color?: string | null; days: number; canSetDays: boolean; items: TrashedItem[] };
@@ -42,7 +43,7 @@ export function TrashScreen() {
       setTrash(next);
       setProblem(null);
     } catch (error) {
-      if (mine === turn.current) setProblem(errorMessage(error, "휴지통을 불러오지 못했어요."));
+      if (mine === turn.current) setProblem(errorMessage(error, t("휴지통을 불러오지 못했어요.")));
     } finally {
       if (mine === turn.current) setRefreshing(false);
     }
@@ -63,18 +64,18 @@ export function TrashScreen() {
       }
     }, failText);
 
-  const restore = (item: TrashedItem) => change(() => restoreChoreography(item._id), "되살리지 못했어요.");
+  const restore = (item: TrashedItem) => change(() => restoreChoreography(item._id), t("되살리지 못했어요."));
   const purge = (item: TrashedItem) =>
-    confirmAsk(
-      `'${item.title}' 완전 삭제`,
-      "음원까지 모두 지워지고 되돌릴 수 없어요.",
-      "완전 삭제",
-      () => void change(() => purgeChoreography(item._id), "완전히 지우지 못했어요."),
+    confirmRemove(
+      t("'{title}' 완전 삭제", { title: item.title }),
+      t("음원까지 모두 지워지고 되돌릴 수 없어요."),
+      t("완전 삭제"),
+      () => void change(() => purgeChoreography(item._id), t("완전히 지우지 못했어요.")),
     );
 
   const sections: Section[] = trash
     ? [
-        { key: "personal", title: "내 대형", canSetDays: true, ...trash.personal },
+        { key: "personal", title: t("내 대형"), canSetDays: true, ...trash.personal },
         ...trash.teams.map((team) => ({
           key: team._id,
           teamId: team._id,
@@ -108,13 +109,13 @@ export function TrashScreen() {
         }
       >
         {ready && !signedIn ? (
-          <ListNotice icon="person-circle-outline" text="로그인이 필요해요" button="로그인" onPress={() => router.push("/login")} />
+          <ListNotice icon="person-circle-outline" text={t("로그인이 필요해요")} button={t("로그인")} onPress={() => router.push("/login")} />
         ) : (
           <>
             {problem ? (
               <ListNotice
                 text={problem}
-                button="다시 시도"
+                button={t("다시 시도")}
                 onPress={() => {
                   setProblem(null);
                   void load();
@@ -136,12 +137,12 @@ export function TrashScreen() {
                   />
                 </View>
                 <View style={styles.group}>
-                  {section.items.length === 0 ? <Text style={styles.empty}>비어 있어요</Text> : null}
+                  {section.items.length === 0 ? <Text style={styles.empty}>{t("비어 있어요")}</Text> : null}
                   {section.items.map((item, i) => (
                     <View key={item._id} style={[styles.item, i > 0 && styles.line]}>
                       <View style={styles.body}>
                         <Text style={styles.name} numberOfLines={1}>
-                          {item.title || "제목 없음"}
+                          {item.title || t("제목 없음")}
                         </Text>
                         <Text style={styles.meta} numberOfLines={2}>
                           {[leftText(item.purgeAt), deletedText(item.deletedAt, item.deletedByName)].filter(Boolean).join(" · ")}
@@ -155,9 +156,9 @@ export function TrashScreen() {
                         dim={busy}
                         hitSlop={6}
                         accessibilityRole="button"
-                        accessibilityLabel={`${item.title} 되살리기`}
+                        accessibilityLabel={t("{title} 되살리기", { title: item.title })}
                       >
-                        <Text style={styles.restoreText}>되살리기</Text>
+                        <Text style={styles.restoreText}>{t("되살리기")}</Text>
                       </Jelly>
                       <Jelly
                         feel="icon"
@@ -167,7 +168,7 @@ export function TrashScreen() {
                         dim={busy}
                         hitSlop={4}
                         accessibilityRole="button"
-                        accessibilityLabel={`${item.title} 완전 삭제`}
+                        accessibilityLabel={t("{title} 완전 삭제", { title: item.title })}
                       >
                         <Ionicons name="trash-outline" size={18} color={colors.danger} />
                       </Jelly>
@@ -185,16 +186,16 @@ export function TrashScreen() {
           jelly
           x={daysMenu.x}
           y={daysMenu.y}
-          label="보관 기간"
-          title={`${daysMenu.section.title} 보관 기간`}
+          label={t("보관 기간")}
+          title={t("{title} 보관 기간", { title: daysMenu.section.title })}
           onClose={() => setDaysMenu(null)}
           items={(trash?.dayOptions ?? []).map((days) => ({
             key: String(days),
-            label: `${days}일`,
+            label: t("{n}일", { n: days }),
             checked: days === daysMenu.section.days,
             onPress: () => {
               if (days !== daysMenu.section.days) {
-                void change(() => setTrashDays(days, daysMenu.section.teamId), "보관 기간을 바꾸지 못했어요.");
+                void change(() => setTrashDays(days, daysMenu.section.teamId), t("보관 기간을 바꾸지 못했어요."));
               }
             },
           }))}
@@ -206,7 +207,7 @@ export function TrashScreen() {
 
 function DaysButton({ section, disabled, onPress }: { section: Section; disabled: boolean; onPress: (e: GestureResponderEvent) => void }) {
   // 팀 휴지통의 기간은 팀을 맡은 사람만 바꾼다
-  if (!section.canSetDays) return <Text style={[styles.days, styles.daysText]}>보관 {section.days}일</Text>;
+  if (!section.canSetDays) return <Text style={[styles.days, styles.daysText]}>{t("보관 {n}일", { n: section.days })}</Text>;
   return (
     <Jelly
       feel="chip"
@@ -215,9 +216,9 @@ function DaysButton({ section, disabled, onPress }: { section: Section; disabled
       disabled={disabled}
       hitSlop={10}
       accessibilityRole="button"
-      accessibilityLabel={`${section.title} 보관 기간 ${section.days}일`}
+      accessibilityLabel={t("{title} 보관 기간 {n}일", { title: section.title, n: section.days })}
     >
-      <Text style={styles.daysText}>보관 {section.days}일</Text>
+      <Text style={styles.daysText}>{t("보관 {n}일", { n: section.days })}</Text>
       <Ionicons name="chevron-down" size={13} color={colors.textSub} />
     </Jelly>
   );

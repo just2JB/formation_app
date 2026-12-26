@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { setPose, sharedPose } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { FacingRing } from "../stage/types";
 import { useDraft } from "./useDraft";
 import type { Edits } from "./useEdits";
@@ -57,7 +58,7 @@ export function usePose({ edits, index, selection, view3d, ready }: Options) {
   return {
     on,
     ring,
-    title: ids.length === 1 ? (doc.dancers.find((d) => d.id === ids[0])?.name ?? "") : `${ids.length}명`,
+    title: ids.length === 1 ? (doc.dancers.find((d) => d.id === ids[0])?.name ?? "") : t("{n}명", { n: ids.length }),
     /** 고른 사람들의 공통 몸 높이 (다르면 null) */
     level,
     changeLevel,

@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { HeaderIcon } from "@/components/PageHeader";
 import { useLeave } from "@/lib/hooks/useLeave";
 import { removePlayerFolder } from "@/lib/storage/playerFolders";
+import { t } from "@/model/i18n";
 import { EmptyFolder } from "./EmptyPlayer";
 import { MediaShelf } from "./MediaShelf";
 import { useFolderMenu } from "./useFolderMenu";
@@ -46,7 +47,7 @@ function Folder({ folder }: { folder: FolderView }) {
         tools={
           <HeaderIcon
             icon="ellipsis-horizontal"
-            label={`${name} 폴더 메뉴`}
+            label={t("{name} 폴더 메뉴", { name })}
             onPress={(e) => menu.open(folder, e.nativeEvent.pageX, e.nativeEvent.pageY)}
           />
         }

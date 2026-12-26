@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { Slider } from "@/components/Slider";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { SYNC_MAX_MS, SYNC_STEP_MS, syncText } from "@/model/soundSync";
 import { IconButton } from "../ui/OptionButtons";
 import { OptionDetail } from "../ui/OptionSheet";
@@ -9,16 +10,16 @@ import { OptionDetail } from "../ui/OptionSheet";
 export function SyncDetail({ ms, onChange }: { ms: number; onChange: (ms: number) => void }) {
   return (
     <OptionDetail
-      title="소리 싱크"
+      title={t("소리 싱크")}
       right={
         <View style={styles.now}>
           <Text style={styles.value}>{syncText(ms)}</Text>
-          {ms ? <IconButton icon="refresh" label="소리 싱크 0초로" onPress={() => onChange(0)} /> : null}
+          {ms ? <IconButton icon="refresh" label={t("소리 싱크 0초로")} onPress={() => onChange(0)} /> : null}
         </View>
       }
     >
       <View style={styles.row}>
-        <IconButton icon="remove" label="소리 느리게" disabled={ms <= -SYNC_MAX_MS} onPress={() => onChange(ms - SYNC_STEP_MS)} />
+        <IconButton icon="remove" label={t("소리 느리게")} disabled={ms <= -SYNC_MAX_MS} onPress={() => onChange(ms - SYNC_STEP_MS)} />
         <Slider
           style={styles.slider}
           value={ms}
@@ -27,10 +28,10 @@ export function SyncDetail({ ms, onChange }: { ms: number; onChange: (ms: number
           max={SYNC_MAX_MS}
           step={SYNC_STEP_MS}
           center={0}
-          label="소리 싱크"
+          label={t("소리 싱크")}
           valueText={syncText(ms)}
         />
-        <IconButton icon="add" label="소리 빠르게" disabled={ms >= SYNC_MAX_MS} onPress={() => onChange(ms + SYNC_STEP_MS)} />
+        <IconButton icon="add" label={t("소리 빠르게")} disabled={ms >= SYNC_MAX_MS} onPress={() => onChange(ms + SYNC_STEP_MS)} />
       </View>
     </OptionDetail>
   );

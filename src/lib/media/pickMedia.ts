@@ -2,6 +2,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, FileMode, type FileHandle } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { Platform } from "react-native";
+import { t } from "@/model/i18n";
 import { addIndex } from "@/model/mp4Index";
 import { preparePhotos } from "./permissions";
 
@@ -28,14 +29,14 @@ export async function pickVideoFromPhotos(): Promise<PickedMedia | null> {
     result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["videos"], base64: false });
   } catch (error) {
     // 안드로이드의 사진 고르기 화면이 없는 기기: 파일 고르기로 연다 (거기서도 갤러리의 영상을 고를 수 있다)
-    if (Platform.OS === "android") return pickMediaFile(["video/*"], "영상");
+    if (Platform.OS === "android") return pickMediaFile(["video/*"], t("영상"));
     throw error;
   }
   const asset = result.canceled ? null : result.assets[0];
   if (!asset) return null;
   return {
     uri: asset.uri,
-    name: asset.fileName || "영상",
+    name: asset.fileName || t("영상"),
     mime: asset.mimeType || "video/mp4",
     aspect: asset.width > 0 && asset.height > 0 ? asset.width / asset.height : null,
     // 웹 빌드는 초로 알려 준다

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
 import { cleanBpm } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import { TapTempo } from "./TapTempo";
 import type { TempoEditor } from "./useTempoEditor";
 
@@ -37,7 +38,7 @@ export function TempoControls({ tempo, canAnalyze, sec, count, bpm, onPick, play
   return (
     <>
       <View style={styles.head}>
-        <Text style={styles.label}>{count > 1 ? `템포 구간 ${sec + 1} / ${count}` : "템포 · 박 위치"}</Text>
+        <Text style={styles.label}>{count > 1 ? t("템포 구간 {at} / {all}", { at: sec + 1, all: count }) : t("템포 · 박 위치")}</Text>
         {count > 0 ? (
           <Pressable
             style={styles.headBtn}
@@ -48,14 +49,14 @@ export function TempoControls({ tempo, canAnalyze, sec, count, bpm, onPick, play
             }}
           >
             <Ionicons name="cut-outline" size={13} color={colors.text} />
-            <Text style={styles.headBtnText}>여기서 템포 전환</Text>
+            <Text style={styles.headBtnText}>{t("여기서 템포 전환")}</Text>
           </Pressable>
         ) : null}
         {sec > 0 ? (
           <Pressable
             style={[styles.headBtn, styles.headBtnIcon]}
             accessibilityRole="button"
-            accessibilityLabel={`구간 ${sec + 1} 지우기`}
+            accessibilityLabel={t("구간 {n} 지우기", { n: sec + 1 })}
             onPress={() => {
               actions.removeSection(sec);
               onPick(sec - 1);
@@ -82,24 +83,24 @@ export function TempoControls({ tempo, canAnalyze, sec, count, bpm, onPick, play
             placeholderTextColor={colors.textMuted}
             keyboardType="decimal-pad"
             maxLength={6}
-            accessibilityLabel={count > 1 ? `구간 ${sec + 1} BPM` : "BPM"}
+            accessibilityLabel={count > 1 ? t("구간 {n} BPM", { n: sec + 1 }) : "BPM"}
           />
           <Text style={styles.bpmUnit}>BPM</Text>
         </View>
-        <TempoButton text="÷2" label="절반" disabled={!bpm} onPress={() => bpm && actions.changeBpm(bpm / 2, sec)} />
-        <TempoButton text="×2" label="두 배" disabled={!bpm} onPress={() => bpm && actions.changeBpm(bpm * 2, sec)} />
+        <TempoButton text="÷2" label={t("절반")} disabled={!bpm} onPress={() => bpm && actions.changeBpm(bpm / 2, sec)} />
+        <TempoButton text="×2" label={t("두 배")} disabled={!bpm} onPress={() => bpm && actions.changeBpm(bpm * 2, sec)} />
         <View style={{ flex: 1 }} />
         <TempoButton
           icon="sparkles-outline"
-          text={analyzing ? "분석 중…" : "자동"}
-          label={count > 1 ? "이 구간 템포를 음원에서 찾기" : "음원에서 템포 찾기"}
+          text={analyzing ? t("분석 중…") : t("자동")}
+          label={count > 1 ? t("이 구간 템포를 음원에서 찾기") : t("음원에서 템포 찾기")}
           disabled={!canAnalyze || analyzing}
           onPress={() => void actions.analyze(sec)}
         />
         <TempoButton
           icon="hand-left-outline"
-          text="수동"
-          label="박마다 눌러서 템포 찾기"
+          text={t("수동")}
+          label={t("박마다 눌러서 템포 찾기")}
           on={tapping}
           onPress={() => setTapping((open) => !open)}
         />

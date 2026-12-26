@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, type GestureResponderEvent, type ViewProps } fr
 import { CardTitle } from "@/components/CardTitle";
 import { Jelly } from "@/components/Jelly";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { FolderArt } from "./FolderArt";
 import type { FolderView } from "./useShelf";
 
@@ -34,14 +35,14 @@ export const FolderCard = memo(function FolderCard({ folder, width, off, over, o
         onLongPress={hold}
         disabled={off}
         accessibilityRole="button"
-        accessibilityLabel={`${name} 폴더 열기`}
+        accessibilityLabel={t("{name} 폴더 열기", { name })}
       >
         <FolderArt items={items} width={width} />
         {over ? <View style={styles.ring} /> : null}
       </Jelly>
       <CardTitle title={name} onPress={open} onLongPress={hold} onMenu={off ? undefined : (x, y) => onMenu(folder, x, y)} />
       <Text style={styles.meta} numberOfLines={1} onPress={open} onLongPress={hold}>
-        폴더 · {items.length}개
+        {t("폴더 · {n}개", { n: items.length })}
       </Text>
     </View>
   );

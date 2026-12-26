@@ -7,6 +7,7 @@ import { useReducedMotion } from "@/lib/hooks/useReducedMotion";
 import { useSlow, WAKING } from "@/lib/hooks/useSlow";
 import { colors } from "@/lib/theme";
 import type { Preview } from "@/model/choreoShelf";
+import { t } from "@/model/i18n";
 import type { EditorMode } from "../types";
 import { GATHER_MS, Gathering } from "./Gathering";
 
@@ -65,12 +66,12 @@ export const OpeningCover = memo(function OpeningCover({ preview, mode, waiting,
   if (gone) return null;
   return (
     <Animated.View style={[StyleSheet.absoluteFill, styles.cover, around, { opacity: seen }]} pointerEvents={leaving ? "none" : "auto"}>
-      <View {...box} style={styles.stage} accessible accessibilityRole="progressbar" accessibilityLabel="대형 여는 중">
+      <View {...box} style={styles.stage} accessible accessibilityRole="progressbar" accessibilityLabel={t("대형 여는 중")}>
         {size.w > 0 ? <Gathering preview={preview} w={size.w} h={size.h} still={still} leaving={leaving} /> : null}
       </View>
       {slow ? (
         <Text style={styles.waking} accessibilityLiveRegion="polite">
-          {WAKING}
+          {t(WAKING)}
         </Text>
       ) : null}
     </Animated.View>

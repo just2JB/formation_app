@@ -1,4 +1,4 @@
-import { confirmAsk, tell } from "@/lib/dialogs";
+import { confirmRemove, tell } from "@/lib/dialogs";
 import { useEvent } from "@/lib/hooks/useEvent";
 import {
   MAX_FORMATIONS,
@@ -10,6 +10,7 @@ import {
   renameFormation,
   setFormationTiming,
 } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { ChoreoDoc, Positions } from "@/model/types";
 import type { CardAction } from "../timeline/FormationCardMenu";
 import { useDraft } from "./useDraft";
@@ -39,7 +40,7 @@ export function useFormationEdits({ edits, goTo, askHold }: Options) {
   };
   /** 더 넣을 수 없으면 문서가 그대로 온다 */
   const add = (next: ChoreoDoc, from: ChoreoDoc, index: number) =>
-    next === from ? tell("대형을 더 넣을 수 없어요") : put(next, index);
+    next === from ? tell(t("대형을 더 넣을 수 없어요")) : put(next, index);
 
   /** 묻는 사이 문서가 바뀌었을 수 있어, 지금 문서에서 찾아 지운다 */
   const drop = useEvent((id: string) => {
@@ -49,7 +50,7 @@ export function useFormationEdits({ edits, goTo, askHold }: Options) {
   const askRemove = (from: ChoreoDoc, index: number) => {
     if (from.formations.length <= 1) return;
     const target = from.formations[index];
-    confirmAsk(`${formationLabel(target, index)} 삭제`, "", "삭제", () => drop(target.id));
+    confirmRemove(t("{label} 삭제", { label: formationLabel(target, index) }), "", t("삭제"), () => drop(target.id));
   };
 
   return {

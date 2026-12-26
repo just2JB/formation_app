@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { StyleSheet, Text, View } from "react-native";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import type { Media } from "../hooks/useMedia";
 import { ActionButton, IconButton } from "../ui/OptionButtons";
 import { OptionCard } from "../ui/OptionSheet";
@@ -17,31 +18,31 @@ type Props = {
 export function AudioCard({ name, media, onVideoSound }: Props) {
   const { audioBusy: busy, failed } = media;
   return (
-    <OptionCard title="음원" line>
+    <OptionCard title={t("음원")} line>
       {busy ? (
-        <Text style={styles.note}>영상에서 음원 떼는 중</Text>
+        <Text style={styles.note}>{t("영상에서 음원 떼는 중")}</Text>
       ) : name ? (
         <View style={styles.track}>
           <Ionicons name="musical-notes" size={15} color={colors.textSub} />
           <Text style={styles.trackName} numberOfLines={1}>
             {name}
           </Text>
-          {failed ? null : <IconButton icon="download-outline" label="음원 받기" onPress={() => void media.shareAudio()} />}
+          {failed ? null : <IconButton icon="download-outline" label={t("음원 받기")} onPress={() => void media.shareAudio()} />}
         </View>
       ) : (
-        <Text style={styles.note}>음원 없음</Text>
+        <Text style={styles.note}>{t("음원 없음")}</Text>
       )}
-      {failed ? <Text style={styles.failed}>음원을 불러오지 못했어요. 파일을 다시 골라 주세요.</Text> : null}
+      {failed ? <Text style={styles.failed}>{t("음원을 불러오지 못했어요. 파일을 다시 골라 주세요.")}</Text> : null}
       <View style={[styles.actions, busy && styles.off]}>
         <ActionButton
           icon="folder-open-outline"
-          text={name ? "다른 음원 고르기" : "음원 · 영상 불러오기"}
+          text={name ? t("다른 음원 고르기") : t("음원 · 영상 불러오기")}
           primary={!name}
           disabled={busy}
           onPress={() => void media.pickAudio()}
         />
-        {onVideoSound ? <ActionButton icon="videocam-outline" text="영상 소리 쓰기" disabled={busy} onPress={onVideoSound} /> : null}
-        {name ? <ActionButton icon="close" text="연결 해제" disabled={busy} onPress={media.removeAudio} /> : null}
+        {onVideoSound ? <ActionButton icon="videocam-outline" text={t("영상 소리 쓰기")} disabled={busy} onPress={onVideoSound} /> : null}
+        {name ? <ActionButton icon="close" text={t("연결 해제")} disabled={busy} onPress={media.removeAudio} /> : null}
       </View>
     </OptionCard>
   );

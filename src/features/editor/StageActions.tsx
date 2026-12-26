@@ -3,6 +3,7 @@ import { memo } from "react";
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { colors, radius } from "@/lib/theme";
 import { shownCountIn } from "@/model/countIn";
+import { t } from "@/model/i18n";
 import type { EditorScreenShape } from "./hooks/useEditorScreen";
 import { CountInButton, LoopQuickButton, RateQuickButton, type QuickAnchor, type QuickKind } from "./playback/QuickButtons";
 import type { PlaybackSettings } from "./playback/usePlaybackSettings";
@@ -33,14 +34,14 @@ type Props = {
 export const StageActions = memo(function StageActions(p: Props) {
   const { screen, editMode, memo: note, video, settings } = p;
   const { wide, landscape } = screen;
-  const dancers = <ActionPill icon="people-outline" label={`인원 ${p.dancerCount}`} onPress={p.onDancers} />;
-  const stage = <ActionPill icon="resize-outline" label="무대 설정" onPress={p.onStage} />;
+  const dancers = <ActionPill icon="people-outline" label={t("인원 {n}", { n: p.dancerCount })} onPress={p.onDancers} />;
+  const stage = <ActionPill icon="resize-outline" label={t("무대 설정")} onPress={p.onStage} />;
   const media = (
     <>
-      {note ? <ActionPill icon="chatbubble-outline" label="메모" dot={note.filled} onPress={note.onOpen} /> : null}
+      {note ? <ActionPill icon="chatbubble-outline" label={t("메모")} dot={note.filled} onPress={note.onOpen} /> : null}
       <ActionPill
         icon="videocam-outline"
-        label={video.busy ? "영상 넣는 중…" : "영상"}
+        label={video.busy ? t("영상 넣는 중…") : t("영상")}
         on={video.shown}
         busy={video.busy}
         onPress={p.onVideo}
@@ -95,7 +96,7 @@ function PhoneZoom({ screen, flat }: { screen: EditorScreenShape; flat: boolean 
             style={styles.zoomBtn}
             onPress={() => stageView.zoomBy(1 / STAGE_ZOOM_STEP)}
             accessibilityRole="button"
-            accessibilityLabel="축소"
+            accessibilityLabel={t("축소")}
           >
             <Text style={styles.zoomSign}>−</Text>
           </Pressable>
@@ -106,13 +107,13 @@ function PhoneZoom({ screen, flat }: { screen: EditorScreenShape; flat: boolean 
             style={styles.zoomBtn}
             onPress={() => stageView.zoomBy(STAGE_ZOOM_STEP)}
             accessibilityRole="button"
-            accessibilityLabel="확대"
+            accessibilityLabel={t("확대")}
           >
             <Text style={styles.zoomSign}>+</Text>
           </Pressable>
         </>
       ) : null}
-      <Pressable style={styles.zoomBtn} onPress={enterFull} accessibilityRole="button" accessibilityLabel="무대 전체 보기">
+      <Pressable style={styles.zoomBtn} onPress={enterFull} accessibilityRole="button" accessibilityLabel={t("무대 전체 보기")}>
         <Ionicons name="scan-outline" size={14} color={colors.text} />
       </Pressable>
     </View>

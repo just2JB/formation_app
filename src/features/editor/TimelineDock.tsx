@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Animated, Easing, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { FOLD_HANDLE_H } from "./hooks/useLandscape";
 import { DismissZone } from "./ui/DismissZone";
 
@@ -82,7 +83,7 @@ export const TimelineDock = memo(function TimelineDock({
               onPress={onToggleFold}
               hitSlop={6}
               accessibilityRole="button"
-              accessibilityLabel={folded ? "타임라인 올리기" : "타임라인 내리기"}
+              accessibilityLabel={folded ? t("타임라인 올리기") : t("타임라인 내리기")}
               accessibilityState={{ expanded: !folded }}
             >
               <Ionicons name={folded ? "chevron-up" : "chevron-down"} size={14} color={colors.textSub} />

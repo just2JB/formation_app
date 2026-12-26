@@ -6,6 +6,7 @@ import { useTicker } from "@/lib/hooks/useTicker";
 import { useTrack } from "@/lib/media/trackAnalysis";
 import { colors } from "@/lib/theme";
 import { gridCount, gridIndexAt, gridSectionAt, gridTime } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { Ticker } from "@/model/ticker";
 import { PEAKS_PER_SEC } from "@/model/trackDecoder";
 import type { TempoGrid } from "@/model/types";
@@ -231,7 +232,7 @@ export function BeatWave({ audioUri, grid, time, onSeek, onShift, onMoveBoundary
       style={[styles.box, WEB_PAN_Y]}
       onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
       accessible
-      accessibilityLabel="음원 파형과 박 눈금. 빨간 1박 선을 끌어 박 위치를 옮겨요"
+      accessibilityLabel={t("음원 파형과 박 눈금. 빨간 1박 선을 끌어 박 위치를 옮겨요")}
       {...pan}
     >
       <View style={styles.pass}>
@@ -275,7 +276,7 @@ export function BeatWave({ audioUri, grid, time, onSeek, onShift, onMoveBoundary
                 <View key={i} style={styles.boundary}>
                   <View style={[styles.boundaryLine, { left: x - 1 }]} />
                   <Text style={[styles.boundaryLabel, { left: Math.min(x, width - BOUNDARY_W) }]} numberOfLines={1}>
-                    {`구간 ${i + 1} · ${clock(at)}`}
+                    {t("구간 {n} · {time}", { n: i + 1, time: clock(at) })}
                   </Text>
                 </View>
               );
@@ -289,7 +290,7 @@ export function BeatWave({ audioUri, grid, time, onSeek, onShift, onMoveBoundary
       {status !== "ready" ? (
         <View style={styles.status}>
           <Text style={styles.statusText}>
-            {status === "none" ? "아직 음원이 없어요" : status === "loading" ? "파형을 불러오는 중…" : "파형을 불러오지 못했어요"}
+            {status === "none" ? t("아직 음원이 없어요") : status === "loading" ? t("파형을 불러오는 중…") : t("파형을 불러오지 못했어요")}
           </Text>
         </View>
       ) : null}

@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { BarTitle } from "./EditorHeader";
 import type { EditorScreenShape } from "./hooks/useEditorScreen";
 import type { SaveNotice } from "./hooks/useSave";
@@ -42,12 +43,12 @@ export const EditorBar = memo(function EditorBar(p: Props) {
   };
 
   const beside = !canEdit ? (
-    <Badge icon="eye-outline" size={11} text="보기 전용" />
+    <Badge icon="eye-outline" size={11} text={t("보기 전용")} />
   ) : tall ? (
     <ModeSwitch mode={mode} onChange={p.onMode} compact={width < 390} />
   ) : editMode ? (
     <>
-      <TextButton icon="play-circle-outline" text="재생" onPress={() => p.onMode("play")} />
+      <TextButton icon="play-circle-outline" text={t("재생")} onPress={() => p.onMode("play")} />
       {wide ? (
         <View style={styles.status}>
           <Text style={[styles.statusText, save.stuck && { color: colors.danger }]}>{save.label}</Text>
@@ -56,11 +57,11 @@ export const EditorBar = memo(function EditorBar(p: Props) {
       {wide && save.stuck ? <TextButton text={save.fix.label} onPress={save.fix.run} /> : null}
     </>
   ) : (
-    <Badge icon="play" size={10} text="재생 모드" />
+    <Badge icon="play" size={10} text={t("재생 모드")} />
   );
 
   const share = (
-    <Pressable onPress={p.onExport} hitSlop={6} style={styles.icon} accessibilityRole="button" accessibilityLabel="내보내기">
+    <Pressable onPress={p.onExport} hitSlop={6} style={styles.icon} accessibilityRole="button" accessibilityLabel={t("내보내기")}>
       <Ionicons name="share-outline" size={19} color={colors.text} />
     </Pressable>
   );
@@ -69,8 +70,8 @@ export const EditorBar = memo(function EditorBar(p: Props) {
   const right = full ? null : canEdit && (editMode || tall) ? (
     <View style={styles.right} onStartShouldSetResponderCapture={letThrough}>
       <View style={styles.group}>
-        <StepButton icon="arrow-undo" label="되돌리기" off={!p.canUndo || locked} onPress={p.onUndo} />
-        <StepButton icon="arrow-redo" label="다시 하기" off={!p.canRedo || locked} onPress={p.onRedo} />
+        <StepButton icon="arrow-undo" label={t("되돌리기")} off={!p.canUndo || locked} onPress={p.onUndo} />
+        <StepButton icon="arrow-redo" label={t("다시 하기")} off={!p.canRedo || locked} onPress={p.onRedo} />
       </View>
       {share}
       <Pressable
@@ -78,7 +79,7 @@ export const EditorBar = memo(function EditorBar(p: Props) {
         hitSlop={6}
         style={styles.icon}
         accessibilityRole="button"
-        accessibilityLabel={save.stuck ? `백업 · 되돌리기 (${save.label})` : "백업 · 되돌리기"}
+        accessibilityLabel={save.stuck ? t("백업 · 되돌리기 ({label})", { label: save.label }) : t("백업 · 되돌리기")}
       >
         <Ionicons name="time-outline" size={19} color={colors.text} />
         {save.stuck && !wide ? <View style={styles.dot} /> : null}
@@ -86,7 +87,7 @@ export const EditorBar = memo(function EditorBar(p: Props) {
     </View>
   ) : !editMode ? (
     <View style={styles.right}>
-      {canEdit ? <TextButton icon="create-outline" text="편집" onPress={() => p.onMode("edit")} /> : null}
+      {canEdit ? <TextButton icon="create-outline" text={t("편집")} onPress={() => p.onMode("edit")} /> : null}
       {share}
     </View>
   ) : null;

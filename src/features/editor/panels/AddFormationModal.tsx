@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 
 type Props = {
   /** 누른 + 버튼 자리 (화면 기준) */
@@ -48,10 +49,10 @@ export function AddFormationModal({
     sub: string;
     onPress: () => void;
   }[] = [
-    { key: "current", icon: "copy-outline", label: "지금 대형 복제", sub: `${currentLabel} 뒤에`, onPress: onDuplicateCurrent },
+    { key: "current", icon: "copy-outline", label: t("지금 대형 복제"), sub: t("{label} 뒤에", { label: currentLabel }), onPress: onDuplicateCurrent },
     // 낱말 가운데서 줄이 바뀌지 않게 (웹 word-break: keep-all)
-    { key: "last", icon: "duplicate-outline", label: "마지막 대형\n복제", sub: "맨 뒤에", onPress: onDuplicateLast },
-    { key: "preset", icon: "shapes-outline", label: "프리셋", sub: "모양 골라 보기", onPress: onPreset },
+    { key: "last", icon: "duplicate-outline", label: t("마지막 대형\n복제"), sub: t("맨 뒤에"), onPress: onDuplicateLast },
+    { key: "preset", icon: "shapes-outline", label: t("프리셋"), sub: t("모양 골라 보기"), onPress: onPreset },
   ];
 
   return (
@@ -60,8 +61,8 @@ export function AddFormationModal({
         style={StyleSheet.absoluteFill}
         onLayout={(e) => setHost({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="닫기" />
-        <View style={[styles.box, place]} role="menu" accessibilityLabel="대형 추가">
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("닫기")} />
+        <View style={[styles.box, place]} role="menu" accessibilityLabel={t("대형 추가")}>
           <View style={styles.row}>
             {options.map((opt) => (
               <Pressable

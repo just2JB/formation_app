@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import type { Dancer } from "@/model/types";
 import type { PresetDraft } from "./usePreset";
 
@@ -28,19 +29,19 @@ export function PresetDancers({ preset, dancers, onBack }: Props) {
     <View style={styles.page}>
       <Pressable style={styles.back} onPress={onBack} accessibilityRole="button">
         <Ionicons name="chevron-back" size={18} color={colors.text} />
-        <Text style={styles.backText}>댄서 설정</Text>
+        <Text style={styles.backText}>{t("댄서 설정")}</Text>
       </Pressable>
 
       <View style={styles.box}>
         <View style={styles.head}>
           <Text style={styles.title}>
-            참여 인원{" "}
+            {t("참여 인원")}{" "}
             <Text style={styles.count}>
               {joined.length}/{dancers.length}
             </Text>
           </Text>
           <Pressable style={styles.all} onPress={preset.toggleAll} accessibilityRole="button">
-            <Text style={styles.allText}>{allJoined ? "모두 빼기" : "모두 넣기"}</Text>
+            <Text style={styles.allText}>{allJoined ? t("모두 빼기") : t("모두 넣기")}</Text>
           </Pressable>
         </View>
         <View style={styles.chips}>
@@ -48,14 +49,14 @@ export function PresetDancers({ preset, dancers, onBack }: Props) {
             <Chip key={d.id} name={d.name} color={d.color} on={preset.isJoined(d.id)} onPress={() => preset.toggleJoined(d.id)} />
           ))}
         </View>
-        {!allJoined && joined.length > 0 ? <Text style={styles.hint}>빠진 사람은 무대 양쪽 끝에 배치</Text> : null}
+        {!allJoined && joined.length > 0 ? <Text style={styles.hint}>{t("빠진 사람은 무대 양쪽 끝에 배치")}</Text> : null}
       </View>
 
       {joined.length > 1 ? (
         <View style={styles.box}>
-          <Text style={styles.title}>센터</Text>
+          <Text style={styles.title}>{t("센터")}</Text>
           <View style={styles.chips}>
-            <Chip name="정하지 않음" on={!center} onPress={() => preset.pickCenter(null)} />
+            <Chip name={t("정하지 않음")} on={!center} onPress={() => preset.pickCenter(null)} />
             {joined.map((d) => {
               const on = d.id === center?.id;
               return <Chip key={d.id} name={d.name} color={d.color} on={on} onPress={() => preset.pickCenter(on ? null : d.id)} />;

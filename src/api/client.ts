@@ -1,5 +1,6 @@
 import { AxiosError, create, isAxiosError, type InternalAxiosRequestConfig } from "axios";
 import Constants from "expo-constants";
+import { lang, t } from "@/model/i18n";
 
 /**
  * FormPlay 웹과 같은 서버(Express)를 그대로 쓴다. 클라우드를 쓸 때만 부른다.
@@ -13,12 +14,12 @@ export const serverUrl: string = (
   "https://manchui-backend.onrender.com"
 ).replace(/\/$/, "");
 
-/** 대형 웹의 문서들. 스토어에도 같은 주소를 적는다 */
-const WEB = "https://www.maaaaaaanchui.com/formation";
-export const PRIVACY_URL = `${WEB}/privacy`;
-export const TERMS_URL = `${WEB}/terms`;
+/** 대형 웹의 문서들. 스토어에도 같은 주소를 적는다. 앱과 같은 말로 연다 */
+const doc = (name: string) => `https://www.maaaaaaanchui.com/formation/${name}?lang=${lang()}`;
+export const privacyUrl = () => doc("privacy");
+export const termsUrl = () => doc("terms");
 /** 문의할 곳을 적어 둔 자리 */
-export const CONTACT_URL = `${PRIVACY_URL}#contact`;
+export const contactUrl = () => `${privacyUrl()}#contact`;
 
 /** 한동안 쓰지 않은 서버는 깨어나는 데 시간이 걸린다 */
 const TIMEOUT_MS = 60000;
@@ -45,6 +46,13 @@ const OPTIONS = { baseURL: serverUrl, withCredentials: true, timeout: TIMEOUT_MS
 export const api = create(OPTIONS);
 /** 로그인을 잇는 요청만 보낸다: 아래에서 api 에 다는 처리(토큰 붙이기 · 401 이면 다시)가 없다 */
 const bare = create(OPTIONS);
+
+/** 서버가 보내는 말도 화면과 같은 말로 (서버 middleware/formationLang.js) */
+const withLang = (config: InternalAxiosRequestConfig) => {
+  if (lang() !== "ko") config.headers["X-Formation-Lang"] = lang();
+  return config;
+};
+bare.interceptors.request.use(withLang);
 
 let refreshPromise: Promise<void> | null = null;
 let onSignedOut: (() => void) | null = null;
@@ -82,7 +90,7 @@ const isPublicPath = (url = "") => /\/formation-auth\/(ready|exchange|logout)$/.
 api.interceptors.request.use(async (config) => {
   if (!accessToken && !isPublicPath(config.url)) await refreshSession();
   if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
-  return config;
+  return withLang(config);
 });
 
 api.interceptors.response.use(
@@ -111,12 +119,18 @@ export function isNetworkError(error: unknown) {
   return Boolean(e?.isAxiosError && !e.response);
 }
 
+/** 서버가 준 말. 화면이 한국어가 아닌데 한국어로 왔으면 쓰지 않는다 */
+export function serverSaid(error: unknown): string | undefined {
+  const said = (error as AxiosError<{ message?: string }>)?.response?.data?.message;
+  return said && (lang() === "ko" || !/[가-힣]/.test(said)) ? said : undefined;
+}
+
 /** 알림에 보일 말: 서버가 준 말, 연결이 끊겼으면 그 말, 우리가 만든 오류면 그 말 */
-export function errorMessage(error: unknown, fallback = "문제가 생겼어요. 잠시 뒤 다시 해 주세요.") {
-  if (isNetworkError(error)) return "서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.";
-  if (isAxiosError<{ message?: string }>(error)) {
-    if (isSignedOut(error) && !isPublicPath(error.config?.url)) return "로그인이 풀렸어요. 다시 로그인해 주세요.";
-    return error.response?.data?.message || fallback;
+export function errorMessage(error: unknown, fallback = t("문제가 생겼어요. 잠시 뒤 다시 해 주세요.")) {
+  if (isNetworkError(error)) return t("서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.");
+  if (isAxiosError(error)) {
+    if (isSignedOut(error) && !isPublicPath(error.config?.url)) return t("로그인이 풀렸어요. 다시 로그인해 주세요.");
+    return serverSaid(error) ?? fallback;
   }
   return (error instanceof Error && error.message) || fallback;
 }

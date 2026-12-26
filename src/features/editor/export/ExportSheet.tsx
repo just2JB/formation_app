@@ -6,6 +6,7 @@ import { tell } from "@/lib/dialogs";
 import { useLatest } from "@/lib/hooks/useLatest";
 import { colors } from "@/lib/theme";
 import { SHEET_RATIO, buildShareFile, layoutSheet, safeFileName, sheetPages } from "@/model/formationShare";
+import { t } from "@/model/i18n";
 import { OptionCard, OptionSheet, PillSwitch } from "../ui/OptionSheet";
 import { saveImages, shareImage, shareText, type PngFile } from "./exportFile";
 import { FormationSheet, type SheetLayout } from "./FormationSheet";
@@ -62,7 +63,7 @@ export function ExportSheet({ doc, flipped, dropTop, onClose }: Props) {
   /** 지금 보이는 장을 그림으로 */
   const capture = async (index: number): Promise<PngFile> => {
     const shown = layoutRef.current;
-    if (!shown) throw new Error("이미지를 만들지 못했어요.");
+    if (!shown) throw new Error(t("이미지를 만들지 못했어요."));
     const { from, to } = ranges[index];
     return {
       base64: await svgToPng(svgRef, Math.round(shown.width * SHEET_RATIO), Math.round(shown.height * SHEET_RATIO)),
@@ -76,7 +77,7 @@ export function ExportSheet({ doc, flipped, dropTop, onClose }: Props) {
     try {
       await job();
     } catch (err) {
-      tell((err instanceof Error && err.message) || "내보내지 못했어요.");
+      tell((err instanceof Error && err.message) || t("내보내지 못했어요."));
     } finally {
       setBusy(null);
     }
@@ -100,8 +101,8 @@ export function ExportSheet({ doc, flipped, dropTop, onClose }: Props) {
   const saveFile = () => run("file", () => shareText(`${base}.json`, JSON.stringify(buildShareFile(doc), null, 2)));
 
   return (
-    <OptionSheet title="내보내기" onClose={onClose} dropTop={dropTop}>
-      <OptionCard title="정리표 이미지">
+    <OptionSheet title={t("내보내기")} onClose={onClose} dropTop={dropTop}>
+      <OptionCard title={t("정리표 이미지")}>
         <ScrollView
           style={[styles.preview, { maxHeight: height * 0.46 }]}
           contentContainerStyle={styles.previewBody}
@@ -121,7 +122,7 @@ export function ExportSheet({ doc, flipped, dropTop, onClose }: Props) {
               onPress={() => setPreviewPage(page - 1)}
               disabled={page === 0 || busy != null}
               accessibilityRole="button"
-              accessibilityLabel="이전 장"
+              accessibilityLabel={t("이전 장")}
             >
               <Ionicons name="chevron-back" size={18} color={colors.text} />
             </Pressable>
@@ -133,22 +134,22 @@ export function ExportSheet({ doc, flipped, dropTop, onClose }: Props) {
               onPress={() => setPreviewPage(page + 1)}
               disabled={page >= pages - 1 || busy != null}
               accessibilityRole="button"
-              accessibilityLabel="다음 장"
+              accessibilityLabel={t("다음 장")}
             >
               <Ionicons name="chevron-forward" size={18} color={colors.text} />
             </Pressable>
           </View>
         ) : null}
         <View style={styles.opts}>
-          <PillSwitch label="이름" value={names} onChange={setNames} />
-          <PillSwitch label="메모" value={notes} onChange={setNotes} />
-          {hasMarks ? <PillSwitch label="마킹 · 사물" value={marks} onChange={setMarks} /> : null}
-          <PillSwitch label="다크" value={dark} onChange={setDark} />
-          <PillSwitch label="관객 위" value={audienceTop} onChange={setAudienceTop} />
+          <PillSwitch label={t("이름#표시")} value={names} onChange={setNames} />
+          <PillSwitch label={t("메모#표시")} value={notes} onChange={setNotes} />
+          {hasMarks ? <PillSwitch label={t("마킹 · 사물")} value={marks} onChange={setMarks} /> : null}
+          <PillSwitch label={t("다크")} value={dark} onChange={setDark} />
+          <PillSwitch label={t("관객 위")} value={audienceTop} onChange={setAudienceTop} />
         </View>
         <View style={styles.btnRow}>
           <BigButton
-            text={busy === "image" ? "만드는 중…" : pages > 1 ? `이미지 ${pages}장 저장` : "이미지 저장"}
+            text={busy === "image" ? t("만드는 중…") : pages > 1 ? t("이미지 {n}장 저장", { n: pages }) : t("이미지 저장")}
             disabled={busy != null || !layout}
             onPress={() => void saveImage()}
           />
@@ -159,17 +160,17 @@ export function ExportSheet({ doc, flipped, dropTop, onClose }: Props) {
               disabled={busy != null || !layout}
               onPress={() => void sendImage()}
               accessibilityRole="button"
-              accessibilityLabel={pages > 1 ? "지금 장 보내기" : "이미지 보내기"}
+              accessibilityLabel={pages > 1 ? t("지금 장 보내기") : t("이미지 보내기")}
             >
               <Ionicons name="share-outline" size={20} color={colors.text} />
             </Pressable>
           )}
         </View>
       </OptionCard>
-      <OptionCard title="데이터 파일" line>
+      <OptionCard title={t("데이터 파일")} line>
         <View style={styles.btnRow}>
           <BigButton
-            text={busy === "file" ? "만드는 중…" : Platform.OS === "web" ? "파일 저장" : "파일 보내기"}
+            text={busy === "file" ? t("만드는 중…") : Platform.OS === "web" ? t("파일 저장") : t("파일 보내기")}
             disabled={busy != null}
             onPress={() => void saveFile()}
           />

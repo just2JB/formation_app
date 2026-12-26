@@ -9,6 +9,7 @@ import { useVideoFollow } from "@/lib/media/useVideoFollow";
 import { useVideoSound } from "@/lib/media/useVideoSound";
 import type { StageVideo } from "@/lib/storage/localVideo";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { buttonRoom } from "@/model/stageVideo";
 import type { PlaybackClock } from "../playback/usePlayback";
 
@@ -193,7 +194,7 @@ export const VideoWindow = memo(function VideoWindow({
 
   const room = buttonRoom(rect.width);
   const grip = Math.min(GRIP, Math.max(GRIP_MIN, rect.height - 42));
-  const note = state === "error" ? "영상을 재생하지 못했어요.\n다른 영상을 골라 주세요." : where === "before" ? "영상 시작 전" : where === "after" ? "영상 끝" : null;
+  const note = state === "error" ? t("영상을 재생하지 못했어요.\n다른 영상을 골라 주세요.") : where === "before" ? t("영상 시작 전") : where === "after" ? t("영상 끝") : null;
 
   return (
     <View style={[styles.window, floating && styles.floating, rect, floating && WEB_GRAB]} {...body}>
@@ -213,24 +214,24 @@ export const VideoWindow = memo(function VideoWindow({
           <View style={[styles.topRow, room === 1 && styles.topRowOne]} pointerEvents="box-none">
             {room > 1 ? (
               <>
-                <RoundButton label="영상 숨기기" onPress={onHide}>
+                <RoundButton label={t("영상 숨기기")} onPress={onHide}>
                   <Ionicons name="close" size={16} color={colors.text} />
                 </RoundButton>
                 <View style={styles.fill} pointerEvents="none" />
               </>
             ) : null}
             {room > 2 ? (
-              <RoundButton label={floating ? "나눠 보기" : "띄워 보기"} onPress={press(onSwitch)}>
+              <RoundButton label={floating ? t("나눠 보기") : t("띄워 보기")} onPress={press(onSwitch)}>
                 {switchGlyph}
               </RoundButton>
             ) : null}
-            <RoundButton label="영상 메뉴" onPress={(x, y) => press(() => onMenu(x, y))()}>
+            <RoundButton label={t("영상 메뉴")} onPress={(x, y) => press(() => onMenu(x, y))()}>
               <Ionicons name="ellipsis-horizontal" size={16} color={colors.text} />
             </RoundButton>
           </View>
           {room > 1 ? (
             <View style={styles.bottomRow} pointerEvents="box-none">
-              <RoundButton label={muted ? "영상 소리 켜기" : "영상 소리 끄기"} onPress={press(onSound)}>
+              <RoundButton label={muted ? t("영상 소리 켜기") : t("영상 소리 끄기")} onPress={press(onSound)}>
                 <Ionicons name={muted ? "volume-mute" : "volume-medium"} size={15} color={colors.text} />
               </RoundButton>
             </View>
@@ -238,7 +239,7 @@ export const VideoWindow = memo(function VideoWindow({
         </View>
       ) : null}
       {floating ? (
-        <View style={[styles.corner, { width: grip, height: grip }]} {...corner} accessibilityLabel="영상 크기 조절">
+        <View style={[styles.corner, { width: grip, height: grip }]} {...corner} accessibilityLabel={t("영상 크기 조절")}>
           {controls.on ? <View style={styles.cornerMark} /> : null}
         </View>
       ) : null}

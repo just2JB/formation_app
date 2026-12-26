@@ -2,18 +2,19 @@ import { openBrowserAsync } from "expo-web-browser";
 import { useEffect, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { wakeServer, type Provider } from "@/api/auth";
-import { errorMessage, PRIVACY_URL, TERMS_URL } from "@/api/client";
+import { errorMessage, privacyUrl, termsUrl } from "@/api/client";
 import { Jelly } from "@/components/Jelly";
 import { useAuth } from "@/lib/account/AuthContext";
 import type { PageLayout } from "@/lib/hooks/usePageLayout";
 import { useSlow, WAKING } from "@/lib/hooks/useSlow";
 import { colors, radius } from "@/lib/theme";
+import { k, t } from "@/model/i18n";
 import { DancingStage } from "./DancingStage";
 import { ProviderButton } from "./ProviderButton";
 
 const LEGAL = [
-  { text: "이용약관", url: TERMS_URL },
-  { text: "개인정보 처리방침", url: PRIVACY_URL },
+  { text: k("이용약관"), url: termsUrl },
+  { text: k("개인정보 처리방침"), url: privacyUrl },
 ];
 
 /** 로그인 버튼들과 무대. 로그인 화면과, 로그인하지 않은 클라우드 탭이 같이 쓴다 */
@@ -43,7 +44,7 @@ export function SignInPanel({ layout: { width, height, insets }, onDone }: { lay
     try {
       done = await signIn(provider);
     } catch (e) {
-      setError(errorMessage(e, "로그인하지 못했어요."));
+      setError(errorMessage(e, t("로그인하지 못했어요.")));
     }
     setBusy(null);
     if (done) onDone?.();
@@ -56,7 +57,7 @@ export function SignInPanel({ layout: { width, height, insets }, onDone }: { lay
       <ScrollView style={split ? styles.columnSide : styles.column} contentContainerStyle={styles.body} alwaysBounceVertical={false}>
         {split ? null : stage}
         <Text style={styles.title} accessibilityRole="header">
-          기기와 웹에서 이어서 편집
+          {t("기기와 웹에서 이어서 편집")}
         </Text>
         {providers.map((provider) => (
           <ProviderButton
@@ -74,13 +75,13 @@ export function SignInPanel({ layout: { width, height, insets }, onDone }: { lay
         ) : null}
         {slow ? (
           <Text style={styles.note} accessibilityLiveRegion="polite">
-            {WAKING}
+            {t(WAKING)}
           </Text>
         ) : null}
         <View style={styles.legal}>
           {LEGAL.map(({ text, url }) => (
-            <Jelly key={text} feel="chip" accessibilityRole="link" onPress={() => void openBrowserAsync(url)}>
-              <Text style={styles.link}>{text}</Text>
+            <Jelly key={String(text)} feel="chip" accessibilityRole="link" onPress={() => void openBrowserAsync(url())}>
+              <Text style={styles.link}>{t(text)}</Text>
             </Jelly>
           ))}
         </View>

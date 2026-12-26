@@ -2,6 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { EmptyPage } from "@/components/EmptyPage";
 import type { MediaSource } from "@/lib/media/pickMedia";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { WAVE_SIZE } from "@/model/playerItem";
 import { FolderArt } from "./FolderArt";
 import { MEDIA_ASPECT } from "./MediaArt";
@@ -10,19 +11,19 @@ import { WaveBars } from "./WaveBars";
 type Props = { busy: boolean; onPick: (from: MediaSource) => void };
 
 const actions = (onPick: Props["onPick"]) => [
-  { text: "사진 앱에서 고르기", onPress: () => onPick("photos") },
-  { text: "파일에서 고르기", onPress: () => onPick("files") },
+  { text: t("사진 앱에서 고르기"), onPress: () => onPick("photos") },
+  { text: t("파일에서 고르기"), onPress: () => onPick("files") },
 ];
 
 /** 아직 넣은 파일이 없는 플레이어 */
 export function EmptyPlayer({ busy, onPick }: Props) {
-  return <EmptyPage title="아직 넣은 파일이 없어요" busy={busy} actions={actions(onPick)} art={(width) => <LoopArt width={width} />} />;
+  return <EmptyPage title={t("아직 넣은 파일이 없어요")} busy={busy} actions={actions(onPick)} art={(width) => <LoopArt width={width} />} />;
 }
 
 /** 아직 넣은 파일이 없는 폴더 */
 export function EmptyFolder({ busy, onPick }: Props) {
   return (
-    <EmptyPage title="비어 있는 폴더예요" busy={busy} actions={actions(onPick)} art={(width) => <FolderArt items={[]} width={Math.min(200, width)} />} />
+    <EmptyPage title={t("비어 있는 폴더예요")} busy={busy} actions={actions(onPick)} art={(width) => <FolderArt items={[]} width={Math.min(200, width)} />} />
   );
 }
 

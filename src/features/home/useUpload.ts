@@ -6,6 +6,7 @@ import { askChoice, tell } from "@/lib/dialogs";
 import { useEvent } from "@/lib/hooks/useEvent";
 import type { RunJob } from "@/lib/hooks/useJob";
 import { getStageVideo } from "@/lib/storage/localVideo";
+import { t } from "@/model/i18n";
 
 type Item = { _id: string; title: string };
 
@@ -29,27 +30,27 @@ export function useUpload(run: RunJob) {
           const { audioProblem } = await uploadChoreography(userId, item._id, over);
           const hasVideo = Boolean(await getStageVideo(item._id));
           tell(
-            over ? "클라우드 대형을 바꿨어요." : "클라우드에 올렸어요.",
+            over ? t("클라우드 대형을 바꿨어요.") : t("클라우드에 올렸어요."),
             [
-              audioProblem && `음원은 올리지 못했어요. ${audioProblem}`,
-              hasVideo && "영상은 이 기기에만 있어요.",
+              audioProblem && t("음원은 올리지 못했어요. {audioProblem}", { audioProblem }),
+              hasVideo && t("영상은 이 기기에만 있어요."),
             ]
               .filter(Boolean)
               .join("\n") || undefined,
           );
         },
-        "클라우드에 올리지 못했어요.",
-        `'${item.title}' 올리는 중이에요…`,
+        t("클라우드에 올리지 못했어요."),
+        t("'{title}' 올리는 중이에요…", { title: item.title }),
       );
     const link = (await cloudLinks.load())[item._id];
     if (link?.userId !== userId) return send();
     askChoice(
-      `'${item.title}'은(는) 이미 올린 대형이에요`,
-      "바꾸기 전 모습은 클라우드 백업에 남아요.",
+      t("'{title}'은(는) 이미 올린 대형이에요", { title: item.title }),
+      t("바꾸기 전 모습은 클라우드 백업에 남아요."),
       [
-        { text: "올린 대형 바꾸기", onPress: () => void send(link) },
-        { text: "새로 올리기", onPress: () => void send() },
-        { text: "취소", cancel: true },
+        { text: t("올린 대형 바꾸기"), onPress: () => void send(link) },
+        { text: t("새로 올리기"), onPress: () => void send() },
+        { text: t("취소"), cancel: true },
       ],
     );
     return undefined;

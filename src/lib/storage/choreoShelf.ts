@@ -9,6 +9,7 @@ import {
   summarize,
   type ChoreoSummary,
 } from "@/model/choreoShelf";
+import { t } from "@/model/i18n";
 import { doneIds, oldDocToItem, oldDocsToCopy } from "@/model/oldStore";
 import type { Choreography } from "@/model/types";
 import { inLine, latestOnly, type Lines } from "./inLine";
@@ -107,7 +108,7 @@ async function moveOldShelf(raw: string | null, have: Set<string>): Promise<Chor
     if (have.has(item._id)) continue;
     const text = JSON.stringify(item);
     await files.write(item._id, text);
-    if ((await files.read(item._id)) !== text) throw new Error("대형을 옮기지 못했어요.");
+    if ((await files.read(item._id)) !== text) throw new Error(t("대형을 옮기지 못했어요."));
     have.add(item._id);
     moved.push(item);
   }

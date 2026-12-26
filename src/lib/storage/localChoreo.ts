@@ -1,6 +1,7 @@
 import { BEFORE_RESTORE_LABEL, autoBackupDue, canSaveVersion, cleanBackupLabel, unusedAudio } from "@/model/backups";
 import type { ChoreoSummary } from "@/model/choreoShelf";
 import { makeId, pickDoc } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { ChoreoDoc, Choreography, LinkedAudio } from "@/model/types";
 import { dropItem, inShelf, loadShelf, openItem, peekItem, putItem, readItem } from "./choreoShelf";
 import { NO_AUDIO, copyLocalAudio, deleteLocalAudioFile } from "./localAudio";
@@ -32,7 +33,7 @@ export async function createChoreography(payload: Record<string, unknown>, audio
 /** 통째로 복사 (인원 · 대형 · 동선 · 음원 · 영상까지) */
 export async function copyChoreography(id: string, title: string): Promise<Choreography> {
   const item = await getChoreography(id);
-  if (!item) throw new Error("대형을 찾지 못했어요.");
+  if (!item) throw new Error(t("대형을 찾지 못했어요."));
   // 음원 파일을 못 읽어도 대형은 복사한다
   const uri = item.localAudioUri ? await copyLocalAudio(item.localAudioUri).catch(() => null) : null;
   const copy = await createChoreography(
@@ -77,9 +78,9 @@ async function dropUnusedAudio(id: string, candidates: (string | null | undefine
 /** 지금 저장된 모습을 이름 붙여 남긴다 */
 export async function saveVersion(id: string, label: string): Promise<void> {
   const item = await getChoreography(id);
-  if (!item) throw new Error("대형을 찾지 못했어요.");
+  if (!item) throw new Error(t("대형을 찾지 못했어요."));
   if (!canSaveVersion(await listBackups(id))) {
-    throw new Error("저장한 버전은 50개까지예요. 안 쓰는 버전을 지워 주세요.");
+    throw new Error(t("저장한 버전은 50개까지예요. 안 쓰는 버전을 지워 주세요."));
   }
   await addBackup(id, "manual", cleanBackupLabel(label), item);
 }
@@ -93,7 +94,7 @@ export async function deleteVersion(id: string, entry: BackupEntry): Promise<voi
 export function restoreVersion(id: string, entry: BackupEntry): Promise<Choreography> {
   return inShelf(id, async () => {
     const [current, saved] = await Promise.all([readItem(id), readBackup(entry)]);
-    if (!current || !saved) throw new Error("백업을 찾을 수 없어요.");
+    if (!current || !saved) throw new Error(t("백업을 찾을 수 없어요."));
     const restored: Choreography = {
       ...(pickDoc(saved) as Omit<Choreography, "_id" | "updatedAt">),
       localAudioUri: entry.audioUri,
@@ -101,7 +102,7 @@ export function restoreVersion(id: string, entry: BackupEntry): Promise<Choreogr
       _id: id,
       updatedAt: new Date().toISOString(),
     };
-    const removed = await addBackup(id, "auto", BEFORE_RESTORE_LABEL, current);
+    const removed = await addBackup(id, "auto", String(BEFORE_RESTORE_LABEL), current);
     await putItem(restored);
     // 되돌린 문서가 쓰는 음원은 남기고 지워야 하니 저장한 뒤에
     await dropUnusedAudio(id, removed.map((b) => b.audioUri), restored.localAudioUri ?? null).catch(() => {});

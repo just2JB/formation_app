@@ -6,6 +6,7 @@ import { fetchAhead, readKept, sendUnsent, unsentIds, useUnsent } from "@/lib/cl
 import { fetchCloudList, loadCloudList, useCloudList } from "@/lib/cloud/cloudList";
 import { summarize } from "@/model/choreoShelf";
 import { findDoc, type CloudList, type CloudSummary } from "@/model/cloudList";
+import { t } from "@/model/i18n";
 
 /** 보내지 못한 변경이 있는데 서버 목록에는 없는 대형 (그사이 지워졌거나 팀에서 나갔다). 기기에만 남은 것이라 꺼낼 길을 둔다 */
 async function findLost(userId: string, list: CloudList): Promise<CloudSummary[]> {
@@ -42,7 +43,7 @@ export function useCloudHome(userId: string) {
       setProblem(null);
       void fetchAhead(userId, next).catch(() => {});
     } catch (error) {
-      if (now()) setProblem(errorMessage(error, "목록을 불러오지 못했어요."));
+      if (now()) setProblem(errorMessage(error, t("목록을 불러오지 못했어요.")));
     } finally {
       if (now()) setRefreshing(false);
     }

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { G, Path, Text as SvgText } from "react-native-svg";
 import { colors } from "@/lib/theme";
 import { formatRate } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import { REPEAT } from "@/model/playerQueue";
 import { syncText } from "@/model/soundSync";
 import { RangeIcon, RepeatIcon } from "./RepeatIcon";
@@ -41,13 +42,13 @@ export function PlayerControls({ media, dim, low, tool, onTool, repeat, onRepeat
   const { rate, loop, sync } = media;
   const repeated = repeatText(repeat);
   const options = [
-    <Option key="rate" label="배속" on={rate !== 1} value={formatRate(rate)} open={tool === "rate"} onPress={() => onTool("rate")}>
+    <Option key="rate" label={t("배속")} on={rate !== 1} value={formatRate(rate)} open={tool === "rate"} onPress={() => onTool("rate")}>
       <Text style={styles.rate}>{formatRate(rate)}</Text>
     </Option>,
-    <Option key="loop" label="구간 반복" on={loop.on} value={loop.on ? "켜짐" : "꺼짐"} tone={colors.loop} open={tool === "loop"} onPress={() => onTool("loop")}>
+    <Option key="loop" label={t("구간 반복")} on={loop.on} value={loop.on ? t("켜짐") : t("꺼짐")} tone={colors.loop} open={tool === "loop"} onPress={() => onTool("loop")}>
       <RangeIcon size={ICON + 1} color={loop.on ? colors.loop : colors.text} />
     </Option>,
-    <Option key="sync" label="소리 싱크" on={sync !== 0} value={syncText(sync)} open={tool === "sync"} onPress={() => onTool("sync")}>
+    <Option key="sync" label={t("소리 싱크#타일")} on={sync !== 0} value={syncText(sync)} open={tool === "sync"} onPress={() => onTool("sync")}>
       <Ionicons name="headset-outline" size={ICON} color={colors.text} />
     </Option>,
     <Option key="repeat" label={repeated.label} say={repeated.say} on={repeat.mode !== REPEAT.off} onPress={onRepeat}>
@@ -56,14 +57,14 @@ export function PlayerControls({ media, dim, low, tool, onTool, repeat, onRepeat
   ];
   if (video) {
     options.push(
-      <Option key="mirror" label="좌우 반전" on={video.mirror} value={video.mirror ? "켜짐" : "꺼짐"} onPress={video.onMirror}>
+      <Option key="mirror" label={t("좌우 반전")} on={video.mirror} value={video.mirror ? t("켜짐") : t("꺼짐")} onPress={video.onMirror}>
         <Ionicons name="swap-horizontal" size={ICON} color={colors.text} />
       </Option>,
     );
   }
   if (video?.onFull) {
     options.push(
-      <Option key="full" label={video.full ? "작은 화면" : "전체 화면"} onPress={video.onFull}>
+      <Option key="full" label={video.full ? t("작은 화면") : t("전체 화면")} onPress={video.onFull}>
         <Ionicons name={video.full ? "contract" : "expand"} size={ICON - 1} color={colors.text} />
       </Option>,
     );
@@ -109,9 +110,9 @@ export function PlayerControls({ media, dim, low, tool, onTool, repeat, onRepeat
 
 /** 지금의 반복 방법. label: 타일에 적는 말, say: 화면 읽기에서 읽는 말 */
 function repeatText({ mode, inFolder }: Repeat) {
-  if (mode === REPEAT.off) return { label: "반복", say: "반복 꺼짐" };
-  if (mode === REPEAT.one) return { label: "1곡 반복", say: "1곡 반복" };
-  return inFolder ? { label: "폴더 반복", say: "폴더 반복" } : { label: "전체 반복", say: "전체 반복" };
+  if (mode === REPEAT.off) return { label: t("반복"), say: t("반복 꺼짐") };
+  if (mode === REPEAT.one) return { label: t("1곡 반복"), say: t("1곡 반복#읽기") };
+  return inFolder ? { label: t("폴더 반복"), say: t("폴더 반복#읽기") } : { label: t("전체 반복"), say: t("전체 반복#읽기") };
 }
 
 function Transport({ media, dim, beside, size }: Pick<Props, "media" | "dim" | "beside"> & { size: number }) {
@@ -126,7 +127,7 @@ function Transport({ media, dim, beside, size }: Pick<Props, "media" | "dim" | "
         onPress={toggle}
         disabled={locked}
         accessibilityRole="button"
-        accessibilityLabel={playing ? "멈춤" : "재생"}
+        accessibilityLabel={playing ? t("멈춤") : t("재생")}
       >
         <Ionicons name={playing ? "pause" : "play"} size={size * 0.46} color={colors.bg} style={playing ? undefined : { marginLeft: size * 0.05 }} />
       </Pressable>
@@ -143,7 +144,7 @@ function Move({ back = false, onPress }: { back?: boolean; onPress: () => void }
       style={({ pressed }) => [styles.skip, pressed && styles.dim]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={back ? "이전 파일" : "다음 파일"}
+      accessibilityLabel={back ? t("이전 파일") : t("다음 파일")}
     >
       <Ionicons name={back ? "play-skip-back" : "play-skip-forward"} size={22} color={colors.text} />
     </Pressable>
@@ -158,7 +159,7 @@ function Skip({ back = false, disabled, dim, onPress }: { back?: boolean; disabl
       disabled={disabled}
       hitSlop={4}
       accessibilityRole="button"
-      accessibilityLabel={back ? `${SKIP_SEC}초 뒤로` : `${SKIP_SEC}초 앞으로`}
+      accessibilityLabel={back ? t("{n}초 뒤로", { n: SKIP_SEC }) : t("{n}초 앞으로", { n: SKIP_SEC })}
     >
       <Svg width={34} height={34} viewBox="0 0 28 28">
         <G transform={back ? "translate(28 0) scale(-1 1)" : undefined}>

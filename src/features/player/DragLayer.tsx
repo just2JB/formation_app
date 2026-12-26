@@ -3,6 +3,7 @@ import { Animated, StyleSheet, Text, View } from "react-native";
 import { Reveal } from "@/components/Reveal";
 import type { PlayerItem } from "@/lib/storage/playerShelf";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { MEDIA_ASPECT, MediaArt } from "./MediaArt";
 
 /** 폴더 말고 파일을 놓을 수 있는 곳. 폴더의 id 와 겹치지 않는다 */
@@ -55,11 +56,11 @@ export function DragLayer({ item, pos, over, inFolder, width, room, bottom }: Pr
     <View style={styles.layer}>
       <Reveal from={24} ms={160} style={[styles.bar, barPlace(room), { bottom: BAR_GAP + bottom }]}>
         {inFolder ? (
-          <Spot icon="return-up-back-outline" text="폴더에서 꺼내기" over={over === SPOT.out} />
+          <Spot icon="return-up-back-outline" text={t("폴더에서 꺼내기")} over={over === SPOT.out} />
         ) : (
-          <Spot icon="add" text="새 폴더" over={over === SPOT.make} />
+          <Spot icon="add" text={t("새 폴더")} over={over === SPOT.make} />
         )}
-        <Spot icon="trash-outline" text="삭제" over={over === SPOT.remove} danger />
+        <Spot icon="trash-outline" text={t("삭제")} over={over === SPOT.remove} danger />
       </Reveal>
       <Animated.View style={[styles.copy, { width, height, left: -width / 2, top: -height - LIFT, transform: pos.getTranslateTransform() }]}>
         <MediaArt item={item} width={width} height={height} />
@@ -96,7 +97,7 @@ const styles = StyleSheet.create({
     boxShadow: "0px 8px 24px rgba(0,0,0,0.5)",
   },
   spotOver: { backgroundColor: colors.text },
-  spotDanger: { backgroundColor: colors.danger },
+  spotDanger: { backgroundColor: colors.dangerFill },
   text: { fontSize: 14, fontWeight: "600" },
   copy: {
     position: "absolute",

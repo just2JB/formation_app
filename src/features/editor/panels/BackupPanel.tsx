@@ -2,9 +2,10 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { errorMessage } from "@/api/client";
-import { confirmAsk, tell } from "@/lib/dialogs";
+import { confirmAsk, confirmRemove, tell } from "@/lib/dialogs";
 import { colors } from "@/lib/theme";
-import { BACKUP_LABEL_MAX, formatWhen } from "@/model/backups";
+import { BACKUP_LABEL_MAX, backupName, formatWhen } from "@/model/backups";
+import { t } from "@/model/i18n";
 import type { BackupItem, BackupSource } from "../types";
 
 type Props<T extends BackupItem> = {
@@ -41,7 +42,7 @@ export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T
           setError(null);
         },
         (err: unknown) => {
-          if (alive.current) setError(errorMessage(err, "백업 목록을 불러오지 못했어요."));
+          if (alive.current) setError(errorMessage(err, t("백업 목록을 불러오지 못했어요.")));
         },
       ),
     [source],
@@ -65,7 +66,7 @@ export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T
   // 아직 저장하지 않은 변경이 있으면 먼저 저장해야 지금 모습이 남는다
   const flushed = async () => {
     if (await flushSave()) return true;
-    tell("먼저 저장을 마친 뒤에 다시 시도해 주세요.");
+    tell(t("먼저 저장을 마친 뒤에 다시 시도해 주세요."));
     return false;
   };
 
@@ -75,27 +76,27 @@ export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T
       await source.save(label);
       setLabel("");
       await reload();
-    }, "버전을 저장하지 못했어요.");
+    }, t("버전을 저장하지 못했어요."));
 
   const restore = (b: T) =>
     confirmAsk(
-      `'${b.label || formatWhen(b.createdAt)}' 시점으로 되돌릴까요?`,
-      "지금 모습은 자동 백업에 남아요.",
-      "되돌리기",
+      t("'{name}' 시점으로 되돌릴까요?", { name: backupName(b) }),
+      t("지금 모습은 자동 백업에 남아요."),
+      t("되돌리기#백업"),
       () =>
         void run(async () => {
           if (!(await flushed())) return;
           await source.restore(b);
           await reload();
-        }, "되돌리지 못했어요."),
+        }, t("되돌리지 못했어요.")),
     );
 
   const remove = (b: T) =>
-    confirmAsk(`'${b.label || formatWhen(b.createdAt)}' 버전을 지울까요?`, "", "지우기", () =>
+    confirmRemove(t("'{name}' 버전을 지울까요?", { name: backupName(b) }), "", t("지우기"), () =>
       void run(async () => {
         await source.remove(b);
         await reload();
-      }, "지우지 못했어요."),
+      }, t("지우지 못했어요.")),
     );
 
   const manual = (backups ?? []).filter((b) => b.kind === "manual");
@@ -111,11 +112,10 @@ export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T
       )}
       <View style={styles.text}>
         <Text style={styles.strong} numberOfLines={1}>
-          {b.label || formatWhen(b.createdAt)}
+          {backupName(b)}
         </Text>
-        <Text style={styles.sub} numberOfLines={1}>
-          {b.label ? `${formatWhen(b.createdAt)} · ` : ""}대형 {b.formationCount} · 인원 {b.dancerCount}
-          {b.by ? ` · ${b.by}` : ""}
+        <Text style={styles.sub} numberOfLines={3}>
+          {[b.label ? formatWhen(b.createdAt) : "", t("대형 {n}#수", { n: b.formationCount }), t("인원 {n}", { n: b.dancerCount }), b.by].filter(Boolean).join(" · ")}
         </Text>
       </View>
       <View style={styles.actions}>
@@ -124,10 +124,10 @@ export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T
           disabled={busy}
           onPress={() => restore(b)}
           accessibilityRole="button"
-          accessibilityLabel={`${b.label || formatWhen(b.createdAt)} 시점으로 되돌리기`}
+          accessibilityLabel={t("{name} 시점으로 되돌리기", { name: backupName(b) })}
         >
           <Ionicons name="arrow-undo-outline" size={13} color={colors.text} />
-          <Text style={styles.restoreText}>되돌리기</Text>
+          <Text style={styles.restoreText}>{t("되돌리기#백업")}</Text>
         </Pressable>
         {b.kind === "manual" ? (
           <Pressable
@@ -136,7 +136,7 @@ export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T
             onPress={() => remove(b)}
             hitSlop={4}
             accessibilityRole="button"
-            accessibilityLabel="이 버전 지우기"
+            accessibilityLabel={t("이 버전 지우기")}
           >
             {({ pressed }) => <Ionicons name="trash-outline" size={16} color={pressed ? colors.danger : colors.textMuted} />}
           </Pressable>
@@ -148,7 +148,7 @@ export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T
   return (
     <View style={styles.panel}>
       <View style={styles.card}>
-        <Text style={styles.title}>지금 버전 저장</Text>
+        <Text style={styles.title}>{t("지금 버전 저장")}</Text>
         <View style={styles.saveRow}>
           <TextInput
             style={[styles.input, focused && styles.inputOn]}
@@ -157,11 +157,11 @@ export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             maxLength={BACKUP_LABEL_MAX}
-            placeholder="예: 1절 완성, 공연 전 최종"
+            placeholder={t("예: 1절 완성")}
             placeholderTextColor={colors.textMuted}
             returnKeyType="done"
             onSubmitEditing={() => void save()}
-            accessibilityLabel="버전 이름"
+            accessibilityLabel={t("버전 이름")}
           />
           <Pressable
             style={[styles.saveBtn, busy && styles.off]}
@@ -169,29 +169,29 @@ export function BackupPanel<T extends BackupItem>({ source, flushSave }: Props<T
             onPress={() => void save()}
             accessibilityRole="button"
           >
-            <Text style={styles.saveText}>저장</Text>
+            <Text style={styles.saveText}>{t("저장")}</Text>
           </Pressable>
         </View>
       </View>
 
       {error ? <Text style={styles.hint}>{error}</Text> : null}
-      {backups == null && !error ? <Text style={styles.hint}>불러오는 중…</Text> : null}
+      {backups == null && !error ? <Text style={styles.hint}>{t("불러오는 중…")}</Text> : null}
 
       {backups ? (
         <>
           <View style={styles.group}>
-            <Text style={styles.groupTitle}>저장한 버전 {manual.length > 0 ? manual.length : ""}</Text>
+            <Text style={styles.groupTitle}>{[t("저장한 버전"), manual.length || ""].join(" ")}</Text>
             {manual.length === 0 ? (
-              <Text style={styles.hint}>저장한 버전 없음</Text>
+              <Text style={styles.hint}>{t("저장한 버전 없음")}</Text>
             ) : (
               <View style={styles.list}>{manual.map(row)}</View>
             )}
           </View>
           <View style={styles.group}>
-            <Text style={styles.groupTitle}>자동 백업</Text>
-            <Text style={styles.hint}>10분마다 · 최근 10개</Text>
+            <Text style={styles.groupTitle}>{t("자동 백업")}</Text>
+            <Text style={styles.hint}>{t("10분마다 · 최근 10개")}</Text>
             {auto.length === 0 ? (
-              <Text style={styles.hint}>자동 백업 없음</Text>
+              <Text style={styles.hint}>{t("자동 백업 없음")}</Text>
             ) : (
               <View style={styles.list}>{auto.map(row)}</View>
             )}

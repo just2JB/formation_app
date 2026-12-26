@@ -6,6 +6,7 @@ import { landSheetSize, useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
 import { formatTime } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { ChoreoDoc } from "@/model/types";
 import type { EditorState } from "../hooks/useEditor";
 import { PlaybackCards } from "../playback/PlaybackCards";
@@ -65,7 +66,7 @@ export function PlaybackBeatModal({ editor, initialTab, onClose }: Props) {
       {...MODAL_PROPS}
     >
       <View style={wide ? [styles.popBackdrop, { paddingBottom: popBottom }] : styles.sheetBackdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="닫기" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("닫기")} />
         <View
           style={[
             wide
@@ -74,26 +75,26 @@ export function PlaybackBeatModal({ editor, initialTab, onClose }: Props) {
             { paddingBottom: covered },
           ]}
           accessibilityViewIsModal
-          accessibilityLabel={inBeat ? "박자 카운트" : "재생 설정"}
+          accessibilityLabel={inBeat ? t("박자 카운트") : t("재생 설정")}
         >
           {!wide && !land ? <View style={styles.handle} /> : null}
           {inBeat ? (
             <>
               <View style={[styles.head, canGoBack && styles.headBack]}>
-                {canGoBack ? <HeadButton icon="chevron-back" label="재생 설정으로" onPress={goBack} /> : null}
+                {canGoBack ? <HeadButton icon="chevron-back" label={t("재생 설정으로")} onPress={goBack} /> : null}
                 <Text style={styles.title} accessibilityRole="header">
-                  박자 카운트
+                  {t("박자 카운트")}
                 </Text>
-                <PillSwitch label={beat.enabled ? "켜짐" : "꺼짐"} value={beat.enabled} tone={colors.ok} onChange={beat.setEnabled} />
-                <HeadButton icon="close" label="닫기" onPress={onClose} />
+                <PillSwitch label={beat.enabled ? t("켜짐") : t("꺼짐")} value={beat.enabled} tone={colors.ok} onChange={beat.setEnabled} />
+                <HeadButton icon="close" label={t("닫기")} onPress={onClose} />
               </View>
               <SheetTabs
                 inset={16}
                 value={tab}
                 onChange={setTab}
                 tabs={[
-                  { key: "sync", label: "박 맞추기", meta: bpmNow },
-                  { key: "display", label: "표시 · 소리" },
+                  { key: "sync", label: t("박 맞추기"), meta: bpmNow },
+                  { key: "display", label: t("표시 · 소리") },
                 ]}
               />
             </>
@@ -128,8 +129,8 @@ export function PlaybackBeatModal({ editor, initialTab, onClose }: Props) {
 
 /** 보기 전용: 정해 둔 템포만 (웹 .fmBpm__readonly). "120 BPM → 1:32부터 98 BPM" */
 function tempoText({ bpm, tempoChanges }: ChoreoDoc) {
-  if (!bpm) return "아직 템포가 없어요";
-  return [`${bpm} BPM`, ...tempoChanges.map((c) => `${formatTime(c.atMs)}부터 ${c.bpm} BPM`)].join(" → ");
+  if (!bpm) return t("아직 템포가 없어요");
+  return [`${bpm} BPM`, ...tempoChanges.map((c) => t("{time}부터 {bpm} BPM", { time: formatTime(c.atMs), bpm: c.bpm }))].join(" → ");
 }
 
 function HeadButton({ icon, label, onPress }: { icon: "chevron-back" | "close"; label: string; onPress: () => void }) {

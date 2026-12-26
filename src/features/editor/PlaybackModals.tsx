@@ -1,4 +1,5 @@
 import { PopMenu } from "@/components/PopMenu";
+import { t } from "@/model/i18n";
 import { PlaybackBeatModal } from "./beat/PlaybackBeatModal";
 import { ExportSheet } from "./export/ExportSheet";
 import type { EditorState } from "./hooks/useEditor";
@@ -22,18 +23,18 @@ export function PlaybackModals({ editor }: { editor: EditorState }) {
         <PopMenu
           x={videoSource.x}
           y={videoSource.y}
-          label="영상 불러오기"
-          title="무대와 같이 볼 영상"
+          label={t("영상 불러오기")}
+          title={t("무대와 같이 볼 영상")}
           onClose={() => close("videoSource")}
           items={[
-            { key: "photos", icon: "images-outline", label: "사진 앱에서 고르기", onPress: () => void media.addVideo("photos") },
-            { key: "files", icon: "folder-open-outline", label: "파일에서 고르기", onPress: () => void media.addVideo("files") },
+            { key: "photos", icon: "images-outline", label: t("사진 앱에서 고르기"), onPress: () => void media.addVideo("photos") },
+            { key: "files", icon: "folder-open-outline", label: t("파일에서 고르기"), onPress: () => void media.addVideo("files") },
           ]}
         />
       ) : null}
 
       {shown.count ? (
-        <OptionSheet title="시작 카운트" above={shown.count} onClose={() => close("count")}>
+        <OptionSheet title={t("시작 카운트")} above={shown.count} onClose={() => close("count")}>
           <CountInSettings settings={editor.settings} beat={editor.beat} />
         </OptionSheet>
       ) : null}

@@ -3,12 +3,13 @@ import Svg, { Path } from "react-native-svg";
 import type { Provider } from "@/api/auth";
 import { Jelly } from "@/components/Jelly";
 import { radius } from "@/lib/theme";
+import { k, t } from "@/model/i18n";
 
 /** 색 · 문구 · 그림은 세 회사의 로그인 버튼 안내를 따른다 (구글 · Apple: 밝은 버튼, 카카오: #FEE500) */
 const LOOK = {
-  kakao: { label: "카카오 로그인", back: "#FEE500", edge: "#FEE500", text: "rgba(0,0,0,0.85)" },
-  google: { label: "Google 계정으로 로그인", back: "#FFFFFF", edge: "#747775", text: "#1F1F1F" },
-  apple: { label: "Apple로 로그인", back: "#FFFFFF", edge: "#FFFFFF", text: "#000000" },
+  kakao: { label: k("카카오 로그인"), back: "#FEE500", edge: "#FEE500", text: "rgba(0,0,0,0.85)" },
+  google: { label: k("Google 계정으로 로그인"), back: "#FFFFFF", edge: "#747775", text: "#1F1F1F" },
+  apple: { label: k("Apple로 로그인"), back: "#FFFFFF", edge: "#FFFFFF", text: "#000000" },
 } satisfies Record<Provider, object>;
 
 const KAKAO =
@@ -26,6 +27,7 @@ type Props = { provider: Provider; busy: boolean; disabled: boolean; onPress: ()
 
 export function ProviderButton({ provider, busy, disabled, onPress }: Props) {
   const look = LOOK[provider];
+  const label = t(look.label);
   return (
     <Jelly
       feel="wide"
@@ -34,7 +36,7 @@ export function ProviderButton({ provider, busy, disabled, onPress }: Props) {
       disabled={disabled}
       dim={disabled && !busy}
       accessibilityRole="button"
-      accessibilityLabel={look.label}
+      accessibilityLabel={label}
       accessibilityState={{ busy, disabled }}
     >
       {busy ? (
@@ -52,7 +54,7 @@ export function ProviderButton({ provider, busy, disabled, onPress }: Props) {
               <Path d={provider === "kakao" ? KAKAO : APPLE} fill="#000" />
             </Svg>
           )}
-          <Text style={[styles.label, { color: look.text }]}>{look.label}</Text>
+          <Text style={[styles.label, { color: look.text }]}>{label}</Text>
         </>
       )}
     </Jelly>

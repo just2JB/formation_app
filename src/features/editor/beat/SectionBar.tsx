@@ -3,6 +3,7 @@ import { Platform, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { usePan } from "@/lib/hooks/usePan";
 import { useTicker } from "@/lib/hooks/useTicker";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import type { Ticker } from "@/model/ticker";
 import type { TempoChange } from "@/model/types";
 
@@ -53,7 +54,7 @@ export function SectionBar({ bpm, tempoChanges, durationMs, time, sec, onSeek, o
     <View
       accessible
       accessibilityRole="adjustable"
-      accessibilityLabel="재생 위치"
+      accessibilityLabel={t("재생 위치")}
       aria-valuetext={clock}
       accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
       onAccessibilityAction={(e) => onSeek(inside(time.get() + (e.nativeEvent.actionName === "increment" ? 5000 : -5000), total))}

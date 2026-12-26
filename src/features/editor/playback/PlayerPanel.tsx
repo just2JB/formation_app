@@ -3,6 +3,7 @@ import { memo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { colors, radius } from "@/lib/theme";
 import { RATE_PRESETS, formatRate, formatTime } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import { syncMark } from "@/model/soundSync";
 import type { BeatSettings } from "../beat/useBeatSettings";
 import type { ViewOptions } from "../hooks/useViewOptions";
@@ -57,12 +58,12 @@ export const PlayerPanel = memo(function PlayerPanel({
   return (
     <DismissZone onDismiss={onDismiss} style={styles.panel}>
       <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-        <Text style={styles.title}>보기</Text>
+        <Text style={styles.title}>{t("보기")}</Text>
         <View style={styles.tiles}>
           <ViewTiles view={view} />
         </View>
 
-        <Text style={styles.title}>배속 · {formatRate(rate)}</Text>
+        <Text style={styles.title}>{t("배속 · {rate}", { rate: formatRate(rate) })}</Text>
         <View style={styles.chips}>
           {RATE_PRESETS.map((v: number) => {
             const on = Math.abs(rate - v) < 0.005;
@@ -78,12 +79,12 @@ export const PlayerPanel = memo(function PlayerPanel({
 
         <CountInSettings settings={settings} beat={beat} />
 
-        <Text style={styles.title}>박자 · 음원 · 영상</Text>
+        <Text style={styles.title}>{t("박자 · 음원 · 영상")}</Text>
         <View style={styles.tiles}>
-          <PlayerTile icon="pulse-outline" label="박자 카운트" value={bpm ? `${bpm} BPM` : "설정"} on={beat.countGrid != null} onPress={onOpenBeat} />
+          <PlayerTile icon="pulse-outline" label={t("박자 카운트")} value={bpm ? `${bpm} BPM` : t("설정#하기")} on={beat.countGrid != null} onPress={onOpenBeat} />
           <PlayerTile
             icon="headset-outline"
-            label="소리 싱크"
+            label={t("소리 싱크")}
             value={syncMark(soundSync)}
             on={soundSync !== 0}
             open={syncOpen}
@@ -91,19 +92,19 @@ export const PlayerPanel = memo(function PlayerPanel({
           />
           <PlayerTile
             icon="musical-notes"
-            label="음원"
-            value={linked ? "연결됨" : canEdit ? "불러오기" : "없음"}
+            label={t("음원")}
+            value={linked ? t("연결됨") : canEdit ? t("불러오기") : t("없음")}
             on={linked}
             onPress={linked || !canEdit ? onOpenAudio : onPickAudio}
           />
-          <PlayerTile icon="videocam-outline" label="영상" value={video.text} on={video.shown} onPress={onVideo} />
+          <PlayerTile icon="videocam-outline" label={t("영상")} value={video.text} on={video.shown} onPress={onVideo} />
         </View>
         {syncOpen ? <SyncDetail ms={soundSync} onChange={setSoundSync} /> : null}
 
-        <Text style={styles.title}>더 보기</Text>
+        <Text style={styles.title}>{t("더 보기")}</Text>
         <View style={styles.tiles}>
-          <PlayerTile icon="share-outline" label="내보내기" on={false} onPress={onExport} />
-          {hasFile ? <PlayerTile icon="download-outline" label="음원 받기" on={false} onPress={onShareAudio} /> : null}
+          <PlayerTile icon="share-outline" label={t("내보내기")} on={false} onPress={onExport} />
+          {hasFile ? <PlayerTile icon="download-outline" label={t("음원 받기")} on={false} onPress={onShareAudio} /> : null}
         </View>
       </ScrollView>
     </DismissZone>
@@ -119,22 +120,22 @@ function LoopRow({ play }: { play: Transport }) {
   return (
     <>
       <View style={styles.between}>
-        <Text style={styles.title}>구간 반복</Text>
+        <Text style={styles.title}>{t("구간 반복")}</Text>
         <Pressable
           style={[styles.pill, on && styles.pillLoop, !ready && { opacity: 0.4 }]}
           disabled={!ready}
           onPress={() => setLoopOn(!on)}
         >
-          <Text style={[styles.pillText, on && { color: "#04121c" }]}>{on ? "켜짐" : "꺼짐"}</Text>
+          <Text style={[styles.pillText, on && { color: "#04121c" }]}>{on ? t("켜짐") : t("꺼짐")}</Text>
         </Pressable>
       </View>
       <View style={styles.loop}>
         <Pressable style={styles.loopPoint} onPress={() => setLoopPoint("start")}>
-          <Text style={styles.loopLabel}>시작</Text>
+          <Text style={styles.loopLabel}>{t("시작")}</Text>
           <Text style={styles.loopValue}>{at(loop.start)}</Text>
         </Pressable>
         <Pressable style={styles.loopPoint} onPress={() => setLoopPoint("end")}>
-          <Text style={styles.loopLabel}>끝</Text>
+          <Text style={styles.loopLabel}>{t("끝")}</Text>
           <Text style={styles.loopValue}>{at(loop.end)}</Text>
         </Pressable>
         {loop.start != null || loop.end != null ? (

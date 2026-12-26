@@ -4,6 +4,7 @@ import { MODAL_PROPS } from "@/lib/dialogs";
 import { useBarInsets, useKeyboardInset, useModalFocus } from "@/lib/hooks/useKeyboardInset";
 import { useSteadyInput } from "@/lib/hooks/useSteadyInput";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 
 type Props = {
   title: string;
@@ -52,10 +53,10 @@ export function TextPrompt({ title, initial = "", placeholder, maxLength, keyboa
           />
           <View style={styles.row}>
             <Pressable style={styles.btn} onPress={onCancel}>
-              <Text style={styles.btnText}>취소</Text>
+              <Text style={styles.btnText}>{t("취소")}</Text>
             </Pressable>
             <Pressable style={[styles.btn, styles.primary]} onPress={() => onSubmit(value)}>
-              <Text style={[styles.btnText, { color: colors.bg }]}>확인</Text>
+              <Text style={[styles.btnText, { color: colors.bg }]}>{t("확인")}</Text>
             </Pressable>
           </View>
         </View>

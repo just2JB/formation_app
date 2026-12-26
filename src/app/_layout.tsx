@@ -7,7 +7,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "@/lib/account/AuthContext";
 import { booting, isBooted } from "@/lib/boot";
 import { APP_NAME } from "@/lib/brand";
+import { useLang } from "@/lib/i18n";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -39,13 +41,16 @@ function usePhoneLandscape() {
 /** 대형은 기기에 저장하고, 로그인은 클라우드를 쓸 때만 한다 (AuthProvider 는 앱을 켤 때 서버를 부르지 않는다) */
 export default function RootLayout() {
   const phoneLandscape = usePhoneLandscape();
+  const lang = useLang();
   if (!useBooted()) return null;
   return (
     <SafeAreaProvider style={{ backgroundColor: colors.bg }}>
       {/* 안드로이드 폰 가로에선 상태 막대가 제목 줄을 덮어서 아이폰처럼 감춘다 */}
       <StatusBar style="light" hidden={phoneLandscape} />
       <AuthProvider>
+        {/* 말을 바꾸면 화면을 모두 새로 그린다 (열려 있던 화면은 그대로 열려 있다) */}
         <Stack
+          key={lang}
           screenOptions={{
             headerStyle: { backgroundColor: colors.bg },
             headerShadowVisible: false,
@@ -56,12 +61,12 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" options={{ title: APP_NAME, headerShown: false }} />
           {/* 옆으로 밀려 들어오면 여는 동안 움직이는 점들과 겹쳐 어지럽다 */}
-          <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: "목록", animation: "fade", animationDuration: 200 }} />
+          <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: t("목록"), animation: "fade", animationDuration: 200 }} />
           <Stack.Screen name="play/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="open" options={{ headerShown: false, animation: "fade" }} />
-          <Stack.Screen name="trash" options={{ title: "휴지통", headerBackTitle: "목록" }} />
-          <Stack.Screen name="login" options={{ title: "로그인", headerBackTitle: "뒤로" }} />
-          <Stack.Screen name="licenses" options={{ title: "오픈소스 라이선스", headerBackTitle: "설정" }} />
+          <Stack.Screen name="trash" options={{ title: t("휴지통"), headerBackTitle: t("목록") }} />
+          <Stack.Screen name="login" options={{ title: t("로그인"), headerBackTitle: t("뒤로") }} />
+          <Stack.Screen name="licenses" options={{ title: t("오픈소스 라이선스"), headerBackTitle: t("설정") }} />
           <Stack.Screen name="auth" options={{ headerShown: false }} />
         </Stack>
       </AuthProvider>

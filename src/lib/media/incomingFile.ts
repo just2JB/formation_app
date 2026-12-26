@@ -2,6 +2,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import { clearSharedPayloads, getSharedPayloads } from "expo-sharing";
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
+import { t } from "@/model/i18n";
 import { incomingKind, uriName } from "@/model/incoming";
 import { newMediaName, type PickedMedia } from "./pickMedia";
 
@@ -77,7 +78,7 @@ export async function receiveIncoming<T>(uri: string, keep: (file: PickedMedia) 
     box.create({ intermediates: true });
     await source.copy(box);
     const file = box.list().find((one) => one instanceof File);
-    if (!file) throw new Error("받은 파일이 없습니다");
+    if (!file) throw new Error(t("받은 파일이 없습니다"));
     return await keep(received(file.uri));
   } finally {
     receiving -= 1;

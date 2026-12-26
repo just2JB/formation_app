@@ -11,15 +11,16 @@ import { playerBytes } from "@/lib/storage/playerShelf";
 import { colors, radius } from "@/lib/theme";
 import { formatBytes } from "@/model/format";
 import { DANCER_COLORS } from "@/model/formationModel";
+import { k, t } from "@/model/i18n";
 import { SettingsGroup, SettingsRow } from "./SettingsGroup";
 
 type Use = { audio: number; video: number; player: number; cloud: number; free: number };
 
 const PARTS = [
-  { key: "video", label: "대형의 영상", color: DANCER_COLORS[6] },
-  { key: "audio", label: "대형의 음원", color: DANCER_COLORS[2] },
-  { key: "player", label: "플레이어", color: DANCER_COLORS[8] },
-  { key: "cloud", label: "받아 둔 클라우드 음원", color: DANCER_COLORS[4] },
+  { key: "video", label: k("대형의 영상"), color: DANCER_COLORS[6] },
+  { key: "audio", label: k("대형의 음원"), color: DANCER_COLORS[2] },
+  { key: "player", label: k("플레이어"), color: DANCER_COLORS[8] },
+  { key: "cloud", label: k("받아 둔 클라우드 음원"), color: DANCER_COLORS[4] },
 ] as const;
 
 const readUse = (): Use => ({
@@ -45,13 +46,13 @@ export function StorageGroup() {
     try {
       emptyCloudAudio();
     } catch {
-      tell("비우지 못했어요.", "잠시 뒤 다시 해 주세요.");
+      tell(t("비우지 못했어요."), t("잠시 뒤 다시 해 주세요."));
     }
     read();
   };
   const total = use ? use.audio + use.video + use.player + use.cloud : 0;
   return (
-    <SettingsGroup title="저장 공간" aside={use ? `남은 공간 ${formatBytes(use.free)}` : undefined}>
+    <SettingsGroup title={t("저장 공간")} aside={use ? t("남은 공간 {size}", { size: formatBytes(use.free) }) : undefined}>
       <View style={styles.barBox}>
         <View style={styles.bar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {use && total > 0
@@ -62,7 +63,7 @@ export function StorageGroup() {
       {PARTS.map(({ key, label, color }) => (
         <SettingsRow
           key={key}
-          label={label}
+          label={t(label)}
           value={use ? formatBytes(use[key]) : undefined}
           lead={<View style={[styles.key, { backgroundColor: color }]} />}
         >
@@ -73,9 +74,9 @@ export function StorageGroup() {
               onPress={empty}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="받아 둔 클라우드 음원 비우기"
+              accessibilityLabel={t("받아 둔 클라우드 음원 비우기")}
             >
-              <Text style={styles.clearText}>비우기</Text>
+              <Text style={styles.clearText}>{t("비우기")}</Text>
             </Jelly>
           ) : null}
         </SettingsRow>

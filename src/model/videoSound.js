@@ -1,5 +1,6 @@
 import { SLICE_MS, box, boxesIn, breathe, i64, inside, join, nameAt, text, timescaleOf, u16, u32, u64, viewOf } from "./mp4Box.js";
 import { movieTable } from "./mp4Index.js";
+import { t } from "./i18n.js";
 
 /**
  * 영상 파일(mp4 · mov)에서 소리만 떼어 음원 파일(m4a)로 만든다.
@@ -23,7 +24,7 @@ export function isVideoFile(mimeType, name = "") {
 }
 
 /** 떼어낸 음원의 이름 */
-export const soundName = (videoName) => `${videoName.replace(/\.[a-zA-Z0-9]{2,5}$/, "") || "영상 소리"}.m4a`;
+export const soundName = (videoName) => `${videoName.replace(/\.[a-zA-Z0-9]{2,5}$/, "") || t("영상 소리")}.m4a`;
 
 /* ───────── 소리 트랙 ───────── */
 

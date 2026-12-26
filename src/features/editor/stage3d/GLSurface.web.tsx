@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { useLatest } from "@/lib/hooks/useLatest";
+import { t } from "@/model/i18n";
 import type { GLSurfaceProps } from "./GLSurface";
 import type { GLContext } from "./scene";
 
@@ -17,7 +18,7 @@ export function GLSurface({ onReady, onFail }: GLSurfaceProps) {
     try {
       callsRef.current.onReady(gl as GLContext, canvas);
     } catch (e) {
-      console.warn("3D 보기를 시작하지 못했어요", e);
+      console.warn(t("3D 보기를 시작하지 못했어요"), e);
       callsRef.current.onFail();
     }
   }, [callsRef]);

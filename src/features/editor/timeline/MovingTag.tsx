@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Animated, Easing, Platform, StyleSheet, Text } from "react-native";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 
 /** '이동 중' 작은 알약 (웹 .fmMovingTag: 1.2초마다 은은하게 깜빡인다) */
 export function MovingTag() {
@@ -14,7 +15,7 @@ export function MovingTag() {
   }, [a]);
   return (
     <Animated.View style={[styles.tag, { opacity: a.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] }) }]}>
-      <Text style={styles.text}>이동 중</Text>
+      <Text style={styles.text}>{t("이동 중")}</Text>
     </Animated.View>
   );
 }

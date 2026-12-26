@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useEvent } from "@/lib/hooks/useEvent";
+import { t } from "@/model/i18n";
 import type { Playback } from "./usePlayback";
 
 export type Transport = ReturnType<typeof useTransport>;
@@ -22,7 +23,7 @@ export function useTransport(play: Playback, scrub: (ms: number) => void) {
       /** 재생 중이거나 시작 카운트를 세는 중 */
       busy: playing || counting,
       waiting,
-      label: playing ? "일시정지" : counting ? "카운트 취소" : "재생",
+      label: playing ? t("일시정지") : counting ? t("카운트 취소") : t("재생"),
       toggle,
       rewind,
       loop,

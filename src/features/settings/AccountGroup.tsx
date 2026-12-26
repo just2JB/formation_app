@@ -6,9 +6,10 @@ import { useAuth } from "@/lib/account/AuthContext";
 import type { RunJob } from "@/lib/hooks/useJob";
 import { colors } from "@/lib/theme";
 import { DANCER_COLORS } from "@/model/formationModel";
+import { k, t, type Words } from "@/model/i18n";
 import { SettingsGroup, SettingsRow } from "./SettingsGroup";
 
-const COMPANY: Record<string, string> = { kakao: "카카오", google: "Google", apple: "Apple" };
+const COMPANY: Record<string, Words> = { kakao: k("카카오"), google: k("Google"), apple: k("Apple") };
 
 export function AccountGroup({ busy, run }: { busy: boolean; run: RunJob }) {
   const router = useRouter();
@@ -18,8 +19,8 @@ export function AccountGroup({ busy, run }: { busy: boolean; run: RunJob }) {
   return (
     <SettingsGroup>
       <SettingsRow
-        label="로그인"
-        sub="기기와 웹에서 이어서 편집"
+        label={t("로그인")}
+        sub={t("기기와 웹에서 이어서 편집")}
         lead={<View style={[styles.dot, styles.empty]} />}
         to="screen"
         onPress={() => router.push("/login")}
@@ -30,15 +31,15 @@ export function AccountGroup({ busy, run }: { busy: boolean; run: RunJob }) {
 
 function SignedIn({ user, busy, run }: { user: Account; busy: boolean; run: RunJob }) {
   const { unlinkClub, signOut, removeAccount } = useAccountActions(user, run);
-  const companies = user.providers.map((name) => COMPANY[name] ?? name).join(", ");
+  const companies = user.providers.map((name) => t(COMPANY[name] ?? name)).join(", ");
   return (
-    <SettingsGroup title="계정">
+    <SettingsGroup title={t("계정")}>
       <SettingsRow label={user.name} sub={[user.email, companies].filter(Boolean).join(" · ")} lead={<AccountDot user={user} />} />
       {user.linked ? (
-        <SettingsRow label="동아리 계정 연동 풀기" value={user.linked.name} disabled={busy} onPress={unlinkClub} />
+        <SettingsRow label={t("동아리 계정 연동 풀기")} value={user.linked.name} disabled={busy} onPress={unlinkClub} />
       ) : null}
-      <SettingsRow label="로그아웃" disabled={busy} onPress={() => void signOut()} />
-      <SettingsRow label="계정 삭제" danger disabled={busy} onPress={removeAccount} />
+      <SettingsRow label={t("로그아웃")} disabled={busy} onPress={() => void signOut()} />
+      <SettingsRow label={t("계정 삭제")} danger disabled={busy} onPress={removeAccount} />
     </SettingsGroup>
   );
 }

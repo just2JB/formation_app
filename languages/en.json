@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSPhotoLibraryUsageDescription": "Needed to choose videos to watch next to your formations or play in the player.",
+    "NSPhotoLibraryAddUsageDescription": "Needed to save formation sheets to Photos as images."
+  }
+}

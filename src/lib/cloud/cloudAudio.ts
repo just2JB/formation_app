@@ -3,6 +3,7 @@ import { Directory, File, Paths, UploadType } from "expo-file-system";
 import { Platform } from "react-native";
 import { completeUpload, createUploadIntent, fetchAudioUrl } from "@/api/assets";
 import { CLOUD_AUDIO_MAX, audioExt, uploadName } from "@/model/cloudDraft";
+import { t } from "@/model/i18n";
 import { dirSize } from "../storage/dirSize";
 
 /**
@@ -28,10 +29,10 @@ function findFile(assetId: string): string | null {
 async function download(assetId: string): Promise<string> {
   const started = era;
   const url = await fetchAudioUrl(assetId);
-  if (started !== era) throw new Error("로그아웃했어요.");
+  if (started !== era) throw new Error(t("로그아웃했어요."));
   if (isWeb) {
     const res = await fetch(url);
-    if (!res.ok) throw new Error("음원을 받지 못했어요.");
+    if (!res.ok) throw new Error(t("음원을 받지 못했어요."));
     webFiles.set(assetId, URL.createObjectURL(await res.blob()));
     return webFiles.get(assetId)!;
   }
@@ -42,7 +43,7 @@ async function download(assetId: string): Promise<string> {
   if (part.exists) part.delete();
   try {
     await File.downloadFileAsync(url, part);
-    if (started !== era) throw new Error("로그아웃했어요.");
+    if (started !== era) throw new Error(t("로그아웃했어요."));
     const done = new File(dir, `${assetId}.${audioExt(url)}`);
     await part.move(done);
     return done.uri;
@@ -95,7 +96,7 @@ async function put(url: string, uri: string, headers: Record<string, string>, on
     headers,
     onProgress: ({ bytesSent, totalBytes }) => totalBytes > 0 && onProgress(bytesSent / totalBytes),
   });
-  if (status < 200 || status >= 300) throw new Error("음원을 올리지 못했어요.");
+  if (status < 200 || status >= 300) throw new Error(t("음원을 올리지 못했어요."));
 }
 
 /** 기기의 음원을 이 클라우드 대형에 올린다. 돌려주는 값: 대형에 붙일 음원 id */
@@ -105,10 +106,10 @@ export async function uploadCloudAudio(
   onProgress: (ratio: number) => void = () => {},
 ): Promise<string> {
   const fileName = uploadName(name, uri);
-  if (!fileName) throw new Error("클라우드에는 mp3, m4a, aac, wav, ogg, flac 음원만 올릴 수 있어요.");
+  if (!fileName) throw new Error(t("클라우드에는 mp3, m4a, aac, wav, ogg, flac 음원만 올릴 수 있어요."));
   const size = isWeb ? (await (await fetch(uri)).blob()).size : new File(uri).size;
-  if (!size) throw new Error("음원 파일이 없어요.");
-  if (size > CLOUD_AUDIO_MAX) throw new Error("클라우드에는 50MB 까지의 음원만 올릴 수 있어요.");
+  if (!size) throw new Error(t("음원 파일이 없어요."));
+  if (size > CLOUD_AUDIO_MAX) throw new Error(t("클라우드에는 50MB 까지의 음원만 올릴 수 있어요."));
   const started = era;
   const intent = await createUploadIntent(choreoId, fileName, size);
   await put(intent.uploadUrl, uri, intent.headers, onProgress);

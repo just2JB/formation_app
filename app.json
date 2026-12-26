@@ -6,6 +6,10 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
+    "locales": {
+      "ko": "./languages/ko.json",
+      "en": "./languages/en.json"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.just2jb.formation",
@@ -16,6 +20,7 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true,
         "CFBundleDocumentTypes": [
           {
             "CFBundleTypeName": "영상 · 음원",
@@ -97,6 +102,13 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 120,
           "backgroundColor": "#0b0b0c"
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportsRTL": false,
+          "supportedLocales": { "ios": ["ko", "en"], "android": ["ko", "en"] }
         }
       ],
       "expo-font",

@@ -1,3 +1,4 @@
+import "./i18n";
 import { loadAccount } from "./account/AuthContext";
 import { cloudLinks } from "./cloud/cloudCopy";
 import { loadCloudList } from "./cloud/cloudList";
