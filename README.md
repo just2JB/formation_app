@@ -1,6 +1,6 @@
-# 여기? 앱 (iOS · 안드로이드)
+# FormPlay 앱 (iOS · 안드로이드)
 
-웹 여기?(`just2JB/manchui`의 `/formation`) 대형 편집기를 Expo + React Native로 새로 짠 앱입니다.
+FormPlay 웹(`just2JB/manchui`의 `/formation`)의 대형 편집기를 Expo + React Native로 새로 짠 앱입니다.
 
 대형은 **이 폰에 먼저** 저장되고(AsyncStorage) 로그인 없이 씁니다. 원하는 대형만 클라우드(웹과 같은 서버)에 올려
 다른 기기 · 웹과 함께 편집할 수 있고, 그때만 로그인합니다(아래 "클라우드").
