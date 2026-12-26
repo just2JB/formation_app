@@ -66,16 +66,18 @@ export function useTimelineScroll({ time, playing, rate, endMs, pxPerMs, width, 
   );
   const frames = useFrameCallback(onFrame, false);
 
+  /** 멈춰 있을 때 스크롤을 지금에 맞춘다 */
+  const follow = useCallback(() => {
+    if (byHandRef.current) return;
+    const x = Math.max(0, time.get() * pxPerMs);
+    if (Math.abs(x - followedRef.current) < FOLLOW_PX) return;
+    followedRef.current = x;
+    scrollRef.current?.scrollTo({ x, animated: false });
+  }, [time, pxPerMs, scrollRef]);
+
   useEffect(() => {
     if (frozen || width <= 0) return undefined;
     if (!playing) {
-      const follow = () => {
-        if (byHandRef.current) return;
-        const x = Math.max(0, time.get() * pxPerMs);
-        if (Math.abs(x - followedRef.current) < FOLLOW_PX) return;
-        followedRef.current = x;
-        scrollRef.current?.scrollTo({ x, animated: false });
-      };
       follow();
       return time.subscribe(follow);
     }
@@ -94,7 +96,7 @@ export function useTimelineScroll({ time, playing, rate, endMs, pxPerMs, width, 
       signal.set(null);
       followedRef.current = NOWHERE;
     };
-  }, [time, width, pxPerMs, playing, frozen, frames, rateRef, scrollRef, signal, signals]);
+  }, [time, width, follow, playing, frozen, frames, rateRef, signal, signals]);
 
   const take = () => {
     byHandRef.current = true;
@@ -116,6 +118,12 @@ export function useTimelineScroll({ time, playing, rate, endMs, pxPerMs, width, 
         const { x } = e.nativeEvent.contentOffset;
         followedRef.current = x;
         seekTo(x);
+      },
+      // 안드로이드는 스크롤 명령을 새 폭보다 먼저 실행해서, 화면을 돌리거나 끝에서 확대하면 예전 폭의 끝에 멈춘다
+      onContentSizeChange: () => {
+        if (playing || frozen || width <= 0) return;
+        followedRef.current = NOWHERE;
+        follow();
       },
     },
   };
