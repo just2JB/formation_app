@@ -7,7 +7,6 @@ import { ListNotice } from "@/components/ListNotice";
 import { HeaderButton, HeaderIcon } from "@/components/PageHeader";
 import { PopMenu, type PopMenuItem } from "@/components/PopMenu";
 import { SignInPanel } from "@/features/auth/SignInPanel";
-import { useAccountActions } from "@/features/auth/useAccountActions";
 import { useAuth } from "@/lib/account/AuthContext";
 import { readKept } from "@/lib/cloud/cloudChoreo";
 import { tell } from "@/lib/dialogs";
@@ -15,7 +14,6 @@ import { useJob } from "@/lib/hooks/useJob";
 import { usePageLayout } from "@/lib/hooks/usePageLayout";
 import { useSlow, WAKING } from "@/lib/hooks/useSlow";
 import { listChoreographies } from "@/lib/storage/localChoreo";
-import { SETTINGS, useSavedFlag } from "@/lib/storage/useSavedSetting";
 import { colors } from "@/lib/theme";
 import type { ChoreoSummary } from "@/model/choreoShelf";
 import type { CloudSummary } from "@/model/cloudList";
@@ -51,7 +49,6 @@ type Menu = { x: number; y: number } & (
 function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
   const router = useRouter();
   const userId = user._id;
-  const [hintOff, setHintOff] = useSavedFlag(SETTINGS.linkHintOff);
   const { list, lost, unsent, problem, refreshing, load, refresh } = useCloudHome(userId);
   const [menu, setMenu] = useState<Menu | null>(null);
   const { busy, doing, run } = useJob();
@@ -66,7 +63,6 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
   const warm = useCallback((item: CloudSummary) => void readKept(userId, item._id).catch(() => {}), [userId]);
 
   const upload = useUpload(run);
-  const { linkClub } = useAccountActions(user, run, load);
   const { createIn, copy, copyToTeam, sendUrl, startShare, stopShare, keep, rescue, discard, remove } = useCloudActions({
     userId,
     list,
@@ -175,18 +171,7 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
 
   const waiting = !list && !problem;
   const slow = useSlow(waiting);
-  const notice = problem ? (
-    <ListNotice text={problem} button="다시 시도" onPress={() => void load()} />
-  ) : !user.linked && !hintOff ? (
-    <ListNotice
-      icon="link-outline"
-      text="동아리 팀 대형도 여기에서 보기"
-      button="연동하기"
-      disabled={busy}
-      onPress={() => void linkClub()}
-      onClose={() => setHintOff(true)}
-    />
-  ) : null;
+  const notice = problem ? <ListNotice text={problem} button="다시 시도" onPress={() => void load()} /> : null;
 
   return (
     <>
