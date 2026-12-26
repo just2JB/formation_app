@@ -8,6 +8,7 @@ import type { MediaSource } from "@/lib/media/pickMedia";
 import { addPlayerFolder, removePlayerFolder } from "@/lib/storage/playerFolders";
 import { addPlayerItem, removePlayerItems, type PlayerItem } from "@/lib/storage/playerShelf";
 import { FOLDER_NAME_MAX } from "@/model/playerFolder";
+import { SPOT } from "./DragLayer";
 import { MediaGrid } from "./MediaGrid";
 import { PickHeader } from "./PickHeader";
 import { useFolderMenu } from "./useFolderMenu";
@@ -53,6 +54,11 @@ export function MediaShelf({ title, folder, folders, items, onBack, tools, empty
         setKeeping(false);
       }
     }, "파일을 넣지 못했어요. 저장 공간을 확인해 주세요.");
+  const drop = (item: PlayerItem, spot: string) => {
+    if (spot === SPOT.remove) menu.askRemove(item);
+    else if (spot === SPOT.make) menu.move.makeFor([item]);
+    else menu.move.moveTo([item], spot === SPOT.out ? null : spot);
+  };
   const makeFolder = (name: string) => {
     setNaming(false);
     void run(async () => openFolder(await addPlayerFolder(name)), "폴더를 만들지 못했어요.");
@@ -87,12 +93,14 @@ export function MediaShelf({ title, folder, folders, items, onBack, tools, empty
         <MediaGrid
           folders={folders}
           items={items}
+          inFolder={folder != null}
           picked={ids}
           onOpenFolder={openFolder}
           onFolderMenu={folderMenu.open}
           onOpen={open}
           onMenu={menu.open}
           onPick={toggle}
+          onDrop={drop}
         />
       )}
       {addMenu ? (

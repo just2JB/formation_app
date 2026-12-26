@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { colors } from "@/lib/theme";
 import { Jelly } from "./Jelly";
 
@@ -14,15 +14,17 @@ type Props = {
   title: string;
   tag?: CardTag | null;
   onPress: () => void;
+  /** 꾹 눌렀을 때. 그림과 같은 일을 한다 */
+  onLongPress?: (e: GestureResponderEvent) => void;
   /** 없으면 메뉴 버튼을 두지 않는다 */
   onMenu?: (x: number, y: number) => void;
 };
 
 /** 목록 카드의 제목 줄: 이름 · 상태 그림 · 메뉴 버튼 */
-export function CardTitle({ title, tag, onPress, onMenu }: Props) {
+export function CardTitle({ title, tag, onPress, onLongPress, onMenu }: Props) {
   return (
     <View style={styles.row}>
-      <Text style={styles.title} numberOfLines={1} onPress={onPress}>
+      <Text style={styles.title} numberOfLines={1} onPress={onPress} onLongPress={onLongPress}>
         {title}
       </Text>
       {tag ? <Ionicons name={tag.icon} size={14} color={colors.textSub} accessibilityLabel={tag.text} /> : null}

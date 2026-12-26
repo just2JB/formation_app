@@ -57,5 +57,5 @@ export function useMediaMenu({ onRemove, onPick }: Options) {
       {move.element}
     </>
   );
-  return { open, shown: menu != null || move.shown, element };
+  return { open, move, askRemove, shown: menu != null || move.shown, element };
 }

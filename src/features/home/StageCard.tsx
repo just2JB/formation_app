@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { CardTitle, type CardTag } from "@/components/CardTitle";
 import { Jelly } from "@/components/Jelly";
 import { colors, radius } from "@/lib/theme";
@@ -23,13 +23,15 @@ function Card<T extends ChoreoSummary>({ item, tag, roomy, onOpen, onMenu, onTou
   const meta = [`${item.dancerCount}명`, `대형 ${item.formationCount}`, roomy && item.updatedAt ? timeAgo(item.updatedAt) : ""];
   const length = item.durationMs;
   const touch = onTouch && (() => onTouch(item));
+  const edit = () => onOpen(item, "edit");
+  const hold = (e: GestureResponderEvent) => onMenu(item, e.nativeEvent.pageX, e.nativeEvent.pageY);
   return (
     <View style={styles.card}>
       <Jelly
         feel="card"
         onPressIn={touch}
-        onPress={() => onOpen(item, "edit")}
-        onLongPress={(e) => onMenu(item, e.nativeEvent.pageX, e.nativeEvent.pageY)}
+        onPress={edit}
+        onLongPress={hold}
         accessibilityRole="button"
         accessibilityLabel={`${item.title} 편집`}
       >
@@ -37,7 +39,7 @@ function Card<T extends ChoreoSummary>({ item, tag, roomy, onOpen, onMenu, onTou
           <StagePreview preview={item.preview} />
         </View>
       </Jelly>
-      <CardTitle title={item.title} tag={tag} onPress={() => onOpen(item, "edit")} onMenu={(x, y) => onMenu(item, x, y)} />
+      <CardTitle title={item.title} tag={tag} onPress={edit} onLongPress={hold} onMenu={(x, y) => onMenu(item, x, y)} />
       <View style={styles.metaRow}>
         <Jelly
           feel="chip"
@@ -51,7 +53,7 @@ function Card<T extends ChoreoSummary>({ item, tag, roomy, onOpen, onMenu, onTou
           <Ionicons name="play" size={11} color={colors.text} />
           <Text style={styles.playText}>{length == null ? "재생" : formatClock(length)}</Text>
         </Jelly>
-        <Text style={[styles.meta, tag?.strong && styles.metaStrong]} numberOfLines={1}>
+        <Text style={[styles.meta, tag?.strong && styles.metaStrong]} numberOfLines={1} onPress={edit} onLongPress={hold}>
           {tag?.strong ? tag.text : meta.filter(Boolean).join(" · ")}
         </Text>
       </View>

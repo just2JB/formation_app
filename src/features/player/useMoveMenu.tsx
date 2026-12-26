@@ -67,5 +67,6 @@ export function useMoveMenu(onMoved?: () => void) {
       ) : null}
     </>
   );
-  return { open, shown: menu != null || naming != null, element };
+  /** moveTo: 메뉴 없이 바로 옮긴다 · makeFor: 새 폴더의 이름을 묻고 거기로 옮긴다 */
+  return { open, moveTo: move, makeFor: setNaming, shown: menu != null || naming != null, element };
 }
