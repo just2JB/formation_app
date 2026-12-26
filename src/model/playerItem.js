@@ -20,6 +20,8 @@ export function cleanPlayerItem(raw) {
     file: raw.file,
     /** 든 폴더 (playerFolder). 폴더 밖이면 null */
     folder: typeof raw.folder === "string" && raw.folder ? raw.folder : null,
+    /** 다른 앱에서 연 파일이면 그때의 주소: 같은 것을 또 열면 다시 넣지 않는다 */
+    from: typeof raw.from === "string" && raw.from.startsWith("content:") ? raw.from : null,
     /** 목록에 보일 장면. 영상만 */
     thumb: typeof raw.thumb === "string" && raw.thumb ? raw.thumb : null,
     /** 소리의 크기 (0~99 를 WAVE_SIZE 칸). 음원만 */

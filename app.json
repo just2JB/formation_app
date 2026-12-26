@@ -14,6 +14,17 @@
       },
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "영상 · 음원",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["public.movie", "public.audio"]
+          }
+        ],
+        "LSSupportsOpeningDocumentsInPlace": false
       }
     },
     "android": {
@@ -24,12 +35,20 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.just2jb.formation",
-      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"]
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": ["DEFAULT"],
+          "data": [{ "scheme": "content" }, { "mimeType": "video/*" }, { "mimeType": "audio/*" }]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/withAndroidFixes",
       "expo-router",
       [
         "expo-audio",
@@ -60,6 +79,15 @@
           "photosPermission": "대형과 같이 보거나 플레이어에서 재생할 영상을 고르려면 필요해요.",
           "cameraPermission": false,
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-sharing",
+        {
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": ["video/*", "audio/*"]
+          }
         }
       ],
       "expo-web-browser",

@@ -3,7 +3,17 @@ import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
 import { cleanPlayerItem, fileTitle } from "@/model/playerItem";
 import { isVideoFile } from "@/model/videoSound";
-import { dropFile, keepMedia, mediaExt, newMediaName, pickMediaFile, pickVideoFromPhotos, type MediaSource } from "../media/pickMedia";
+import { receiveIncoming } from "../media/incomingFile";
+import {
+  dropFile,
+  keepMedia,
+  mediaExt,
+  newMediaName,
+  pickMediaFile,
+  pickVideoFromPhotos,
+  type MediaSource,
+  type PickedMedia,
+} from "../media/pickMedia";
 import { videoShot } from "../media/videoShot";
 import { dirSize } from "./dirSize";
 import { createSavedStore, useSaved } from "./savedStore";
@@ -82,20 +92,47 @@ export async function addPlayerItem(from: MediaSource, folder: string | null, on
   const picked = await (from === "photos" ? pickVideoFromPhotos() : pickMediaFile(["audio/*", "video/*"], ""));
   if (!picked) return null;
   onKeep();
-  const video = from === "photos" || isVideoFile(picked.mime, picked.name);
+  return shelve(picked, { folder, video: from === "photos" || isVideoFile(picked.mime, picked.name) });
+}
+
+/** 다른 앱에서 연 파일을 넣는다 (폴더 밖에). 이미 넣은 파일이면 그것을 돌려준다 */
+export async function openIncoming(uri: string): Promise<PlayerItem> {
+  const size = new File(uri).size;
+  // 같은 주소를 또 열었으면 다시 받지 않는다. 읽을 권한이 없어 크기를 모를 때도 넣어 둔 것을 튼다
+  const again = (await shelf.load()).find((item) => item.from === uri && (!size || item.bytes === size));
+  if (again) return again;
+  return receiveIncoming(uri, async (file) => {
+    const video = isVideoFile(file.mime, file.name);
+    const name = fileTitle(file.name);
+    const bytes = new File(file.uri).size;
+    const same = shelf.get()?.find((item) => item.bytes === bytes && item.video === video && item.name === name);
+    if (same) {
+      dropFile(file.uri);
+      return same;
+    }
+    const item = await shelve(file, { folder: null, video, from: uri });
+    if (!item) throw new Error("파일을 넣지 못했습니다");
+    return item;
+  });
+}
+
+/** 받은 파일을 앱 폴더로 옮기고 목록 맨 앞에 올린다 */
+async function shelve(picked: PickedMedia, about: Pick<Stored, "folder" | "video"> & { from?: string }): Promise<PlayerItem | null> {
   let file = picked.uri;
   let bytes = 0;
   if (!isWeb) {
-    const kept = await keepMedia(picked.uri, playerDir(), newMediaName("media", mediaExt(picked.name, picked.uri) ?? (video ? "mp4" : "m4a")));
+    // 받은 크기를 적는다: 같은 파일을 또 열었는지 이것으로 견주는데(openIncoming), 앱에 두면서 차례표를 붙인 파일은 조금 커진다
+    const received = new File(picked.uri).size;
+    const kept = await keepMedia(picked.uri, playerDir(), newMediaName("media", mediaExt(picked.name, picked.uri) ?? (about.video ? "mp4" : "m4a")));
     file = kept.name;
-    bytes = kept.size ?? 0;
+    bytes = received || kept.size || 0;
   }
   const { aspect, durationMs } = picked;
   const id = newMediaName("item", "p").replace(/\.p$/, "");
-  const item = toItem({ id, file, folder, video, bytes, aspect, durationMs, name: fileTitle(picked.name), openedAt: Date.now() });
+  const item = toItem({ ...about, id, file, bytes, aspect, durationMs, name: fileTitle(picked.name), openedAt: Date.now() });
   if (!item) return null;
   await change((items) => [item, ...items]);
-  if (video) void addShot(item);
+  if (item.video) void addShot(item);
   return item;
 }
 
