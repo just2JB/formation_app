@@ -31,6 +31,8 @@ type Props = {
   /** 재생 위치. 타임라인을 다시 그리지 않고 스크롤만 옮기도록 직접 구독한다 */
   time: Ticker;
   playing: boolean;
+  /** 배속 */
+  rate: number;
   selectedIndex: number;
   canEdit: boolean;
   loop: LoopRange;
@@ -64,6 +66,7 @@ export const Timeline = memo(function Timeline({
   endMs,
   time,
   playing,
+  rate,
   selectedIndex,
   canEdit,
   loop,
@@ -90,6 +93,7 @@ export const Timeline = memo(function Timeline({
   const { scrollRef, scroll } = useTimelineScroll({
     time,
     playing,
+    rate,
     endMs,
     pxPerMs,
     width: size.w,

@@ -1,7 +1,8 @@
 import * as DocumentPicker from "expo-document-picker";
-import { Directory, File } from "expo-file-system";
+import { Directory, File, FileMode, type FileHandle } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import { Platform } from "react-native";
+import { addIndex } from "@/model/mp4Index";
 import { preparePhotos } from "./permissions";
 
 export type MediaSource = "photos" | "files";
@@ -73,7 +74,33 @@ export async function keepMedia(uri: string, dir: Directory, name: string): Prom
     dropFile(dest.uri);
     throw error;
   }
-  return new File(dir, name);
+  const kept = new File(dir, name);
+  if (Platform.OS === "android") await indexMedia(kept);
+  return kept;
+}
+
+/** 조각난 mp4 는 안드로이드에서 길이가 틀리고 자리도 옮길 수 없다. 앱에 둔 파일에 차례표를 붙인다 (model/mp4Index.js) */
+async function indexMedia(file: File) {
+  let handle: FileHandle | null = null;
+  try {
+    const opened = file.open(FileMode.ReadWrite);
+    handle = opened;
+    await addIndex(
+      (at, length) => {
+        opened.offset = at;
+        return opened.readBytesSync(length);
+      },
+      (at, bytes) => {
+        opened.offset = at;
+        opened.writeBytesSync(bytes);
+      },
+      opened.size ?? 0,
+    );
+  } catch {
+    /* 모르는 모양이면 받은 그대로 둔다 */
+  } finally {
+    handle?.close();
+  }
 }
 
 /** 있으면 지운다 */

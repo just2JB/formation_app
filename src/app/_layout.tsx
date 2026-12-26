@@ -58,6 +58,7 @@ export default function RootLayout() {
           {/* 옆으로 밀려 들어오면 여는 동안 움직이는 점들과 겹쳐 어지럽다 */}
           <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: "목록", animation: "fade", animationDuration: 200 }} />
           <Stack.Screen name="play/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="open" options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="trash" options={{ title: "휴지통", headerBackTitle: "목록" }} />
           <Stack.Screen name="login" options={{ title: "로그인", headerBackTitle: "뒤로" }} />
           <Stack.Screen name="licenses" options={{ title: "오픈소스 라이선스", headerBackTitle: "설정" }} />

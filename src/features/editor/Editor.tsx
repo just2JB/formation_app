@@ -144,6 +144,7 @@ export function Editor(props: EditorProps) {
       endMs={play.endMs}
       time={play.time}
       playing={play.playing}
+      rate={settings.rate}
       selectedIndex={now.index}
       canEdit={editMode && !play.playing && !marks.on}
       loop={play.loop}

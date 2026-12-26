@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useCovered } from "@/lib/hooks/useCovered";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { useLatest } from "@/lib/hooks/useLatest";
 import { useAwake } from "@/lib/media/useAwake";
@@ -152,6 +153,11 @@ export function useEditor({ id, initialMode, opened, onLost }: EditorProps) {
     selection.clear();
     view.flatten();
     marks.start();
+  });
+  // 다른 앱에서 파일을 열면 편집기 위로 플레이어가 올라온다
+  useCovered(() => {
+    play.pause();
+    close("dancerMenu", "quick", "card", "add", "count", "playback", "videoSource");
   });
   /** 들어보기: 박자 카운트 · 메트로놈을 켜고, 시작 카운트 없이 지금 위치부터 */
   const listen = useEvent(() => {
