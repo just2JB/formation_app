@@ -1,5 +1,6 @@
-import { Alert, Platform, type ModalProps } from "react-native";
+import type { ModalProps } from "react-native";
 import { t } from "@/model/i18n";
+import { openDialog, type DialogButton } from "./dialogQueue";
 
 /**
  * 편집기 창(Modal)이 가로 화면에서 열려도 세로로 돌리지 않게.
@@ -26,48 +27,16 @@ export const MODAL_PROPS: Pick<ModalProps, "supportedOrientations" | "statusBarT
   navigationBarTranslucent: true,
 };
 
-/** 알림 창 (웹 modal(message)). 웹 빌드는 Alert 가 아무것도 하지 않아 window.alert 로 */
-export function tell(title: string, message?: string) {
-  if (Platform.OS === "web") {
-    (globalThis as { alert?: (text: string) => void }).alert?.(message ? `${title}\n${message}` : title);
-    return;
-  }
-  Alert.alert(title, message, [{ text: t("확인") }]);
-}
+/** 알림 창 (웹 modal(message)) */
+export const tell = (title: string, message?: string) => openDialog({ title, message, buttons: [{ text: t("확인"), cancel: true }] });
 
-/**
- * 확인 창: 앱은 Alert, 웹(react-native-web)은 Alert 가 아무것도 하지 않아 window.confirm 으로.
- * (웹 편집기는 modal(..., "confirm") 으로 같은 물음을 띄운다)
- */
-function ask(title: string, message: string, okText: string, onOk: () => void, style: "default" | "destructive") {
-  if (Platform.OS === "web") {
-    const confirm = (globalThis as { confirm?: (text: string) => boolean }).confirm;
-    if (!confirm || confirm(message ? `${title}\n${message}` : title)) onOk();
-    return;
-  }
-  Alert.alert(title, message || undefined, [
-    { text: t("취소"), style: "cancel" },
-    { text: okText, style, onPress: onOk },
-  ]);
-}
+/** 여럿 가운데 고르는 창. 그만두는 버튼은 맨 뒤에 */
+export const askChoice = (title: string, message: string, buttons: DialogButton[]) => openDialog({ title, message, buttons });
 
-export const confirmAsk = (title: string, message: string, okText: string, onOk: () => void) => ask(title, message, okText, onOk, "default");
+/** 확인 창 (웹 modal(message, "confirm")) */
+export const confirmAsk = (title: string, message: string, okText: string, onOk: () => void) =>
+  askChoice(title, message, [{ text: okText, onPress: onOk }, { text: t("취소"), cancel: true }]);
 
-/** 지울지 묻는 확인 창 */
-export const confirmRemove = (title: string, message: string, okText: string, onOk: () => void) => ask(title, message, okText, onOk, "destructive");
-
-type Choice = { text: string; onPress?: () => void; cancel?: boolean; danger?: boolean };
-
-/** 여럿 가운데 고르기 (안드로이드 Alert 는 세 개까지). 웹 빌드는 차례로 하나씩 묻는다 */
-export function askChoice(title: string, message: string, choices: Choice[]) {
-  if (Platform.OS === "web") {
-    const confirm = (globalThis as { confirm?: (text: string) => boolean }).confirm;
-    choices.find((c) => !c.cancel && confirm?.(`${title}\n${message}\n\n${t("확인")}: ${c.text}`))?.onPress?.();
-    return;
-  }
-  Alert.alert(
-    title,
-    message,
-    choices.map(({ text, onPress, cancel, danger }) => ({ text, onPress, style: cancel ? "cancel" : danger ? "destructive" : "default" })),
-  );
-}
+/** 지울지 묻는 확인 창: 버튼이 빨갛다 */
+export const confirmRemove = (title: string, message: string, okText: string, onOk: () => void) =>
+  askChoice(title, message, [{ text: okText, onPress: onOk, danger: true }, { text: t("취소"), cancel: true }]);

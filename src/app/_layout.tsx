@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { Dimensions, Platform, useWindowDimensions } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { DialogHost } from "@/components/DialogHost";
 import { AuthProvider } from "@/lib/account/AuthContext";
 import { booting, isBooted } from "@/lib/boot";
 import { APP_NAME } from "@/lib/brand";
@@ -70,6 +71,7 @@ export default function RootLayout() {
           <Stack.Screen name="auth" options={{ headerShown: false }} />
         </Stack>
       </AuthProvider>
+      <DialogHost />
     </SafeAreaProvider>
   );
 }

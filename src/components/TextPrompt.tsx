@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, StyleSheet, TextInput } from "react-native";
 import { MODAL_PROPS } from "@/lib/dialogs";
-import { useBarInsets, useKeyboardInset, useModalFocus } from "@/lib/hooks/useKeyboardInset";
+import { useModalFocus } from "@/lib/hooks/useKeyboardInset";
 import { useSteadyInput } from "@/lib/hooks/useSteadyInput";
 import { colors, radius } from "@/lib/theme";
 import { t } from "@/model/i18n";
+import { DialogBackdrop, DialogCard } from "./DialogCard";
 
 type Props = {
   title: string;
@@ -19,24 +20,18 @@ type Props = {
 /** 한 줄 입력 창 (Alert.prompt 가 iOS 에만 있어서). 열 때 만들고 닫을 때 없앤다 */
 export function TextPrompt({ title, initial = "", placeholder, maxLength, keyboardType = "default", onCancel, onSubmit }: Props) {
   const [value, setValue] = useState(initial);
-  // 키보드 위 남은 자리의 가운데에 (가로 폰은 자리가 좁아 여백도 줄인다)
-  const keyboard = useKeyboardInset();
-  const bars = useBarInsets();
   const { ref: inputRef, onShow, autoFocus } = useModalFocus();
   const steady = useSteadyInput(50);
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onCancel} onShow={onShow} {...MODAL_PROPS}>
-      <View
-        style={[
-          styles.backdrop,
-          { paddingLeft: PAD + bars.left, paddingRight: PAD + bars.right },
-          keyboard > 0 && { paddingTop: 8, paddingBottom: keyboard + 8 },
-        ]}
-      >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} />
-        <View style={styles.card}>
-          <Text style={styles.title}>{title}</Text>
+    <Modal visible transparent animationType="none" onRequestClose={onCancel} onShow={onShow} {...MODAL_PROPS}>
+      <DialogBackdrop onEscape={onCancel} onOutside={onCancel}>
+        <DialogCard
+          role="dialog"
+          title={title}
+          buttons={[{ text: t("확인") }, { text: t("취소"), cancel: true }]}
+          onPress={({ cancel }) => (cancel ? onCancel() : onSubmit(value))}
+        >
           <TextInput
             ref={inputRef}
             style={[styles.input, steady]}
@@ -51,28 +46,15 @@ export function TextPrompt({ title, initial = "", placeholder, maxLength, keyboa
             returnKeyType="done"
             onSubmitEditing={() => onSubmit(value)}
           />
-          <View style={styles.row}>
-            <Pressable style={styles.btn} onPress={onCancel}>
-              <Text style={styles.btnText}>{t("취소")}</Text>
-            </Pressable>
-            <Pressable style={[styles.btn, styles.primary]} onPress={() => onSubmit(value)}>
-              <Text style={[styles.btnText, { color: colors.bg }]}>{t("확인")}</Text>
-            </Pressable>
-          </View>
-        </View>
-      </View>
+        </DialogCard>
+      </DialogBackdrop>
     </Modal>
   );
 }
 
-/** 창 둘레 여백 */
-const PAD = 24;
-
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", paddingVertical: PAD },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 20, gap: 14 },
-  title: { color: colors.text, fontSize: 17, fontWeight: "700" },
   input: {
+    marginTop: 6,
     backgroundColor: colors.bg,
     borderColor: colors.border,
     borderWidth: 1,
@@ -82,8 +64,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  row: { flexDirection: "row", justifyContent: "flex-end", gap: 10 },
-  btn: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: radius.sm, backgroundColor: colors.surface2 },
-  primary: { backgroundColor: colors.text },
-  btnText: { color: colors.text, fontSize: 15, fontWeight: "600" },
 });

@@ -240,8 +240,10 @@ function DocPrompt({ prompt, doc, onTitle, onHold, onAddDancers, onClose }: DocP
     onClose();
     const text = value.trim();
     if (!text) return;
-    if (prompt.kind === "title") onTitle(text.slice(0, TITLE_MAX));
-    else if (prompt.kind === "addDancer") onAddDancers(text);
+    if (prompt.kind === "title") {
+      const title = text.slice(0, TITLE_MAX);
+      if (title !== doc.title) onTitle(title);
+    } else if (prompt.kind === "addDancer") onAddDancers(text);
     else {
       const sec = Number(text.replace(",", "."));
       if (Number.isFinite(sec) && sec > 0) onHold(prompt.index, sec);
