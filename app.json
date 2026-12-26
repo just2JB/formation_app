@@ -54,6 +54,14 @@
     },
     "plugins": [
       "./plugins/withAndroidFixes",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# expo-gl: 출시용 빌드가 이름으로 부르는 코드를 지워, 3D 를 여는 순간 앱이 꺼진다\n-keep class expo.modules.gl.** { *; }"
+          }
+        }
+      ],
       "expo-router",
       [
         "expo-audio",
