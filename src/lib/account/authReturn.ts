@@ -5,7 +5,7 @@ import * as Crypto from "expo-crypto";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
-import type { ReturnAsk } from "@/api/auth";
+import { readyUrl, type ReturnAsk } from "@/api/auth";
 
 /**
  * 브라우저 창에서 로그인하고 앱으로 돌아오기.
@@ -43,6 +43,20 @@ export async function takeVerifier(): Promise<string | null> {
   const verifier = await AsyncStorage.getItem(VERIFIER_KEY);
   await AsyncStorage.removeItem(VERIFIER_KEY);
   return verifier;
+}
+
+/**
+ * 안드로이드: 로그인 창을 띄울 브라우저를 미리 켜고 서버와 이어 둔다. 누른 뒤에 하면 그동안 창이 비어 있어 멈춘 것처럼 보인다.
+ * → 로그인 화면을 떠날 때 부를 것
+ */
+export function warmBrowser() {
+  if (Platform.OS !== "android") return undefined;
+  // 창을 띄울 브라우저가 없어도 여기서는 알리지 않는다. 버튼을 누를 때 안다
+  const ignore = () => {};
+  WebBrowser.warmUpAsync()
+    .then(() => WebBrowser.mayInitWithUrlAsync(readyUrl))
+    .catch(ignore);
+  return () => void WebBrowser.coolDownAsync().catch(ignore);
 }
 
 /** 브라우저 창을 열고 돌아올 때까지 기다린다. 그냥 닫았으면 null */

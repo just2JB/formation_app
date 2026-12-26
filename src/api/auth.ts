@@ -8,9 +8,13 @@ export type Provider = "google" | "kakao" | "apple";
 /** 브라우저 창을 열 때 서버에 알리는 것 (lib/account/authReturn.ts) */
 export type ReturnAsk = { challenge: string; returnUrl: string };
 
+/** 답만 하는 주소: 서버가 깨어 있는지, 지금 쓸 수 있는 로그인이 무엇인지 */
+const READY = `${PATH}/ready`;
+export const readyUrl = serverUrl + READY;
+
 /** 잠든 서버를 깨운다. 브라우저 창에서 빈 화면으로 기다리지 않게 창을 열기 전에 부른다. → 서버에 키가 있어 지금 쓸 수 있는 로그인 */
 export async function wakeServer(): Promise<string[]> {
-  const { data } = await api.get<{ providers?: string[] }>(`${PATH}/ready`);
+  const { data } = await api.get<{ providers?: string[] }>(READY);
   return data.providers ?? [];
 }
 
