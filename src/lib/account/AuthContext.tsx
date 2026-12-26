@@ -22,12 +22,11 @@ type AuthState = {
   ready: boolean;
   /** 브라우저 창에서 로그인한다. 창을 그냥 닫았으면 false */
   signIn: (provider: authApi.Provider) => Promise<boolean>;
-  /** 동아리 웹을 열어 동아리 계정과 연동한다. 창을 그냥 닫았으면 false */
-  link: () => Promise<boolean>;
+  /** 동아리 계정 연동을 푼다. 연동은 동아리 웹에서만 한다 */
   unlink: () => Promise<void>;
-  /** 브라우저 창에서 받아 온 것으로 로그인 · 연동을 마친다 */
+  /** 브라우저 창에서 받아 온 것으로 로그인을 마친다 */
   finishReturn: (params: ReturnParams) => Promise<void>;
-  /** 계정을 새로 받는다: 다른 곳에서 연동하거나 풀었을 수 있다 */
+  /** 계정을 새로 받는다: 동아리 웹에서 연동하거나 풀었을 수 있다 */
   refreshAccount: () => Promise<void>;
   /** 이 기기에 남은 클라우드 대형까지 지운다 */
   logout: () => Promise<void>;
@@ -57,16 +56,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setSignedOutHandler(null);
   }, []);
 
-  const finishReturn = useCallback(async ({ ticket, linkTicket, error }: ReturnParams) => {
+  const finishReturn = useCallback(async ({ ticket, error }: ReturnParams) => {
     const verifier = await takeVerifier();
     // 로그인하러 간 적이 없다: 이미 쓴 주소로 다시 열렸거나 남이 보낸 주소다. 주소에 적힌 말(error)은 보여 주지 않는다
     if (!verifier) return;
     if (error) throw new Error(error);
-    if (ticket) {
-      const next = await authApi.exchange(ticket, verifier);
-      openCloud(next._id);
-      await remember(next);
-    } else if (linkTicket) await remember(await authApi.completeLink(linkTicket, verifier));
+    if (!ticket) return;
+    const next = await authApi.exchange(ticket, verifier);
+    openCloud(next._id);
+    await remember(next);
   }, []);
 
   const signIn = useCallback(
@@ -78,12 +76,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [finishReturn],
   );
-
-  const link = useCallback(async () => {
-    const back = await openForReturn(authApi.linkUrl);
-    if (back) await finishReturn(back);
-    return Boolean(back);
-  }, [finishReturn]);
 
   const refreshAccount = useCallback(async () => {
     const next = await authApi.fetchAccount();
@@ -116,8 +108,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [forget]);
 
   const value = useMemo(
-    () => ({ user, ready, signIn, link, unlink, finishReturn, refreshAccount, logout, deleteAccount }),
-    [user, ready, signIn, link, unlink, finishReturn, refreshAccount, logout, deleteAccount],
+    () => ({ user, ready, signIn, unlink, finishReturn, refreshAccount, logout, deleteAccount }),
+    [user, ready, signIn, unlink, finishReturn, refreshAccount, logout, deleteAccount],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

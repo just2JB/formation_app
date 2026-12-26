@@ -29,18 +29,14 @@ export function AccountGroup({ busy, run }: { busy: boolean; run: RunJob }) {
 }
 
 function SignedIn({ user, busy, run }: { user: Account; busy: boolean; run: RunJob }) {
-  const { linkClub, unlinkClub, signOut, removeAccount } = useAccountActions(user, run);
+  const { unlinkClub, signOut, removeAccount } = useAccountActions(user, run);
   const companies = user.providers.map((name) => COMPANY[name] ?? name).join(", ");
   return (
     <SettingsGroup title="계정">
       <SettingsRow label={user.name} sub={[user.email, companies].filter(Boolean).join(" · ")} lead={<AccountDot user={user} />} />
-      <SettingsRow
-        label="동아리 계정"
-        value={user.linked ? user.linked.name : "연동 안 함"}
-        to={user.linked ? "screen" : "web"}
-        disabled={busy}
-        onPress={() => (user.linked ? unlinkClub() : void linkClub())}
-      />
+      {user.linked ? (
+        <SettingsRow label="동아리 계정 연동 풀기" value={user.linked.name} disabled={busy} onPress={unlinkClub} />
+      ) : null}
       <SettingsRow label="로그아웃" disabled={busy} onPress={() => void signOut()} />
       <SettingsRow label="계정 삭제" danger disabled={busy} onPress={removeAccount} />
     </SettingsGroup>
