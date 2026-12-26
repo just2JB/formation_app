@@ -8,11 +8,11 @@ import { Platform } from "react-native";
 import type { ReturnAsk } from "@/api/auth";
 
 /**
- * 브라우저 창에서 로그인 · 연동을 하고 앱으로 돌아오기.
+ * 브라우저 창에서 로그인하고 앱으로 돌아오기.
  * 창을 열기 전에 비밀값(verifier)을 만들어 두고 서버에는 지문(challenge)만 보낸다. 돌아올 때 받는 표는
  * 비밀값이 있어야 쓸 수 있어, 다른 앱이 돌아오는 주소를 가로채도 로그인하지 못한다 (서버 utils/appReturn.js).
  */
-export type ReturnParams = { ticket?: string; linkTicket?: string; error?: string };
+export type ReturnParams = { ticket?: string; error?: string };
 
 /** 기기에 적어 둔다: 브라우저 창을 보는 사이 안드로이드가 앱을 끄면, 다시 켜진 앱이 app/auth.tsx 에서 이어서 마친다 */
 const VERIFIER_KEY = "yeogi.authVerifier.v1";
@@ -46,9 +46,9 @@ export async function takeVerifier(): Promise<string | null> {
 }
 
 /** 브라우저 창을 열고 돌아올 때까지 기다린다. 그냥 닫았으면 null */
-export async function openForReturn(urlOf: (ask: ReturnAsk) => string | Promise<string>): Promise<ReturnParams | null> {
+export async function openForReturn(urlOf: (ask: ReturnAsk) => string): Promise<ReturnParams | null> {
   const returnUrl = returnAddress();
-  const url = await urlOf({ challenge: await newChallenge(), returnUrl });
+  const url = urlOf({ challenge: await newChallenge(), returnUrl });
   let heard: (url: string) => void = () => {};
   const late = new Promise<string>((resolve) => {
     heard = resolve;

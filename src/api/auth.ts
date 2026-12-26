@@ -1,6 +1,6 @@
 import { api, serverUrl, setAccessToken, type Account } from "./client";
 
-/** 대형 앱 계정 (서버 routes/formationAuth.js). 구글 · 카카오 · Apple 로만 로그인하고, 동아리 계정과 1:1 로 연동한다. 화면에는 동아리 이름을 쓰지 않는다 */
+/** 대형 앱 계정 (서버 routes/formationAuth.js). 구글 · 카카오 · Apple 로만 로그인한다. 동아리 계정과의 1:1 연동은 동아리 웹에서 하고, 앱에서는 풀 수만 있다. 화면에는 동아리 이름을 쓰지 않는다 */
 const PATH = "/api/formation-auth";
 
 export type Provider = "google" | "kakao" | "apple";
@@ -41,17 +41,6 @@ export async function logout() {
 export async function deleteAccount() {
   await api.delete(`${PATH}/me`);
   setAccessToken(null);
-}
-
-/** 브라우저 창으로 열 동아리 웹의 연동 화면 주소 */
-export async function linkUrl({ challenge, returnUrl }: ReturnAsk): Promise<string> {
-  const { data } = await api.post<{ url: string }>(`${PATH}/link/start`, { challenge, return: returnUrl });
-  return data.url;
-}
-
-export async function completeLink(ticket: string, verifier: string): Promise<Account> {
-  const { data } = await api.post<{ account: Account }>(`${PATH}/link/complete`, { ticket, verifier });
-  return data.account;
 }
 
 export const unlink = () => api.delete(`${PATH}/link`);
