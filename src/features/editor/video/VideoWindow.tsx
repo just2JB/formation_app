@@ -1,5 +1,4 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { VideoPlayer } from "expo-video";
 import { memo, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { VideoPicture, type VideoPictureRef } from "@/components/VideoPicture";
@@ -7,6 +6,7 @@ import { useEvent } from "@/lib/hooks/useEvent";
 import { usePan } from "@/lib/hooks/usePan";
 import { useVideoFile } from "@/lib/media/useVideoFile";
 import { useVideoFollow } from "@/lib/media/useVideoFollow";
+import { useVideoSound } from "@/lib/media/useVideoSound";
 import type { StageVideo } from "@/lib/storage/localVideo";
 import { colors } from "@/lib/theme";
 import { buttonRoom } from "@/model/stageVideo";
@@ -56,13 +56,6 @@ const WEB_GRAB = Platform.OS === "web" ? ({ touchAction: "none", userSelect: "no
 const spread = (touches: readonly { pageX: number; pageY: number }[]) =>
   touches.length < 2 ? 0 : Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
 
-/** 소리 켜기와 겹쳐 다른 앱 소리를 잘못 끊지 않게, 섞는 방법을 먼저 정한다 */
-function tune(player: VideoPlayer, { muted, volume, withMusic }: Pick<Props, "muted" | "volume" | "withMusic">) {
-  player.audioMixingMode = withMusic || muted ? "mixWithOthers" : "auto";
-  player.muted = muted;
-  player.volume = volume;
-}
-
 /** 무대에 같이 띄우는 영상. 곡 시계만 보고 스스로 따라가므로 재생 프레임마다 다시 그리지 않는다 */
 export const VideoWindow = memo(function VideoWindow({
   video,
@@ -93,7 +86,7 @@ export const VideoWindow = memo(function VideoWindow({
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const viewRef = useRef<VideoPictureRef>(null);
 
-  useEffect(() => tune(player, { muted, volume, withMusic }), [player, muted, volume, withMusic]);
+  useVideoSound(player, state === "ready", muted ? null : volume, withMusic);
 
   const known = useEvent(onKnown);
   useEffect(() => {

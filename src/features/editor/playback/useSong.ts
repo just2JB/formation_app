@@ -64,7 +64,7 @@ function createSong(player: AudioPlayer) {
 }
 
 /** 재생기 값 바꾸기. 화면을 떠나 정리된 재생기는 값을 넣으면 오류를 낸다 */
-function tune(player: AudioPlayer, part: Partial<Pick<AudioPlayer, "volume" | "muted" | "shouldCorrectPitch">>) {
+function tune(player: AudioPlayer, part: Partial<Pick<AudioPlayer, "volume" | "shouldCorrectPitch">>) {
   try {
     Object.assign(player, part);
   } catch {
@@ -93,8 +93,9 @@ export function useSong(uri: string | null, { volume, muted, fetching }: Options
   const ready = loaded && loaded.uri === uri ? loaded : null;
   const state: SongState = !uri ? (fetching ? "loading" : "none") : ready ? "ready" : failed === uri ? "error" : "loading";
 
-  // 음원을 바꾸면 재생기도 새로 생기므로 볼륨을 다시 넣는다
-  useEffect(() => tune(player, { volume, muted }), [player, volume, muted]);
+  // 음원을 바꾸면 재생기도 새로 생기므로 볼륨을 다시 넣는다.
+  // 끌 때도 재생기의 muted 를 쓰지 않는다: 안드로이드는 볼륨을 조금 뒤에 바꾸는데, 곧바로 muted 를 넣으면 아직 바뀌지 않은 볼륨으로 되돌려 놓는다
+  useEffect(() => tune(player, { volume: muted ? 0 : volume }), [player, volume, muted]);
 
   useEffect(() => {
     if (!uri) return undefined;
