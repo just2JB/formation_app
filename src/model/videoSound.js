@@ -1,3 +1,6 @@
+import { SLICE_MS, box, boxesIn, breathe, i64, inside, join, nameAt, text, timescaleOf, u16, u32, u64, viewOf } from "./mp4Box.js";
+import { movieTable } from "./mp4Index.js";
+
 /**
  * 영상 파일(mp4 · mov)에서 소리만 떼어 음원 파일(m4a)로 만든다.
  * 소리를 풀었다가 다시 줄이지 않고, 들어 있는 조각(AAC)을 그대로 옮겨 담는다: 빠르고 음질이 그대로다.
@@ -22,64 +25,7 @@ export function isVideoFile(mimeType, name = "") {
 /** 떼어낸 음원의 이름 */
 export const soundName = (videoName) => `${videoName.replace(/\.[a-zA-Z0-9]{2,5}$/, "") || "영상 소리"}.m4a`;
 
-/* ───────── 상자(box) 읽기 ───────── */
-
-const viewOf = (bytes) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-const nameAt = (v, at) => String.fromCharCode(v.getUint8(at), v.getUint8(at + 1), v.getUint8(at + 2), v.getUint8(at + 3));
-const u64 = (v, at) => v.getUint32(at) * 2 ** 32 + v.getUint32(at + 4);
-const i64 = (v, at) => v.getInt32(at) * 2 ** 32 + v.getUint32(at + 4);
-
-/** 이 안의 상자들: { name, at: 내용 시작, end } */
-function boxesIn(v, from, to) {
-  const found = [];
-  let at = from;
-  while (at + 8 <= to) {
-    const small = v.getUint32(at);
-    const long = small === 1 && at + 16 <= to;
-    const size = long ? u64(v, at + 8) : small === 0 ? to - at : small;
-    const head = long ? 16 : 8;
-    if (size < head || at + size > to) break;
-    found.push({ name: nameAt(v, at + 4), at: at + head, end: at + size });
-    at += size;
-  }
-  return found;
-}
-
-/** 안쪽 상자 찾아 들어가기: inside(v, box, "mdia", "mdhd") */
-function inside(v, box, ...names) {
-  let now = box;
-  for (const name of names) {
-    now = now && boxesIn(v, now.at, now.end).find((b) => b.name === name);
-  }
-  return now ?? null;
-}
-
-/** 차례표(moov)는 파일 앞에도 뒤에도 있을 수 있다. 그 부분만 읽어 온다 */
-async function readMoov(read, size) {
-  let at = 0;
-  while (at + 8 <= size) {
-    const bytes = await read(at, Math.min(16, size - at));
-    if (bytes.length < 8) break;
-    const v = viewOf(bytes);
-    const small = v.getUint32(0);
-    const name = nameAt(v, 4);
-    const length = small === 1 && bytes.length >= 16 ? u64(v, 8) : small === 0 ? size - at : small;
-    if (length < 8 || !/^[\w ©-]{4}$/.test(name)) break;
-    if (name === "moov") {
-      if (length > MOOV_MAX) break;
-      const moov = await read(at, Math.min(length, size - at));
-      if (moov.length < length) break;
-      return moov;
-    }
-    at += length;
-  }
-  throw cannot();
-}
-const MOOV_MAX = 64 * 1024 * 1024;
-
 /* ───────── 소리 트랙 ───────── */
-
-const timescaleOf = (v, box) => (box ? v.getUint32(box.at + (v.getUint8(box.at) === 1 ? 20 : 12)) : 0);
 
 /** AAC 설정(esds). mov 는 다른 상자 안에 한 번 더 싸 두기도 해서 이름으로 찾는다 */
 function esdsIn(v, from, to) {
@@ -125,7 +71,6 @@ function samplesOf(v, stbl) {
   if (!stsz || !stts || !stsc || !(stco || co64)) throw cannot();
   const same = v.getUint32(stsz.at + 4);
   const count = v.getUint32(stsz.at + 8);
-  // 조각낸 mp4(moof)는 차례표가 비어 있다
   if (count === 0) throw cannot();
   const size = new Uint32Array(count);
   for (let i = 0; i < count; i += 1) size[i] = same || v.getUint32(stsz.at + 12 + i * 4);
@@ -213,32 +158,6 @@ function heard(v, track, movieScale, samples) {
 
 /* ───────── 새 파일 ───────── */
 
-const u32 = (...numbers) => {
-  const out = new Uint8Array(numbers.length * 4);
-  const v = viewOf(out);
-  numbers.forEach((n, i) => v.setUint32(i * 4, n));
-  return out;
-};
-const u16 = (...numbers) => {
-  const out = new Uint8Array(numbers.length * 2);
-  const v = viewOf(out);
-  numbers.forEach((n, i) => v.setUint16(i * 2, n));
-  return out;
-};
-const text = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
-function join(parts) {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) {
-    out.set(p, at);
-    at += p.length;
-  }
-  return out;
-}
-const box = (name, ...parts) => {
-  const body = join(parts);
-  return join([u32(body.length + 8), text(name), body]);
-};
 const MATRIX = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000);
 
 /** 한 덩이에 담는 조각 수 (약 1초) */
@@ -301,10 +220,8 @@ function headOf(track, samples, picks, skip, ticks) {
   return build(build(0).length);
 }
 
-/** 한 번에 읽는 크기 · 이만큼(ms) 일하면 화면에 차례를 넘긴다 */
+/** 한 번에 읽는 크기 */
 const READ_MAX = 1024 * 1024;
-const SLICE_MS = 8;
-const breathe = () => new Promise((r) => setTimeout(r, 0));
 
 /**
  * @param {(at: number, length: number) => Uint8Array | Promise<Uint8Array>} read
@@ -313,9 +230,10 @@ const breathe = () => new Promise((r) => setTimeout(r, 0));
  * @returns {Promise<{ startMs: number, durationMs: number }>} startMs: 음원 0초에 보일 영상 위치
  */
 export async function extractSound(read, size, write) {
-  const moov = await readMoov(read, size);
-  const v = viewOf(moov);
-  const whole = boxesIn(v, 0, moov.length)[0];
+  const table = await movieTable(read, size);
+  if (!table) throw cannot();
+  const v = viewOf(table.bytes);
+  const whole = boxesIn(v, 0, table.bytes.length)[0];
   const tracks = boxesIn(v, whole.at, whole.end)
     .filter((b) => b.name === "trak")
     .map((trak) => soundTrack(v, trak))
