@@ -4,6 +4,7 @@ import { Animated, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Tex
 import { useAppear } from "@/lib/hooks/useAppear";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import type { Dancer } from "@/model/types";
 import { ColorSwatches } from "./ColorSwatches";
 import { DancerNameInput } from "./DancerNameInput";
@@ -129,10 +130,10 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
         style={[styles.menu, { left, width, maxHeight }, place, popStyle]}
         accessibilityRole="menu"
         accessibilityViewIsModal
-        accessibilityLabel={count === 1 ? `${dancers[0].name} 옵션` : `${count}명 옵션`}
+        accessibilityLabel={count === 1 ? t("{name} 옵션", { name: dancers[0].name }) : t("{n}명 옵션", { n: count })}
       >
         <ScrollView bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <Text style={styles.title}>{count === 1 ? "이름" : `이름 (${count}명)`}</Text>
+          <Text style={styles.title}>{count === 1 ? t("이름") : t("이름 ({n}명)", { n: count })}</Text>
           <View style={styles.names}>
             {dancers.map((dancer) => (
               <View key={dancer.id} style={styles.nameRow}>
@@ -142,7 +143,7 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
             ))}
           </View>
 
-          <Text style={styles.title}>색{count > 1 ? " (모두)" : ""}</Text>
+          <Text style={styles.title}>{count > 1 ? t("색 (모두)") : t("색")}</Text>
           <ColorSwatches value={sharedColor} onPick={onColor} style={styles.swatches} />
 
           {onPose3d ? (
@@ -155,7 +156,7 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
               }}
             >
               <Ionicons name="cube-outline" size={16} color={colors.text} />
-              <Text style={styles.itemText}>3D 설정 (방향 · 높이)</Text>
+              <Text style={styles.itemText}>{t("3D 설정 (방향 · 높이)")}</Text>
             </Pressable>
           ) : null}
           <Pressable
@@ -167,7 +168,7 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
             }}
           >
             <Ionicons name="trash-outline" size={16} color={colors.danger} />
-            <Text style={[styles.itemText, { color: colors.danger }]}>인원에서 빼기</Text>
+            <Text style={[styles.itemText, { color: colors.danger }]}>{t("인원에서 빼기")}</Text>
           </Pressable>
         </ScrollView>
       </Animated.View>

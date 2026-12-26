@@ -3,6 +3,7 @@ import { memo } from "react";
 import { Pressable, type StyleProp, type ViewStyle } from "react-native";
 import { useTicker } from "@/lib/hooks/useTicker";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import type { Ticker } from "@/model/ticker";
 
 type Props = {
@@ -24,7 +25,7 @@ export const RewindButton = memo(function RewindButton({ time, busy, size = 16, 
       disabled={off}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="처음으로"
+      accessibilityLabel={t("처음으로")}
     >
       <Ionicons name="play-skip-back" size={size} color={colors.text} />
     </Pressable>

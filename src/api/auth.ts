@@ -1,3 +1,4 @@
+import { lang } from "@/model/i18n";
 import { api, serverUrl, setAccessToken, type Account } from "./client";
 
 /** 대형 앱 계정 (서버 routes/formationAuth.js). 구글 · 카카오 · Apple 로만 로그인한다. 동아리 계정과의 1:1 연동은 동아리 웹에서 하고, 앱에서는 풀 수만 있다. 화면에는 동아리 이름을 쓰지 않는다 */
@@ -15,7 +16,7 @@ export async function wakeServer(): Promise<string[]> {
 
 /** 브라우저 창으로 열 로그인 주소 */
 export const signInUrl = (provider: Provider, { challenge, returnUrl }: ReturnAsk) =>
-  `${serverUrl}${PATH}/${provider}/start?${new URLSearchParams({ challenge, return: returnUrl })}`;
+  `${serverUrl}${PATH}/${provider}/start?${new URLSearchParams({ challenge, return: returnUrl, lang: lang() })}`;
 
 /** 브라우저 창에서 받아 온 표를 로그인으로 바꾼다 */
 export async function exchange(ticket: string, verifier: string): Promise<Account> {

@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Polygon, Rect } from "react-native-svg";
 import { usePan } from "@/lib/hooks/usePan";
 import { colors, radius } from "@/lib/theme";
-import { MIN_HOLD_MS, formationLabel, formatTime, type stageFloor } from "@/model/formationModel";
+import { MIN_HOLD_MS, formationLabel, formationShort, formatTime, type stageFloor } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { Dancer, Formation, Positions } from "@/model/types";
 import type { HoldResize } from "./useHoldResize";
 
@@ -13,6 +14,8 @@ const RESIZE_STEP_MS = 50;
 /** 카드가 이보다 좁으면 작은 무대 · 이름을 뺀다 (px) */
 const THUMB_FROM = 56;
 const NAME_FROM = 64;
+/** 짓지 않은 이름이 두 자리 번호까지 다 들어가는 폭 */
+const LABEL_FROM = 104;
 
 type Floor = ReturnType<typeof stageFloor>;
 
@@ -140,7 +143,7 @@ export const TimelineCard = memo(function TimelineCard({
         { left, width },
       ]}
       accessibilityRole="button"
-      accessibilityLabel={`${label}, ${formatTime(startMs)}부터`}
+      accessibilityLabel={t("{label}, {time}부터", { label, time: formatTime(startMs) })}
       accessibilityState={{ selected: active }}
     >
       {width >= THUMB_FROM ? (
@@ -154,7 +157,7 @@ export const TimelineCard = memo(function TimelineCard({
         </View>
         {width >= NAME_FROM ? (
           <Text style={styles.name} numberOfLines={1}>
-            {label}
+            {width >= LABEL_FROM ? label : formationShort(formation, index)}
           </Text>
         ) : null}
       </View>

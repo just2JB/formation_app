@@ -11,9 +11,11 @@ import {
   type CloudChoreography,
 } from "@/api/choreography";
 import { errorMessage, statusOf } from "@/api/client";
+import { BEFORE_UPLOAD_LABEL } from "@/model/backups";
 import { summarize } from "@/model/choreoShelf";
 import { detached } from "@/model/cloudDraft";
 import { createInitialDoc, pickDoc } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { ChoreoDoc } from "@/model/types";
 import { copyLocalAudio } from "../storage/localAudio";
 import { createChoreography, getChoreography } from "../storage/localChoreo";
@@ -84,18 +86,18 @@ export type CopyResult = { id: string; audioProblem: string | null };
  */
 export async function uploadChoreography(userId: string, localId: string, over?: CloudLink): Promise<CopyResult> {
   const item = await getChoreography(localId);
-  if (!item) throw new Error("대형을 찾지 못했어요.");
+  if (!item) throw new Error(t("대형을 찾지 못했어요."));
   const doc = detached(pickDoc(item)) as ChoreoDoc;
   const audioFile = fileName(item.localAudioUri);
   let id: string;
   if (over) {
     id = over.cloudId;
     if ((await unsentIds(userId)).includes(id)) {
-      throw new Error("클라우드 대형에 아직 보내지 못한 변경이 있어요. 그 대형을 먼저 열어 저장해 주세요.");
+      throw new Error(t("클라우드 대형에 아직 보내지 못한 변경이 있어요. 그 대형을 먼저 열어 저장해 주세요."));
     }
     await withServer(userId, id, async () => {
       const latest = await fetchChoreography(id).catch((error) => {
-        if (statusOf(error) === 404) throw new Error("클라우드에서 지워진 대형이에요. 새로 올려 주세요.");
+        if (statusOf(error) === 404) throw new Error(t("클라우드에서 지워진 대형이에요. 새로 올려 주세요."));
         throw error;
       });
       if (audioFile && audioFile === over.audioFile && over.audioAssetId) {
@@ -103,7 +105,7 @@ export async function uploadChoreography(userId: string, localId: string, over?:
         const { assets } = await fetchAudios(id);
         if (assets.some((a) => a._id === over.audioAssetId)) doc.audioAssetId = over.audioAssetId;
       }
-      await createBackup(id, "기기에서 덮어쓰기 전");
+      await createBackup(id, String(BEFORE_UPLOAD_LABEL));
       const { updatedAt } = await putChoreography(id, doc, latest.choreography.version);
       await dropKept(userId, id).catch(() => {});
       patchCloudList(userId, id, summarize({ ...doc, _id: id, updatedAt }));
@@ -116,10 +118,10 @@ export async function uploadChoreography(userId: string, localId: string, over?:
   let audioProblem: string | null = null;
   if (item.localAudioUri && !doc.audioAssetId) {
     try {
-      doc.audioAssetId = await uploadCloudAudio(id, { uri: item.localAudioUri, name: item.localAudioName ?? "음원" });
+      doc.audioAssetId = await uploadCloudAudio(id, { uri: item.localAudioUri, name: item.localAudioName ?? t("음원") });
       await attachAudio(userId, id, doc.audioAssetId);
     } catch (error) {
-      audioProblem = errorMessage(error, "음원을 올리지 못했어요.");
+      audioProblem = errorMessage(error, t("음원을 올리지 못했어요."));
       doc.audioAssetId = null;
     }
   }
@@ -152,9 +154,9 @@ export async function saveToDevice(userId: string, cloudId: string, title: strin
     try {
       const uri = await copyLocalAudio(await cloudAudioFile(doc.audioAssetId));
       const { assets } = await fetchAudios(cloudId).catch(() => ({ assets: [] }));
-      audio = { localAudioUri: uri, localAudioName: assets.find((a) => a._id === doc.audioAssetId)?.title || "음원" };
+      audio = { localAudioUri: uri, localAudioName: assets.find((a) => a._id === doc.audioAssetId)?.title || t("음원") };
     } catch (error) {
-      audioProblem = errorMessage(error, "음원을 받지 못했어요.");
+      audioProblem = errorMessage(error, t("음원을 받지 못했어요."));
     }
   }
   const created = await createChoreography({ ...detached(doc), title }, audio);
@@ -188,4 +190,4 @@ export async function deleteInCloud(userId: string, cloudId: string): Promise<vo
 
 /** 휴지통으로 옮기기 전에 알릴 말 */
 export const trashNote = (hasVideo: boolean) =>
-  `휴지통으로 옮겨요.${hasVideo ? " 이 기기에서 넣은 영상은 되살려도 돌아오지 않아요." : ""}`;
+  [t("휴지통으로 옮겨요."), hasVideo && t("이 기기에서 넣은 영상은 되살려도 돌아오지 않아요.")].filter(Boolean).join(" ");

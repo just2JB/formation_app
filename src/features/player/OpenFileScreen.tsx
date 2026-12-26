@@ -7,6 +7,7 @@ import { useSlow } from "@/lib/hooks/useSlow";
 import { forgetIncoming, lacksRoom, useIncoming } from "@/lib/media/incomingFile";
 import { openIncoming } from "@/lib/storage/playerShelf";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 
 const PLAYER = "/player" as Href;
 /** 금방 끝나면 글을 보이지 않는다 */
@@ -52,7 +53,7 @@ export function OpenFileScreen() {
       () =>
         finish(() => {
           leave();
-          tell("파일을 열지 못했어요.", lacksRoom(file.uri) ? "저장 공간이 부족해요." : undefined);
+          tell(t("파일을 열지 못했어요."), lacksRoom(file.uri) ? t("저장 공간이 부족해요.") : undefined);
         }),
     );
     return () => {
@@ -63,7 +64,7 @@ export function OpenFileScreen() {
   return (
     <View style={styles.screen}>
       <ActivityIndicator color={colors.text} />
-      <Text style={styles.text}>{slow ? "파일을 넣는 중" : " "}</Text>
+      <Text style={styles.text}>{slow ? t("파일을 넣는 중") : " "}</Text>
     </View>
   );
 }

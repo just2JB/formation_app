@@ -1,5 +1,6 @@
 import { shownCountIn } from "@/model/countIn";
 import { COUNTDOWN_OPTIONS, COUNT_5678, countInLabel } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { BeatSettings } from "../beat/useBeatSettings";
 import { ChoiceChips, OptionDetail, PillSwitch } from "../ui/OptionSheet";
 import type { PlaybackSettings } from "./usePlaybackSettings";
@@ -14,14 +15,14 @@ export function CountInSettings({ settings, beat }: { settings: PlaybackSettings
   const options: number[] = inBeats ? COUNTDOWN_OPTIONS : COUNTDOWN_OPTIONS.filter((v: number) => v !== COUNT_5678);
   return (
     <OptionDetail
-      title="재생 전 카운트"
-      right={canBeatCount ? <PillSwitch label="박자로 세기" value={countInBeats} onChange={setCountInBeats} /> : null}
+      title={t("재생 전 카운트")}
+      right={canBeatCount ? <PillSwitch label={t("박자로 세기")} value={countInBeats} onChange={setCountInBeats} /> : null}
     >
       <ChoiceChips
-        label="재생 전 카운트"
+        label={t("재생 전 카운트")}
         options={options}
         value={shownCountIn(countdownSec, inBeats).value}
-        format={(option) => countInLabel(option, inBeats ? "박" : "초")}
+        format={(option) => countInLabel(option, inBeats)}
         onChange={setCountdownSec}
       />
     </OptionDetail>

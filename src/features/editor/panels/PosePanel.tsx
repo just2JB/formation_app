@@ -3,6 +3,7 @@ import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "@/lib/theme";
 import { LEVELS } from "@/model/formationModel";
+import { t, type Words } from "@/model/i18n";
 
 type Props = {
   /** 한 명이면 이름, 여러 명이면 "N명" */
@@ -22,17 +23,17 @@ type Props = {
  */
 export const PosePanel = memo(function PosePanel({ title, level, onLevel, onClose, docked = false }: Props) {
   const body = (
-    <View style={[styles.box, docked && styles.boxDocked]} accessibilityLabel="3D 설정">
+    <View style={[styles.box, docked && styles.boxDocked]} accessibilityLabel={t("3D 설정")}>
       <View style={styles.head}>
         <Text style={styles.title} numberOfLines={1}>
           {title}
         </Text>
-        <Pressable style={styles.close} onPress={onClose} hitSlop={8} accessibilityLabel="3D 설정 닫기">
+        <Pressable style={styles.close} onPress={onClose} hitSlop={8} accessibilityLabel={t("3D 설정 닫기")}>
           <Ionicons name="close" size={18} color={colors.textMuted} />
         </Pressable>
       </View>
-      <View style={[styles.levels, docked && styles.levelsDocked]} accessibilityLabel="몸 높이">
-        {LEVELS.map((l: { value: number; label: string }) => {
+      <View style={[styles.levels, docked && styles.levelsDocked]} accessibilityLabel={t("몸 높이")}>
+        {LEVELS.map((l: { value: number; label: Words }) => {
           const on = level === l.value;
           return (
             <Pressable
@@ -42,12 +43,12 @@ export const PosePanel = memo(function PosePanel({ title, level, onLevel, onClos
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
             >
-              <Text style={[styles.levelText, on && styles.levelTextOn]}>{l.label}</Text>
+              <Text style={[styles.levelText, on && styles.levelTextOn]}>{t(l.label)}</Text>
             </Pressable>
           );
         })}
       </View>
-      <Text style={styles.hint}>돌려서 방향 바꾸기</Text>
+      <Text style={styles.hint}>{t("돌려서 방향 바꾸기")}</Text>
     </View>
   );
   return docked ? <View style={styles.dockWrap}>{body}</View> : body;

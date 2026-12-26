@@ -1,12 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type GestureResponderEvent, type ViewProps } from "react-native";
 import { CardTitle } from "@/components/CardTitle";
 import { Jelly } from "@/components/Jelly";
 import type { PlayerItem } from "@/lib/storage/playerShelf";
 import { colors, radius } from "@/lib/theme";
 import { timeAgo } from "@/lib/timeAgo";
 import { formatBytes, formatClock } from "@/model/format";
+import { t } from "@/model/i18n";
 import { resumeAt } from "@/model/playerItem";
 import { MEDIA_ASPECT, MediaArt } from "./MediaArt";
 
@@ -16,26 +17,32 @@ type Props = {
   width: number;
   /** 여러 개를 고르는 중이면 골랐는지 (고르는 중이 아니면 null) */
   picked: boolean | null;
+  /** 들어서 옮기는 중: 자리만 흐리게 남긴다 */
+  held: boolean;
   onOpen: (item: PlayerItem) => void;
+  /** 꾹 눌렀다 */
+  onHold: (item: PlayerItem, x: number, y: number) => void;
   onMenu: (item: PlayerItem, x: number, y: number) => void;
   onPick: (item: PlayerItem) => void;
+  onLayout?: ViewProps["onLayout"];
 };
 
 /** 목록의 영상 · 음원 하나: 장면이나 파형, 길이, 두고 간 자리. 다른 카드가 바뀌어도 다시 그리지 않는다 */
-export const MediaCard = memo(function MediaCard({ item, width, picked, onOpen, onMenu, onPick }: Props) {
+export const MediaCard = memo(function MediaCard({ item, width, picked, held, onOpen, onHold, onMenu, onPick, onLayout }: Props) {
   const { name, durationMs, video } = item;
   const height = width / MEDIA_ASPECT;
   const at = durationMs > 0 ? resumeAt(item) / durationMs : 0;
   const picking = picked != null;
   const press = () => (picking ? onPick(item) : onOpen(item));
+  const hold = picking ? undefined : (e: GestureResponderEvent) => onHold(item, e.nativeEvent.pageX, e.nativeEvent.pageY);
   return (
-    <View style={{ width }}>
+    <View style={[{ width }, held && styles.held]} onLayout={onLayout}>
       <Jelly
         feel="card"
         onPress={press}
-        onLongPress={picking ? undefined : (e) => onMenu(item, e.nativeEvent.pageX, e.nativeEvent.pageY)}
+        onLongPress={hold}
         accessibilityRole={picking ? "checkbox" : "button"}
-        accessibilityLabel={picking ? name : `${name} 재생`}
+        accessibilityLabel={picking ? name : t("{name} 재생", { name })}
         aria-checked={picked ?? undefined}
       >
         <View style={[styles.art, { height }]}>
@@ -56,15 +63,16 @@ export const MediaCard = memo(function MediaCard({ item, width, picked, onOpen, 
           ) : null}
         </View>
       </Jelly>
-      <CardTitle title={name} onPress={press} onMenu={picking ? undefined : (x, y) => onMenu(item, x, y)} />
-      <Text style={styles.meta} numberOfLines={1}>
-        {[video ? "영상" : "음원", item.bytes > 0 ? formatBytes(item.bytes) : "", timeAgo(item.openedAt)].filter(Boolean).join(" · ")}
+      <CardTitle title={name} onPress={press} onLongPress={hold} onMenu={picking ? undefined : (x, y) => onMenu(item, x, y)} />
+      <Text style={styles.meta} numberOfLines={1} onPress={press} onLongPress={hold}>
+        {[video ? t("영상") : t("음원"), item.bytes > 0 ? formatBytes(item.bytes) : "", timeAgo(item.openedAt)].filter(Boolean).join(" · ")}
       </Text>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
+  held: { opacity: 0.3 },
   art: { alignItems: "center", justifyContent: "center", borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.surface },
   length: { position: "absolute", right: 8, bottom: 8, paddingHorizontal: 6, borderRadius: 6, backgroundColor: "rgba(11,11,12,0.72)" },
   lengthText: { color: colors.text, fontSize: 11, lineHeight: 18, fontWeight: "600", fontVariant: ["tabular-nums"] },

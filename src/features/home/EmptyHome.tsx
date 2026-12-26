@@ -3,6 +3,7 @@ import { EmptyPage } from "@/components/EmptyPage";
 import { radius } from "@/lib/theme";
 import type { Preview } from "@/model/choreoShelf";
 import { DANCER_COLORS } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import { PREVIEW_ASPECT, StagePreview } from "./StagePreview";
 
 /** 두 줄에서 V 로: 이 앱이 무엇을 만드는지 보여 주는 그림 */
@@ -24,11 +25,11 @@ type Props = { busy: boolean; onCreate: () => void; onImport: () => void };
 export function EmptyHome({ busy, onCreate, onImport }: Props) {
   return (
     <EmptyPage
-      title="아직 만든 대형이 없어요"
+      title={t("아직 만든 대형이 없어요")}
       busy={busy}
       actions={[
-        { text: "새 대형", onPress: onCreate },
-        { text: "파일에서 가져오기", onPress: onImport },
+        { text: t("새 대형"), onPress: onCreate },
+        { text: t("파일에서 가져오기"), onPress: onImport },
       ]}
       art={(width) => (
         <View style={[styles.stage, { width }]}>

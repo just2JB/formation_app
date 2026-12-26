@@ -4,6 +4,7 @@ import type { Texture } from "three";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { usePan } from "@/lib/hooks/usePan";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { useFlash, type Flash } from "../stage/useStageFrame";
 import type { AtlasMap } from "./crowd";
 import { GLSurface } from "./GLSurface";
@@ -159,7 +160,7 @@ const Formation3D = memo(function Formation3D(props: Formation3DProps) {
   if (failed) {
     return (
       <View style={[styles.wrap, styles.center]}>
-        <Text style={styles.fail}>이 기기에서는 3D 보기를 쓸 수 없어요</Text>
+        <Text style={styles.fail}>{t("이 기기에서는 3D 보기를 쓸 수 없어요")}</Text>
       </View>
     );
   }
@@ -169,7 +170,7 @@ const Formation3D = memo(function Formation3D(props: Formation3DProps) {
       {surface > 0 && made !== wanted ? <TextAtlas key={wanted} labels={labels} numbers={numbers} onReady={onAtlas} /> : null}
       <View
         style={[StyleSheet.absoluteFill, WEB_NO_SELECT]}
-        accessibilityLabel="3D 무대"
+        accessibilityLabel={t("3D 무대")}
         {...pan}
         {...(Platform.OS === "web" ? ({ onWheel } as object) : null)}
       />

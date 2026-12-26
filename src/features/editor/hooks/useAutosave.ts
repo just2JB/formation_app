@@ -3,21 +3,22 @@ import { AppState } from "react-native";
 import { SaveError, type SaveFailure } from "@/lib/cloud/saveError";
 import { useLatest } from "@/lib/hooks/useLatest";
 import { willRetry } from "@/model/cloudDraft";
+import { k, type Words } from "@/model/i18n";
 
 export type SaveState = "saved" | "dirty" | "saving" | SaveFailure;
 
-export const SAVE_LABEL: Record<SaveState, string> = {
-  saved: "저장됨",
-  dirty: "저장 전",
-  saving: "저장 중…",
-  error: "저장 못 함",
+export const SAVE_LABEL: Record<SaveState, Words> = {
+  saved: k("저장됨"),
+  dirty: k("저장 전"),
+  saving: k("저장 중…"),
+  error: k("저장 못 함"),
   // 클라우드 대형에서만
-  offline: "기기에만 저장됨",
-  signin: "로그인 필요",
-  conflict: "다른 사람이 수정함",
-  denied: "편집 권한 없음",
-  gone: "지워진 대형",
-  invalid: "저장 못 함",
+  offline: k("기기에만 저장됨"),
+  signin: k("로그인 필요"),
+  conflict: k("다른 사람이 수정함"),
+  denied: k("편집 권한 없음"),
+  gone: k("지워진 대형"),
+  invalid: k("저장 못 함"),
 };
 
 /** 저장이 막힌 상태인지 (표시를 띄운다) */

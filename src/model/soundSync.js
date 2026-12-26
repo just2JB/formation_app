@@ -5,6 +5,8 @@
  * 그래서 무엇을 듣든 같은 만큼 옮겨지고, 곡이 잘리지도 않는다.
  */
 
+import { t } from "./i18n.js";
+
 /** 옮길 수 있는 만큼 · 한 칸 (ms) */
 export const SYNC_MAX_MS = 500;
 export const SYNC_STEP_MS = 10;
@@ -19,12 +21,14 @@ export function cleanSync(raw) {
 
 /** "0초" · "0.15초 빠르게" · "0.05초 느리게" */
 export function syncText(ms) {
-  return ms ? `${(Math.abs(ms) / 1000).toFixed(2)}초 ${ms > 0 ? "빠르게" : "느리게"}` : "0초";
+  const n = (Math.abs(ms) / 1000).toFixed(2);
+  if (!ms) return t("{n}초", { n: 0 });
+  return ms > 0 ? t("{n}초 빠르게", { n }) : t("{n}초 느리게", { n });
 }
 
 /** 타일에 적는 짧은 값: "0초" · "+0.15초" · "−0.05초" */
 export function syncMark(ms) {
-  return ms ? `${ms > 0 ? "+" : "−"}${(Math.abs(ms) / 1000).toFixed(2)}초` : "0초";
+  return t("{n}초", { n: ms ? `${ms > 0 ? "+" : "−"}${(Math.abs(ms) / 1000).toFixed(2)}` : 0 });
 }
 
 /**

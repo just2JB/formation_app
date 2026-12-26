@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
+import { t } from "@/model/i18n";
 import { cleanVideo, videoUsedElsewhere } from "@/model/stageVideo";
 import { dropFile, keepMedia, mediaExt, newMediaName, pickMediaFile, pickVideoFromPhotos, type MediaSource } from "../media/pickMedia";
 import { videoAspect } from "../media/videoShot";
@@ -61,7 +62,7 @@ export async function copyStageVideo(from: string, to: string): Promise<void> {
 
 /** 영상을 골라 앱 저장소에 넣는다. onKeep: 다 골라서 넣기 시작할 때 (오래 걸릴 수 있다) */
 export async function pickStageVideo(from: MediaSource, onKeep: () => void): Promise<StageVideo | null> {
-  const picked = await (from === "photos" ? pickVideoFromPhotos() : pickMediaFile(["video/*"], "영상"));
+  const picked = await (from === "photos" ? pickVideoFromPhotos() : pickMediaFile(["video/*"], t("영상")));
   if (!picked) return null;
   onKeep();
   const uri = isWeb ? picked.uri : (await keepMedia(picked.uri, videoDir(), newMediaName("video", mediaExt(picked.name, picked.uri) ?? "mp4"))).uri;

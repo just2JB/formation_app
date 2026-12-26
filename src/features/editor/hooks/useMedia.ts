@@ -5,6 +5,7 @@ import { useEvent } from "@/lib/hooks/useEvent";
 import type { MediaSource } from "@/lib/media/pickMedia";
 import { deleteLocalAudioFile, pickLocalAudio, soundFromVideo } from "@/lib/storage/localAudio";
 import type { StageVideo } from "@/lib/storage/localVideo";
+import { t } from "@/model/i18n";
 import { videoSoundOn } from "@/model/stageVideo";
 import { SoundError } from "@/model/videoSound";
 import { shareFile } from "../export/exportFile";
@@ -16,11 +17,11 @@ import type { LinkedTrack } from "./useLinkedAudio";
 function tellNoSound(error: unknown, quiet = false) {
   const reason = error instanceof SoundError ? error.reason : null;
   if (reason === "none") {
-    if (!quiet) tell("소리가 없는 영상이에요", "소리가 있는 영상이나 음원 파일을 골라 주세요.");
+    if (!quiet) tell(t("소리가 없는 영상이에요"), t("소리가 있는 영상이나 음원 파일을 골라 주세요."));
   } else if (reason === "format") {
-    tell("이 영상에서는 음원을 떼지 못해요", "mp4 · mov 영상이나 음원 파일을 골라 주세요.");
+    tell(t("이 영상에서는 음원을 떼지 못해요"), t("mp4 · mov 영상이나 음원 파일을 골라 주세요."));
   } else {
-    tell("영상에서 음원을 떼지 못했어요", "저장 공간이 넉넉한지 확인한 뒤 다시 해 주세요.");
+    tell(t("영상에서 음원을 떼지 못했어요"), t("저장 공간이 넉넉한지 확인한 뒤 다시 해 주세요."));
   }
 }
 
@@ -69,7 +70,7 @@ export function useMedia({ audio, stageVideo, play, canEdit, clicksOnly, askSour
       if (picked) link(picked);
     } catch (error) {
       if (error instanceof SoundError) tellNoSound(error);
-      else tell("음원을 불러오지 못했어요");
+      else tell(t("음원을 불러오지 못했어요"));
     } finally {
       setTakingSound(false);
     }
@@ -81,9 +82,9 @@ export function useMedia({ audio, stageVideo, play, canEdit, clicksOnly, askSour
   const shareAudio = useEvent(async () => {
     if (!audio.uri) return;
     try {
-      await shareFile(audio.uri, audio.name ?? "음원");
+      await shareFile(audio.uri, audio.name ?? t("음원"));
     } catch {
-      tell("음원을 보내지 못했어요.");
+      tell(t("음원을 보내지 못했어요."));
     }
   });
 
@@ -109,10 +110,10 @@ export function useMedia({ audio, stageVideo, play, canEdit, clicksOnly, askSour
     if (!from || audioBusy) return;
     const take = () => void takeSound(from);
     // 클라우드 대형의 음원은 서버에 올라간다: 영상 소리를 묻지 않고 올리지 않는다
-    const upload = onDevice ? "" : "떼어 낸 소리는 클라우드에 올라가고, 영상은 이 기기에만 있어요.";
+    const upload = onDevice ? "" : t("떼어 낸 소리는 클라우드에 올라가고, 영상은 이 기기에만 있어요.");
     if (audio.name) {
-      confirmAsk("음원을 바꿀까요?", `지금 연결된 음원 대신 이 영상의 소리를 써요.${upload && ` ${upload}`}`, "바꾸기", take);
-    } else if (upload) confirmAsk("영상 소리를 음원으로 쓸까요?", upload, "음원으로 쓰기", take);
+      confirmAsk(t("음원을 바꿀까요?"), [t("지금 연결된 음원 대신 이 영상의 소리를 써요."), upload].filter(Boolean).join(" "), t("바꾸기"), take);
+    } else if (upload) confirmAsk(t("영상 소리를 음원으로 쓸까요?"), upload, t("음원으로 쓰기"), take);
     else take();
   });
   const addVideo = useEvent(async (from: MediaSource) => {
@@ -142,8 +143,8 @@ export function useMedia({ audio, stageVideo, play, canEdit, clicksOnly, askSour
     () => ({
       shown: videoShown,
       busy: addingVideo,
-      text: addingVideo ? "넣는 중…" : videoShown ? "켜짐" : hidden ? "숨김" : "불러오기",
-      label: addingVideo ? "영상 넣는 중" : videoShown ? "영상 숨기기" : hidden ? "영상 보기" : "영상 불러오기",
+      text: addingVideo ? t("넣는 중…") : videoShown ? t("켜짐") : hidden ? t("숨김") : t("불러오기"),
+      label: addingVideo ? t("영상 넣는 중") : videoShown ? t("영상 숨기기") : hidden ? t("영상 보기") : t("영상 불러오기"),
     }),
     [videoShown, addingVideo, hidden],
   );
@@ -152,11 +153,11 @@ export function useMedia({ audio, stageVideo, play, canEdit, clicksOnly, askSour
   const videoHeard = video && videoShown && videoSoundOn(video, false) && !clicksOnly;
   /** 음원을 떼거나 올리거나 받는 중이면 그 상태 */
   const progress = takingSound
-    ? "음원 떼는 중…"
+    ? t("음원 떼는 중…")
     : audio.sending != null
-      ? `올리는 중 ${Math.round(audio.sending * 100)}%`
+      ? t("올리는 중 {n}%", { n: Math.round(audio.sending * 100) })
       : audio.loading
-        ? "음원 받는 중…"
+        ? t("음원 받는 중…")
         : null;
   return {
     audioBusy,
@@ -166,20 +167,20 @@ export function useMedia({ audio, stageVideo, play, canEdit, clicksOnly, askSour
     text:
       progress ??
       (failed
-        ? "음원을 불러오지 못했어요"
+        ? t("음원을 불러오지 못했어요")
         : play.waiting && play.audioState === "loading"
-          ? "불러오는 중…"
-          : (audio.name ?? "음원 · 옵션")),
+          ? t("불러오는 중…")
+          : (audio.name ?? t("음원 · 옵션"))),
     /** PC/패드 재생 모드의 재생 줄 아래 안내 (음원이 잘 나오면 없다) */
     note: audio.loading
-      ? "음원 받는 중"
+      ? t("음원 받는 중")
       : failed
-        ? "음원을 불러오지 못했어요"
+        ? t("음원을 불러오지 못했어요")
         : audio.uri
           ? null
           : videoHeard
-            ? "영상 소리로 재생"
-            : "음원 없음",
+            ? t("영상 소리로 재생")
+            : t("음원 없음"),
     pickAudio,
     removeAudio,
     shareAudio,

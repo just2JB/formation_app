@@ -3,7 +3,7 @@ import Svg from "react-native-svg";
 import { PopMenu } from "@/components/PopMenu";
 import { TextPrompt } from "@/components/TextPrompt";
 import { trashNote } from "@/lib/cloud/cloudCopy";
-import { confirmAsk } from "@/lib/dialogs";
+import { confirmRemove } from "@/lib/dialogs";
 import { colors, radius } from "@/lib/theme";
 import {
   TITLE_MAX,
@@ -14,6 +14,7 @@ import {
   setMarks,
   setNote,
 } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { ChoreoDoc } from "@/model/types";
 import { EditorSheet } from "./EditorSheet";
 import type { EditorState } from "./hooks/useEditor";
@@ -39,7 +40,7 @@ export function EditorModals({ editor }: { editor: EditorState }) {
   const { card, preset, stageMenu } = shown;
   const carded = card ? doc.formations[card.index] : null;
   const deleteNote = save.deviceBackups
-    ? "저장한 버전까지 모두 지워지고 되살릴 수 없어요."
+    ? t("저장한 버전까지 모두 지워지고 되살릴 수 없어요.")
     : trashNote(editor.stageVideo.video != null);
   const noted = shown.note ? doc.formations.findIndex((f) => f.id === shown.note) : -1;
 
@@ -70,7 +71,7 @@ export function EditorModals({ editor }: { editor: EditorState }) {
       ) : null}
 
       {shown.dancers ? (
-        <EditorSheet title="인원" count={doc.dancers.length} tall onClose={() => close("dancers")}>
+        <EditorSheet title={t("인원")} count={doc.dancers.length} tall onClose={() => close("dancers")}>
           <DancerPanel
             doc={doc}
             selectedIds={selection.ids}
@@ -90,7 +91,7 @@ export function EditorModals({ editor }: { editor: EditorState }) {
       ) : null}
 
       {shown.stage ? (
-        <EditorSheet title="무대 설정" onClose={() => close("stage")}>
+        <EditorSheet title={t("무대 설정")} onClose={() => close("stage")}>
           <StageSettings
             stage={doc.stage}
             flipped={view.flipped}
@@ -101,12 +102,12 @@ export function EditorModals({ editor }: { editor: EditorState }) {
               startMarking();
             }}
             onClearMarks={() =>
-              confirmAsk("마킹 · 사물 모두 지우기", `${doc.stage.marks?.length ?? 0}개를 모두 지울까요?`, "지우기", () =>
+              confirmRemove(t("마킹 · 사물 모두 지우기"), t("{n}개를 모두 지울까요?", { n: doc.stage.marks?.length ?? 0 }), t("지우기"), () =>
                 commit(setMarks(doc, [])),
               )
             }
             onDelete={() =>
-              confirmAsk("이 대형 전체 삭제", deleteNote, "삭제", () => {
+              confirmRemove(t("이 대형 전체 삭제"), deleteNote, t("삭제"), () => {
                 close("stage");
                 void save.removeDoc();
               })
@@ -142,7 +143,7 @@ export function EditorModals({ editor }: { editor: EditorState }) {
       ) : null}
 
       {shown.backups ? (
-        <EditorSheet title="백업 · 되돌리기" side="right" onClose={() => close("backups")}>
+        <EditorSheet title={t("백업 · 되돌리기")} side="right" onClose={() => close("backups")}>
           {save.notice.stuck ? <SaveAlert notice={save.notice} /> : null}
           {save.deviceBackups ? (
             <BackupPanel source={save.deviceBackups} flushSave={save.flush} />
@@ -157,7 +158,7 @@ export function EditorModals({ editor }: { editor: EditorState }) {
         <PopMenu
           x={stageMenu.x}
           y={stageMenu.y}
-          label="무대 메뉴"
+          label={t("무대 메뉴")}
           onClose={() => close("stageMenu")}
           items={[
             {
@@ -167,22 +168,22 @@ export function EditorModals({ editor }: { editor: EditorState }) {
                   <MarkGlyph {...marks.tool} strokeWidth={0.07} fit={0.44} />
                 </Svg>
               ),
-              label: markObject(marks.tool) ? `여기에 ${markObject(marks.tool)!.label} 놓기` : "여기에 마킹",
+              label: markObject(marks.tool) ? t("여기에 {label} 놓기", { label: t(markObject(marks.tool)!.label) }) : t("여기에 마킹"),
               disabled: marks.full,
               onPress: () => marks.place(stageMenu.point),
             },
-            { key: "marks", icon: "brush-outline", label: "마킹 · 사물 편집", onPress: startMarking },
+            { key: "marks", icon: "brush-outline", label: t("마킹 · 사물 편집"), onPress: startMarking },
             ...(moves.canPaste
-              ? [{ key: "paste", icon: "clipboard-outline" as const, label: "위치 붙여넣기", onPress: moves.paste }]
+              ? [{ key: "paste", icon: "clipboard-outline" as const, label: t("위치 붙여넣기"), onPress: moves.paste }]
               : []),
             {
               key: "all",
               icon: "checkmark-done-outline",
-              label: "모두 선택",
+              label: t("모두 선택"),
               disabled: doc.dancers.length === 0,
               onPress: () => selection.set(doc.dancers.map((d) => d.id)),
             },
-            { key: "stage", icon: "resize-outline", label: "무대 설정", onPress: () => open("stage") },
+            { key: "stage", icon: "resize-outline", label: t("무대 설정"), onPress: () => open("stage") },
           ]}
         />
       ) : null}
@@ -226,11 +227,11 @@ type DocPromptProps = {
 function promptOf(prompt: Prompt, doc: ChoreoDoc) {
   switch (prompt.kind) {
     case "title":
-      return { title: "대형 이름", initial: doc.title, maxLength: TITLE_MAX };
+      return { title: t("대형 이름#문서"), initial: doc.title, maxLength: TITLE_MAX };
     case "hold":
-      return { title: "이 대형 길이 (초)", initial: String((doc.formations[prompt.index]?.holdMs ?? 0) / 1000), maxLength: 6 };
+      return { title: t("이 대형 길이 (초)"), initial: String((doc.formations[prompt.index]?.holdMs ?? 0) / 1000), maxLength: 6 };
     case "addDancer":
-      return { title: "인원 추가 (쉼표로 여러 명)", initial: "", maxLength: 400 };
+      return { title: t("인원 추가 (쉼표로 여러 명)"), initial: "", maxLength: 400 };
   }
 }
 
@@ -239,8 +240,10 @@ function DocPrompt({ prompt, doc, onTitle, onHold, onAddDancers, onClose }: DocP
     onClose();
     const text = value.trim();
     if (!text) return;
-    if (prompt.kind === "title") onTitle(text.slice(0, TITLE_MAX));
-    else if (prompt.kind === "addDancer") onAddDancers(text);
+    if (prompt.kind === "title") {
+      const title = text.slice(0, TITLE_MAX);
+      if (title !== doc.title) onTitle(title);
+    } else if (prompt.kind === "addDancer") onAddDancers(text);
     else {
       const sec = Number(text.replace(",", "."));
       if (Number.isFinite(sec) && sec > 0) onHold(prompt.index, sec);

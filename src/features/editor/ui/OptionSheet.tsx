@@ -6,6 +6,7 @@ import { useAppear } from "@/lib/hooks/useAppear";
 import { useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 
 type Props = {
   title: string;
@@ -60,7 +61,7 @@ export function OptionSheet({ title, onClose, dropTop, above, children }: Props)
         style={[styles.host, !pop && styles.scrim]}
         onLayout={above ? (e) => setHost({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }) : undefined}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="닫기" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("닫기")} />
         <Animated.View style={panel} accessibilityViewIsModal accessibilityLabel={title}>
           {pop || land ? null : <View style={styles.handle} />}
           <ScrollView

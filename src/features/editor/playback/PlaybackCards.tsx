@@ -4,6 +4,7 @@ import { Slider } from "@/components/Slider";
 import { colors } from "@/lib/theme";
 import { shownCountIn } from "@/model/countIn";
 import { RATE_MAX, RATE_MIN, RATE_PRESETS, RATE_STEP, clampRate, formatRate, formatTime } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import { syncMark } from "@/model/soundSync";
 import { useBpmNow } from "../beat/useBpmNow";
 import type { EditorState } from "../hooks/useEditor";
@@ -32,11 +33,11 @@ export function PlaybackCards({ editor, onOpenBeat }: { editor: EditorState; onO
 
   return (
     <>
-      <OptionCard title="재생 옵션">
+      <OptionCard title={t("재생 옵션")}>
         <OptionTiles>
           <OptionTile
             icon="speedometer-outline"
-            label="배속"
+            label={t("배속")}
             value={formatRate(rate)}
             active={rate !== 1}
             open={detail === "rate"}
@@ -44,8 +45,8 @@ export function PlaybackCards({ editor, onOpenBeat }: { editor: EditorState; onO
           />
           <OptionTile
             icon="repeat"
-            label="구간 반복"
-            value={loop.on ? "켜짐" : isLoopReady(transport) ? "꺼짐" : "설정"}
+            label={t("구간 반복")}
+            value={loop.on ? t("켜짐") : isLoopReady(transport) ? t("꺼짐") : t("설정#하기")}
             active={loop.on}
             tone={colors.loop}
             open={detail === "loop"}
@@ -53,7 +54,7 @@ export function PlaybackCards({ editor, onOpenBeat }: { editor: EditorState; onO
           />
           <OptionTile
             icon="stopwatch-outline"
-            label="시작 카운트"
+            label={t("시작 카운트")}
             value={count.text}
             active={count.on}
             open={detail === "count"}
@@ -61,14 +62,14 @@ export function PlaybackCards({ editor, onOpenBeat }: { editor: EditorState; onO
           />
           <OptionTile
             icon="pulse-outline"
-            label="박자 카운트"
-            value={beat.enabled ? (bpmNow != null ? String(bpmNow) : "켜짐") : "꺼짐"}
+            label={t("박자 카운트")}
+            value={beat.enabled ? (bpmNow != null ? String(bpmNow) : t("켜짐")) : t("꺼짐")}
             active={beat.enabled}
             onPress={onOpenBeat}
           />
           <OptionTile
             icon="headset-outline"
-            label="소리 싱크"
+            label={t("소리 싱크")}
             value={syncMark(soundSync)}
             active={soundSync !== 0}
             open={detail === "sync"}
@@ -96,13 +97,13 @@ export function PlaybackCards({ editor, onOpenBeat }: { editor: EditorState; onO
 /** −/+ · 슬라이더 · 빠른 선택 (웹 .fmRate) */
 function RateDetail({ rate, onRate }: { rate: number; onRate: (next: number) => void }) {
   return (
-    <OptionDetail title="배속" right={<Text style={styles.value}>{formatRate(rate)}</Text>}>
+    <OptionDetail title={t("배속")} right={<Text style={styles.value}>{formatRate(rate)}</Text>}>
       <View style={styles.row}>
-        <IconButton icon="remove" label="느리게" disabled={rate <= RATE_MIN} onPress={() => onRate(clampRate(rate - RATE_STEP))} />
-        <Slider style={{ flex: 1 }} value={rate} onChange={onRate} min={RATE_MIN} max={RATE_MAX} step={RATE_STEP} label="배속" />
-        <IconButton icon="add" label="빠르게" disabled={rate >= RATE_MAX} onPress={() => onRate(clampRate(rate + RATE_STEP))} />
+        <IconButton icon="remove" label={t("느리게")} disabled={rate <= RATE_MIN} onPress={() => onRate(clampRate(rate - RATE_STEP))} />
+        <Slider style={{ flex: 1 }} value={rate} onChange={onRate} min={RATE_MIN} max={RATE_MAX} step={RATE_STEP} label={t("배속")} />
+        <IconButton icon="add" label={t("빠르게")} disabled={rate >= RATE_MAX} onPress={() => onRate(clampRate(rate + RATE_STEP))} />
       </View>
-      <ChoiceChips label="배속 고르기" options={RATE_PRESETS} value={rate} format={formatRate} onChange={onRate} />
+      <ChoiceChips label={t("배속 고르기")} options={RATE_PRESETS} value={rate} format={formatRate} onChange={onRate} />
     </OptionDetail>
   );
 }
@@ -115,13 +116,13 @@ function LoopDetail({ play }: { play: Transport }) {
   const { loop, setLoopPoint, setLoopOn, clearLoop } = play;
   return (
     <OptionDetail
-      title="구간 반복"
-      right={<PillSwitch label="구간 반복" bare value={loop.on} disabled={!isLoopReady(play)} tone={colors.loop} onChange={setLoopOn} />}
+      title={t("구간 반복")}
+      right={<PillSwitch label={t("구간 반복")} bare value={loop.on} disabled={!isLoopReady(play)} tone={colors.loop} onChange={setLoopOn} />}
     >
       <View style={styles.row}>
-        <LoopPoint label="시작" ms={loop.start} onPress={() => setLoopPoint("start")} />
-        <LoopPoint label="끝" ms={loop.end} onPress={() => setLoopPoint("end")} />
-        {loop.start != null || loop.end != null ? <IconButton icon="close" label="반복 구간 지우기" onPress={clearLoop} /> : null}
+        <LoopPoint label={t("시작")} ms={loop.start} onPress={() => setLoopPoint("start")} />
+        <LoopPoint label={t("끝")} ms={loop.end} onPress={() => setLoopPoint("end")} />
+        {loop.start != null || loop.end != null ? <IconButton icon="close" label={t("반복 구간 지우기")} onPress={clearLoop} /> : null}
       </View>
     </OptionDetail>
   );
@@ -133,10 +134,10 @@ function LoopPoint({ label, ms, onPress }: { label: string; ms: number | null; o
       style={({ pressed }) => [styles.loopPoint, pressed && styles.pressed]}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`반복 ${label} 찍기`}
+      accessibilityLabel={t("반복 {label} 찍기", { label })}
     >
       <Text style={styles.loopLabel}>{label}</Text>
-      <Text style={ms != null ? styles.value : styles.loopLabel}>{ms != null ? formatTime(ms) : "지금 위치로"}</Text>
+      <Text style={ms != null ? styles.value : styles.loopLabel}>{ms != null ? formatTime(ms) : t("지금 위치로")}</Text>
     </Pressable>
   );
 }

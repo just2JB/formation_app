@@ -3,12 +3,13 @@
  * 기본값(0)은 넣지 않는다 */
 
 import { clampToStage } from "./stageShape.js";
+import { k } from "../i18n.js";
 
 export const LEVELS = [
-  { value: 0, label: "서기" },
-  { value: 1, label: "숙이기" },
-  { value: 2, label: "앉기" },
-  { value: 3, label: "눕기" },
+  { value: 0, label: k("서기") },
+  { value: 1, label: k("숙이기") },
+  { value: 2, label: k("앉기") },
+  { value: 3, label: k("눕기") },
 ];
 
 /** 위치에 붙은 방향 · 높이만 */

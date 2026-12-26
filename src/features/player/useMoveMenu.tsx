@@ -4,6 +4,7 @@ import { TextPrompt } from "@/components/TextPrompt";
 import { useJob } from "@/lib/hooks/useJob";
 import { addPlayerFolder, usePlayerFolders, type PlayerFolder } from "@/lib/storage/playerFolders";
 import { movePlayerItems, type PlayerItem } from "@/lib/storage/playerShelf";
+import { t } from "@/model/i18n";
 import { FOLDER_NAME_MAX } from "@/model/playerFolder";
 
 const NONE: PlayerFolder[] = [];
@@ -26,7 +27,7 @@ export function useMoveMenu(onMoved?: () => void) {
         folder,
       );
       onMoved?.();
-    }, "옮기지 못했어요.");
+    }, t("옮기지 못했어요."));
 
   const element = (
     <>
@@ -35,13 +36,13 @@ export function useMoveMenu(onMoved?: () => void) {
           jelly
           x={menu.x}
           y={menu.y}
-          label="옮길 폴더"
-          title={menu.items.length > 1 ? `파일 ${menu.items.length}개` : menu.items[0].name}
+          label={t("옮길 폴더")}
+          title={menu.items.length > 1 ? t("파일 {n}개", { n: menu.items.length }) : menu.items[0].name}
           onClose={() => setMenu(null)}
           items={[
-            { key: "new", icon: "add", label: "새 폴더", onPress: () => setNaming(menu.items) },
+            { key: "new", icon: "add", label: t("새 폴더"), onPress: () => setNaming(menu.items) },
             ...(menu.items.some((item) => folders.some((one) => one.id === item.folder))
-              ? [{ key: "out", icon: "return-up-back-outline" as const, label: "폴더에서 꺼내기", onPress: () => move(menu.items, null) }]
+              ? [{ key: "out", icon: "return-up-back-outline" as const, label: t("폴더에서 꺼내기"), onPress: () => move(menu.items, null) }]
               : []),
             ...folders.map(({ id, name }) => ({
               key: id,
@@ -55,8 +56,8 @@ export function useMoveMenu(onMoved?: () => void) {
       ) : null}
       {naming ? (
         <TextPrompt
-          title="새 폴더"
-          placeholder="폴더 이름"
+          title={t("새 폴더")}
+          placeholder={t("폴더 이름")}
           maxLength={FOLDER_NAME_MAX}
           onCancel={() => setNaming(null)}
           onSubmit={(name) => {
@@ -67,5 +68,6 @@ export function useMoveMenu(onMoved?: () => void) {
       ) : null}
     </>
   );
-  return { open, shown: menu != null || naming != null, element };
+  /** moveTo: 메뉴 없이 바로 옮긴다 · makeFor: 새 폴더의 이름을 묻고 거기로 옮긴다 */
+  return { open, moveTo: move, makeFor: setNaming, shown: menu != null || naming != null, element };
 }

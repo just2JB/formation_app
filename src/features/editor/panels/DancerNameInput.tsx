@@ -4,6 +4,7 @@ import { useEvent } from "@/lib/hooks/useEvent";
 import { useSteadyInput } from "@/lib/hooks/useSteadyInput";
 import { colors } from "@/lib/theme";
 import { NAME_MAX } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { Dancer } from "@/model/types";
 
 type Props = {
@@ -71,7 +72,7 @@ export function DancerNameInput({ dancer, onRename, flushers, autoFocus, onDone 
       onSubmitEditing={() => Keyboard.dismiss()}
       returnKeyType="done"
       selectTextOnFocus
-      accessibilityLabel={`${dancer.name} 이름`}
+      accessibilityLabel={t("{name} 이름", { name: dancer.name })}
       placeholderTextColor={colors.textMuted}
       style={[styles.input, steady, focused && styles.focused]}
     />

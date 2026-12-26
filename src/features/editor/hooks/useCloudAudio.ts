@@ -6,6 +6,7 @@ import { attachAudio, whileEditing } from "@/lib/cloud/cloudCopy";
 import { tell } from "@/lib/dialogs";
 import { useLatest } from "@/lib/hooks/useLatest";
 import { deleteLocalAudioFile } from "@/lib/storage/localAudio";
+import { t } from "@/model/i18n";
 
 type Picked = { uri: string; name: string };
 
@@ -105,7 +106,7 @@ export function useCloudAudio({ choreoId, enabled, owner, assetId, onAttach }: O
           await attachAudio(owner, choreoId, id).catch(() => {});
         }
       } catch (error) {
-        if (alive.current) tell("음원을 올리지 못했어요", errorMessage(error, "잠시 뒤 다시 해 주세요."));
+        if (alive.current) tell(t("음원을 올리지 못했어요"), errorMessage(error, t("잠시 뒤 다시 해 주세요.")));
       } finally {
         busy.current = false;
         if (alive.current) setSending(null);
@@ -122,7 +123,7 @@ export function useCloudAudio({ choreoId, enabled, owner, assetId, onAttach }: O
         if (id === assetId) attachRef.current(null);
         await refreshList();
       } catch (error) {
-        tell(errorMessage(error, "음원을 지우지 못했어요."));
+        tell(errorMessage(error, t("음원을 지우지 못했어요.")));
       }
     },
     [assetId, refreshList, attachRef],
@@ -132,7 +133,7 @@ export function useCloudAudio({ choreoId, enabled, owner, assetId, onAttach }: O
   const asset = list?.assets.find((a) => a._id === assetId);
   return {
     uri: sending?.uri ?? (ready ? file!.uri : null),
-    name: sending?.name ?? (assetId ? asset?.title || asset?.originalName || "연결된 음원" : null),
+    name: sending?.name ?? (assetId ? asset?.title || asset?.originalName || t("연결된 음원") : null),
     /** 붙은 음원을 받는 중 */
     loading: Boolean(assetId) && !sending && !ready && failedId !== assetId,
     failed: Boolean(assetId) && !sending && !ready && failedId === assetId,

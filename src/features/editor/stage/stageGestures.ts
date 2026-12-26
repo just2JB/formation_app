@@ -2,7 +2,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { PanResponderCallbacks } from "react-native";
 import { isTwoPointCurve } from "@/model/formationModel";
 import type { CurveBend, XY } from "@/model/types";
-import { LONG_PRESS_MS, buzz } from "../ui/buzz";
+import { LONG_PRESS_MS, buzz } from "@/lib/buzz";
 import { anyTouch, createOwnTouches, distOf, midOf, type TouchEventLike, type TouchLike } from "../ui/ownTouches";
 import type { StageMouse } from "../ui/pointerInput";
 import { lerpPoint } from "./geometry";

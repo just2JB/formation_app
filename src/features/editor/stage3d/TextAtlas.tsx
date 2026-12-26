@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import Svg, { G, Text as SvgText } from "react-native-svg";
 import * as THREE from "three";
 import { textWidth } from "@/model/formationShare";
+import { t } from "@/model/i18n";
 import { LABEL_FONT, LABEL_H, NUMBER_CELL, packAtlas } from "@/model/stage3d";
 import { svgToPng } from "../export/svgToPng";
 import { atlasTexture } from "./atlasTexture";
@@ -47,7 +48,7 @@ export const TextAtlas = memo(function TextAtlas({ labels, numbers, onReady }: P
         });
       }
       onReady(texture, map);
-    })().catch((e) => console.warn("3D 글자를 만들지 못했어요", e));
+    })().catch((e) => console.warn(t("3D 글자를 만들지 못했어요"), e));
     return () => {
       alive = false;
     };

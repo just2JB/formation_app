@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { distanceMarks, markObject } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import { DEG, gridLines, stageHeights } from "@/model/stage3d";
 import type { StageMark, StageSpec, XY } from "@/model/types";
 import type { AtlasMap } from "./crowd";
@@ -145,7 +146,7 @@ function numberSpots(stage: StageSpec, shape: ReturnType<typeof stageHeights>["s
 }
 /** 글자 그림판에 넣을 무대 글자들 */
 export const stageTexts = (stage: StageSpec): string[] => [
-  "관객",
+  t("관객"),
   ...new Set(numberSpots(stage, (stageHeights(stage) as ReturnType<typeof stageHeights>).shape).map((s) => s.text)),
 ];
 

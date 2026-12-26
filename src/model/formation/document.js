@@ -6,13 +6,14 @@ import { createFormation } from "./formations.js";
 import { makeId } from "./helpers.js";
 import { MAX_DANCERS, NAME_MAX } from "./limits.js";
 import { DEFAULT_STAGE, normalizeStage } from "./stage.js";
+import { t } from "../i18n.js";
 
 /** 새 안무: 넘겨준 사람들을 줄 세운 대형 하나로 시작 */
 export function createInitialDoc(title, people = []) {
   const stage = { ...DEFAULT_STAGE };
   const dancers = people.slice(0, MAX_DANCERS).map((person, i) => ({
     id: makeId("d"),
-    name: String(person.name || `인원 ${i + 1}`).slice(0, NAME_MAX),
+    name: String(person.name || t("인원 {n}#이름", { n: i + 1 })).slice(0, NAME_MAX),
     color: DANCER_COLORS[i % DANCER_COLORS.length],
     memberId: person.memberId ?? null,
   }));

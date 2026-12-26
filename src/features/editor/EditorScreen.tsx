@@ -8,6 +8,7 @@ import { peekSummary } from "@/lib/storage/choreoShelf";
 import { colors } from "@/lib/theme";
 import { buildPreview, type ChoreoSummary } from "@/model/choreoShelf";
 import { isCloudId } from "@/model/cloudDraft";
+import { t } from "@/model/i18n";
 import { Editor } from "./Editor";
 import { BarTitle } from "./EditorHeader";
 import { useCloudOpening, useDeviceOpening, type Opening } from "./hooks/useOpening";
@@ -54,11 +55,11 @@ function Gate({ id, mode, opening, summary, onRetry, onLost }: GateProps) {
   // 이미 읽어 두었으면 그 대형으로, 아니면 목록에 보이던 것으로. 여는 사이에 그림이 바뀌지 않게 처음 것을 쓴다
   const [preview] = useState(() => (opened ? buildPreview(opened.doc) : (summary?.preview ?? null)));
   if (opening.phase === "signin") {
-    return <ProblemView text="로그인이 필요한 대형이에요" button="로그인" onPress={() => router.push("/login")} />;
+    return <ProblemView text={t("로그인이 필요한 대형이에요")} button={t("로그인")} onPress={() => router.push("/login")} />;
   }
   if (opening.phase === "error") {
     const { problem, again } = opening;
-    return <ProblemView text={problem} button={again ? "다시 불러오기" : "목록으로"} onPress={again ? onRetry : leave} />;
+    return <ProblemView text={problem} button={again ? t("다시 불러오기") : t("목록으로")} onPress={again ? onRetry : leave} />;
   }
   const drawn = opened != null && settled;
   return (

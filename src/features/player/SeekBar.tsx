@@ -3,6 +3,7 @@ import { Animated, Easing, Platform, StyleSheet, Text, View, type GestureRespond
 import { useTicker } from "@/lib/hooks/useTicker";
 import { colors } from "@/lib/theme";
 import { formatClock } from "@/model/format";
+import { t } from "@/model/i18n";
 import { TICK_MS } from "@/model/mediaEngine";
 import type { Ticker } from "@/model/ticker";
 import type { MediaPlayer } from "./useMediaPlayer";
@@ -93,7 +94,7 @@ export function SeekBar({ media, waveHeight = 0, wave = null }: Props) {
       onResponderTerminate={end}
       accessible
       accessibilityRole="adjustable"
-      accessibilityLabel="재생 위치"
+      accessibilityLabel={t("재생 위치")}
       accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
       onAccessibilityAction={(e) => seekBy(e.nativeEvent.actionName === "increment" ? STEP_MS : -STEP_MS)}
     >
@@ -113,7 +114,7 @@ export function SeekBar({ media, waveHeight = 0, wave = null }: Props) {
         </View>
       ) : (
         <View style={[styles.track, styles.pass]}>
-          <Animated.View style={[styles.fill, { transform: [{ translateX: along(pos, -width, 0) }] }]} />
+          {width > 0 ? <Animated.View style={[styles.fill, { transform: [{ translateX: along(pos, -width, 0) }] }]} /> : null}
         </View>
       )}
       {known && loop.start != null && loop.end != null ? (

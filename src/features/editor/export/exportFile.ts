@@ -2,6 +2,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import { Asset } from "expo-media-library";
 import * as Sharing from "expo-sharing";
 import { canSaveImages } from "@/lib/media/permissions";
+import { t } from "@/model/i18n";
 
 const DIR = "yeogi-export";
 
@@ -30,7 +31,7 @@ export async function saveImages(items: PngFile[]): Promise<string | null> {
     const file = await writeFile(dir, item.name, item.base64, "base64");
     await Asset.create(file.uri);
   }
-  return items.length > 1 ? `이미지 ${items.length}장을 사진 앱에 저장했어요.` : "이미지를 사진 앱에 저장했어요.";
+  return items.length > 1 ? t("이미지 {n}장을 사진 앱에 저장했어요.", { n: items.length }) : t("이미지를 사진 앱에 저장했어요.");
 }
 
 export async function shareImage(item: PngFile): Promise<void> {

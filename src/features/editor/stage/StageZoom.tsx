@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { STAGE_ZOOM_STEP, type StageViewStore } from "./stageView";
 import { ZoomValue } from "./ZoomValue";
 
@@ -23,13 +24,13 @@ export const StageZoom = memo(function StageZoom({ view, flat = true, full = fal
     <View style={[styles.zoom, { bottom: lift }]}>
       {flat ? (
         <>
-          <Pressable style={styles.button} onPress={() => view.zoomBy(1 / STAGE_ZOOM_STEP)} accessibilityRole="button" accessibilityLabel="축소">
+          <Pressable style={styles.button} onPress={() => view.zoomBy(1 / STAGE_ZOOM_STEP)} accessibilityRole="button" accessibilityLabel={t("축소")}>
             <Ionicons name="remove" size={16} color={colors.text} />
           </Pressable>
-          <Pressable style={styles.valueBox} onPress={view.reset} accessibilityHint="무대 전체 보기">
+          <Pressable style={styles.valueBox} onPress={view.reset} accessibilityHint={t("무대 전체 보기")}>
             <ZoomValue store={view} style={styles.value} />
           </Pressable>
-          <Pressable style={styles.button} onPress={() => view.zoomBy(STAGE_ZOOM_STEP)} accessibilityRole="button" accessibilityLabel="확대">
+          <Pressable style={styles.button} onPress={() => view.zoomBy(STAGE_ZOOM_STEP)} accessibilityRole="button" accessibilityLabel={t("확대")}>
             <Ionicons name="add" size={16} color={colors.text} />
           </Pressable>
         </>
@@ -38,7 +39,7 @@ export const StageZoom = memo(function StageZoom({ view, flat = true, full = fal
         style={[styles.button, full && styles.buttonOn]}
         onPress={onFull}
         accessibilityRole="button"
-        accessibilityLabel={full ? "원래 화면으로" : "무대 전체 보기"}
+        accessibilityLabel={full ? t("원래 화면으로") : t("무대 전체 보기")}
       >
         <Ionicons name={full ? "contract-outline" : "scan-outline"} size={15} color={full ? colors.bg : colors.text} />
       </Pressable>

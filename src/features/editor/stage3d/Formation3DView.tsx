@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import type { Formation3DProps } from "./types";
 
 // three.js 는 커서 3D 보기를 켤 때만 읽는다
@@ -13,13 +14,13 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
     return { failed: true };
   }
   componentDidCatch(error: unknown) {
-    console.warn("3D 보기 오류", error);
+    console.warn(t("3D 보기 오류"), error);
   }
   render() {
     if (!this.state.failed) return <Suspense fallback={<View style={styles.box} />}>{this.props.children}</Suspense>;
     return (
       <View style={[styles.box, styles.center]} accessibilityRole="alert">
-        <Text style={styles.text}>3D 보기를 불러오지 못했어요. 3D 를 껐다가 다시 켜 주세요.</Text>
+        <Text style={styles.text}>{t("3D 보기를 불러오지 못했어요. 3D 를 껐다가 다시 켜 주세요.")}</Text>
       </View>
     );
   }

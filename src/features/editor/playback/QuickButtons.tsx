@@ -3,6 +3,7 @@ import { memo, useRef, useState, type ComponentRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
 import { formatRate } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import { ActionPill } from "../ui/ActionPill";
 
 /*
@@ -27,9 +28,9 @@ function useAnchor(onOpen: (anchor: QuickAnchor) => void) {
 /** 구간 반복 버튼 */
 export const LoopQuickButton = memo(function LoopQuickButton({ on, onOpen, pill }: { on: boolean; onOpen: OnOpen; pill?: boolean }) {
   const [anchorRef, open] = useAnchor((anchor) => onOpen("loop", anchor));
-  const a11y = `구간 반복 (${on ? "켜짐" : "꺼짐"})`;
+  const a11y = on ? t("구간 반복 (켜짐)") : t("구간 반복 (꺼짐)");
   if (pill) {
-    return <ActionPill ref={anchorRef} icon="repeat" label="구간 반복" on={on} tone={colors.loop} onPress={open} accessibilityLabel={a11y} />;
+    return <ActionPill ref={anchorRef} icon="repeat" label={t("구간 반복")} on={on} tone={colors.loop} onPress={open} accessibilityLabel={a11y} />;
   }
   return (
     <Pressable
@@ -47,7 +48,7 @@ export const LoopQuickButton = memo(function LoopQuickButton({ on, onOpen, pill 
 /** 배속 버튼 */
 export const RateQuickButton = memo(function RateQuickButton({ rate, onOpen, pill }: { rate: number; onOpen: OnOpen; pill?: boolean }) {
   const [anchorRef, open] = useAnchor((anchor) => onOpen("rate", anchor));
-  const a11y = `배속 ${formatRate(rate)}`;
+  const a11y = t("배속 {rate}", { rate: formatRate(rate) });
   if (pill) return <ActionPill ref={anchorRef} icon="speedometer-outline" label={a11y} on={rate !== 1} onPress={open} />;
   return (
     <Pressable
@@ -75,13 +76,13 @@ export const CountInButton = memo(function CountInButton({
   pill?: boolean;
 }) {
   const [anchorRef, open] = useAnchor(onOpen);
-  const a11y = `시작 카운트 설정 (${text})`;
+  const a11y = t("시작 카운트 설정 ({text})", { text });
   if (pill) {
     return (
       <ActionPill
         ref={anchorRef}
         icon="stopwatch-outline"
-        label={on ? `카운트 ${text}` : "시작 카운트"}
+        label={on ? t("카운트 {text}", { text }) : t("시작 카운트")}
         on={on}
         onPress={open}
         accessibilityLabel={a11y}
@@ -135,8 +136,8 @@ export const VolumeButton = memo(function VolumeButton({
       style={[styles.volume, { width: size, height: size }]}
       onPress={press}
       accessibilityRole="button"
-      accessibilityLabel={`볼륨 ${Math.round(volume * 100)}`}
-      accessibilityHint="두 번 누르면 음소거"
+      accessibilityLabel={t("볼륨 {n}", { n: Math.round(volume * 100) })}
+      accessibilityHint={t("두 번 누르면 음소거")}
     >
       <Ionicons
         name={volume <= 0 ? "volume-mute-outline" : volume < 0.5 ? "volume-low-outline" : "volume-high-outline"}

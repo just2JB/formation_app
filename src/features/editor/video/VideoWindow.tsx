@@ -1,5 +1,4 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { VideoPlayer } from "expo-video";
 import { memo, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { VideoPicture, type VideoPictureRef } from "@/components/VideoPicture";
@@ -7,8 +6,10 @@ import { useEvent } from "@/lib/hooks/useEvent";
 import { usePan } from "@/lib/hooks/usePan";
 import { useVideoFile } from "@/lib/media/useVideoFile";
 import { useVideoFollow } from "@/lib/media/useVideoFollow";
+import { useVideoSound } from "@/lib/media/useVideoSound";
 import type { StageVideo } from "@/lib/storage/localVideo";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { buttonRoom } from "@/model/stageVideo";
 import type { PlaybackClock } from "../playback/usePlayback";
 
@@ -56,13 +57,6 @@ const WEB_GRAB = Platform.OS === "web" ? ({ touchAction: "none", userSelect: "no
 const spread = (touches: readonly { pageX: number; pageY: number }[]) =>
   touches.length < 2 ? 0 : Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
 
-/** 소리 켜기와 겹쳐 다른 앱 소리를 잘못 끊지 않게, 섞는 방법을 먼저 정한다 */
-function tune(player: VideoPlayer, { muted, volume, withMusic }: Pick<Props, "muted" | "volume" | "withMusic">) {
-  player.audioMixingMode = withMusic || muted ? "mixWithOthers" : "auto";
-  player.muted = muted;
-  player.volume = volume;
-}
-
 /** 무대에 같이 띄우는 영상. 곡 시계만 보고 스스로 따라가므로 재생 프레임마다 다시 그리지 않는다 */
 export const VideoWindow = memo(function VideoWindow({
   video,
@@ -93,7 +87,7 @@ export const VideoWindow = memo(function VideoWindow({
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const viewRef = useRef<VideoPictureRef>(null);
 
-  useEffect(() => tune(player, { muted, volume, withMusic }), [player, muted, volume, withMusic]);
+  useVideoSound(player, state === "ready", muted ? null : volume, withMusic);
 
   const known = useEvent(onKnown);
   useEffect(() => {
@@ -200,7 +194,7 @@ export const VideoWindow = memo(function VideoWindow({
 
   const room = buttonRoom(rect.width);
   const grip = Math.min(GRIP, Math.max(GRIP_MIN, rect.height - 42));
-  const note = state === "error" ? "영상을 재생하지 못했어요.\n다른 영상을 골라 주세요." : where === "before" ? "영상 시작 전" : where === "after" ? "영상 끝" : null;
+  const note = state === "error" ? t("영상을 재생하지 못했어요.\n다른 영상을 골라 주세요.") : where === "before" ? t("영상 시작 전") : where === "after" ? t("영상 끝") : null;
 
   return (
     <View style={[styles.window, floating && styles.floating, rect, floating && WEB_GRAB]} {...body}>
@@ -220,24 +214,24 @@ export const VideoWindow = memo(function VideoWindow({
           <View style={[styles.topRow, room === 1 && styles.topRowOne]} pointerEvents="box-none">
             {room > 1 ? (
               <>
-                <RoundButton label="영상 숨기기" onPress={onHide}>
+                <RoundButton label={t("영상 숨기기")} onPress={onHide}>
                   <Ionicons name="close" size={16} color={colors.text} />
                 </RoundButton>
                 <View style={styles.fill} pointerEvents="none" />
               </>
             ) : null}
             {room > 2 ? (
-              <RoundButton label={floating ? "나눠 보기" : "띄워 보기"} onPress={press(onSwitch)}>
+              <RoundButton label={floating ? t("나눠 보기") : t("띄워 보기")} onPress={press(onSwitch)}>
                 {switchGlyph}
               </RoundButton>
             ) : null}
-            <RoundButton label="영상 메뉴" onPress={(x, y) => press(() => onMenu(x, y))()}>
+            <RoundButton label={t("영상 메뉴")} onPress={(x, y) => press(() => onMenu(x, y))()}>
               <Ionicons name="ellipsis-horizontal" size={16} color={colors.text} />
             </RoundButton>
           </View>
           {room > 1 ? (
             <View style={styles.bottomRow} pointerEvents="box-none">
-              <RoundButton label={muted ? "영상 소리 켜기" : "영상 소리 끄기"} onPress={press(onSound)}>
+              <RoundButton label={muted ? t("영상 소리 켜기") : t("영상 소리 끄기")} onPress={press(onSound)}>
                 <Ionicons name={muted ? "volume-mute" : "volume-medium"} size={15} color={colors.text} />
               </RoundButton>
             </View>
@@ -245,7 +239,7 @@ export const VideoWindow = memo(function VideoWindow({
         </View>
       ) : null}
       {floating ? (
-        <View style={[styles.corner, { width: grip, height: grip }]} {...corner} accessibilityLabel="영상 크기 조절">
+        <View style={[styles.corner, { width: grip, height: grip }]} {...corner} accessibilityLabel={t("영상 크기 조절")}>
           {controls.on ? <View style={styles.cornerMark} /> : null}
         </View>
       ) : null}

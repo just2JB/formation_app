@@ -1,6 +1,7 @@
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import { Platform } from "react-native";
+import { t } from "@/model/i18n";
 
 /** 이보다 크면 대형 파일이 아니다 (대형 200개 · 60명이 2MB 쯤) */
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -18,6 +19,6 @@ export async function pickShareFile(): Promise<string | null> {
   if (!asset) return null;
   const file = Platform.OS === "web" ? asset.file : new File(asset.uri);
   // 고르는 화면이 크기를 알려 주지 않는 앱도 있다
-  if (Math.max(asset.size ?? 0, file?.size ?? 0) > MAX_BYTES) throw new Error("대형 파일이 아니에요.");
+  if (Math.max(asset.size ?? 0, file?.size ?? 0) > MAX_BYTES) throw new Error(t("대형 파일이 아니에요."));
   return file ? file.text() : null;
 }

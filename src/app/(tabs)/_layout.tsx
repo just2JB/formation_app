@@ -6,6 +6,7 @@ import { FormationGlyph } from "@/components/FormationGlyph";
 import { TabBar } from "@/components/TabBar";
 import { useRail } from "@/lib/hooks/usePageLayout";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 
 const ICON = 24;
 const tint = (focused: boolean) => (focused ? colors.text : colors.textSub);
@@ -19,21 +20,21 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "대형",
+          title: t("대형#탭"),
           tabBarIcon: ({ focused }) => <FormationGlyph size={ICON} color={tint(focused)} />,
         }}
       />
       <Tabs.Screen
         name="player"
         options={{
-          title: "플레이어",
+          title: t("플레이어"),
           tabBarIcon: ({ focused }) => <Ionicons name={focused ? "play-circle" : "play-circle-outline"} size={ICON + 2} color={tint(focused)} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
-          title: "설정",
+          title: t("설정"),
           tabBarIcon: ({ focused }) => <Ionicons name={focused ? "settings" : "settings-outline"} size={ICON} color={tint(focused)} />,
         }}
       />

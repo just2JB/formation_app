@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { MovingTag } from "./timeline/MovingTag";
 import type { MemoButton } from "./types";
 
@@ -31,7 +32,7 @@ export const NowName = memo(function NowName({ index, count, label, moving, memo
         {moving ? <MovingTag /> : null}
       </View>
       {note ? (
-        <Pressable style={styles.memo} onPress={note.onOpen} accessibilityRole="button" accessibilityLabel="메모">
+        <Pressable style={styles.memo} onPress={note.onOpen} accessibilityRole="button" accessibilityLabel={t("메모")}>
           <Ionicons name="chatbubble-outline" size={15} color={colors.text} />
           {note.filled ? <View style={styles.dot} /> : null}
         </Pressable>

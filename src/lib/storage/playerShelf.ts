@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
 import { Platform } from "react-native";
+import { t } from "@/model/i18n";
 import { cleanPlayerItem, fileTitle } from "@/model/playerItem";
 import { isVideoFile } from "@/model/videoSound";
 import { receiveIncoming } from "../media/incomingFile";
@@ -111,7 +112,7 @@ export async function openIncoming(uri: string): Promise<PlayerItem> {
       return same;
     }
     const item = await shelve(file, { folder: null, video, from: uri });
-    if (!item) throw new Error("파일을 넣지 못했습니다");
+    if (!item) throw new Error(t("파일을 넣지 못했습니다"));
     return item;
   });
 }

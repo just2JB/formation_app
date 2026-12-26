@@ -5,6 +5,7 @@ import { useEvent } from "@/lib/hooks/useEvent";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
 import { MARK_MAX, formationTimes } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import { EditorBar } from "./EditorBar";
 import { EditorModals } from "./EditorModals";
 import { EditorPopovers } from "./EditorPopovers";
@@ -208,7 +209,7 @@ export function Editor(props: EditorProps) {
               <ViewTiles view={view} />
               <PlayerTile
                 icon="videocam-outline"
-                label="영상"
+                label={t("영상")}
                 value={media.videoButton.text}
                 on={media.videoButton.shown}
                 onPress={media.pressVideo}

@@ -1,3 +1,4 @@
+import { t } from "@/model/i18n";
 import { EmptyPlayer } from "./EmptyPlayer";
 import { MediaShelf } from "./MediaShelf";
 import { useShelf, type Shelf } from "./useShelf";
@@ -10,7 +11,7 @@ export function PlayerHome() {
   const { folders, loose } = shelf ?? NOTHING;
   return (
     <MediaShelf
-      title="플레이어"
+      title={t("플레이어")}
       folder={null}
       folders={folders}
       items={loose}

@@ -6,6 +6,7 @@ import { Slider } from "@/components/Slider";
 import { useTicker } from "@/lib/hooks/useTicker";
 import { colors } from "@/lib/theme";
 import { formatTime } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { Ticker } from "@/model/ticker";
 import { PlayIcon } from "./playback/PlayIcon";
 import { TimeText } from "./playback/TimeText";
@@ -32,7 +33,7 @@ function SecondsLeft({ time, leaveMs }: { time: Ticker; leaveMs: number }) {
   const sec = useTicker(time, (t) => Math.max(0, Math.ceil((leaveMs - t) / 1000)));
   return (
     <View style={styles.left}>
-      <Text style={styles.leftText}>{sec}초</Text>
+      <Text style={styles.leftText}>{t("{n}초", { n: sec })}</Text>
     </View>
   );
 }
@@ -86,7 +87,7 @@ type PlayProps = {
 /** 재생 위치 막대. 0.1초마다만 다시 그린다 */
 function FocusSeek({ time, endMs, onScrub }: Pick<PlayProps, "time" | "endMs" | "onScrub">) {
   const at = useTicker(time, (t) => Math.round(Math.min(t, endMs) / 100) * 100);
-  return <Slider value={at} onChange={onScrub} max={Math.max(1, endMs)} step={10} label="재생 위치" style={styles.seek} />;
+  return <Slider value={at} onChange={onScrub} max={Math.max(1, endMs)} step={10} label={t("재생 위치")} style={styles.seek} />;
 }
 
 /** 웹 FocusOverlay.jsx 아래쪽: 무대 위 재생 조절 알약 */
@@ -116,7 +117,7 @@ export function FocusPlay({
             disabled={noPrev}
             onPress={onPrev}
             accessibilityRole="button"
-            accessibilityLabel="이전 대형"
+            accessibilityLabel={t("이전 대형")}
           >
             <Ionicons name="chevron-back" size={17} color={colors.text} />
           </Pressable>
@@ -124,7 +125,7 @@ export function FocusPlay({
             style={[styles.btn, styles.btnMain]}
             onPress={onTogglePlay}
             accessibilityRole="button"
-            accessibilityLabel={playing ? "일시정지" : counting ? "카운트 취소" : "재생"}
+            accessibilityLabel={playing ? t("일시정지") : counting ? t("카운트 취소") : t("재생")}
           >
             <PlayIcon on={playing || counting} waiting={waiting} size={19} />
           </Pressable>
@@ -133,7 +134,7 @@ export function FocusPlay({
             disabled={noNext}
             onPress={onNext}
             accessibilityRole="button"
-            accessibilityLabel="다음 대형"
+            accessibilityLabel={t("다음 대형")}
           >
             <Ionicons name="chevron-forward" size={17} color={colors.text} />
           </Pressable>

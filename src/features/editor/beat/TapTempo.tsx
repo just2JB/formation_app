@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "@/lib/theme";
 import { tapTempo } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 
 type Props = {
   playing: boolean;
@@ -22,10 +23,10 @@ export function TapTempo({ playing, onToggle, onApply }: Props) {
   return (
     <View style={styles.box}>
       <Text style={styles.hint}>
-        박자에 맞춰 네 번 이상 누르기
+        {t("박자에 맞춰 네 번 이상 누르기")}
       </Text>
       <View style={styles.row}>
-        <Pressable style={styles.play} onPress={onToggle} accessibilityRole="button" accessibilityLabel={playing ? "멈추기" : "재생"}>
+        <Pressable style={styles.play} onPress={onToggle} accessibilityRole="button" accessibilityLabel={playing ? t("멈추기") : t("재생")}>
           <Ionicons name={playing ? "pause" : "play"} size={18} color={colors.text} />
         </Pressable>
         <Pressable
@@ -34,16 +35,16 @@ export function TapTempo({ playing, onToggle, onApply }: Props) {
           accessibilityRole="button"
           {...WEB_NO_DELAY}
         >
-          <Text style={styles.num}>{found ? found.bpm : taps.length || "탭"}</Text>
-          <Text style={styles.small}>{found ? "BPM" : taps.length ? "번" : "박마다"}</Text>
+          <Text style={styles.num}>{found ? found.bpm : taps.length || t("탭")}</Text>
+          <Text style={styles.small}>{found ? "BPM" : taps.length ? t("번") : t("박마다")}</Text>
         </Pressable>
       </View>
       <View style={styles.row}>
         <Pressable style={[styles.btn, !taps.length && styles.off]} disabled={!taps.length} onPress={() => setTaps([])}>
-          <Text style={styles.btnText}>다시</Text>
+          <Text style={styles.btnText}>{t("다시")}</Text>
         </Pressable>
         <Pressable style={[styles.btn, found ? styles.apply : styles.off]} disabled={!found} onPress={() => found && onApply(found.bpm)}>
-          <Text style={[styles.btnText, found && { color: colors.bg }]}>{found ? `${found.bpm} BPM 적용` : "적용"}</Text>
+          <Text style={[styles.btnText, found && { color: colors.bg }]}>{found ? t("{bpm} BPM 적용", { bpm: found.bpm }) : t("적용")}</Text>
         </Pressable>
       </View>
     </View>

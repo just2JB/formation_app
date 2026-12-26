@@ -2,6 +2,7 @@ import { memo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import type { XY } from "@/model/types";
 import type { PresetDraft } from "./usePreset";
 
@@ -26,7 +27,7 @@ const PresetThumb = memo(function PresetThumb({ spots, active }: { spots: XY[]; 
 /** 프리셋 종류와 그 배치들. pairs: 한 줄에 두 장 (좁은 폰 가로) */
 export function PresetPicker({ preset, pairs }: { preset: PresetDraft; pairs: boolean }) {
   const { catalog, category, item } = preset;
-  if (!category) return <Text style={styles.none}>참여하는 사람 없음</Text>;
+  if (!category) return <Text style={styles.none}>{t("참여하는 사람 없음")}</Text>;
   return (
     <>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.kinds}>
@@ -58,7 +59,7 @@ export function PresetPicker({ preset, pairs }: { preset: PresetDraft; pairs: bo
               accessibilityState={{ selected: on }}
             >
               <PresetThumb spots={option.spots} active={on} />
-              <Text style={[styles.name, on && styles.onText]} numberOfLines={1}>
+              <Text style={[styles.name, on && styles.onText]} numberOfLines={2}>
                 {option.presetLabel}
               </Text>
               {option.label ? (

@@ -2,6 +2,7 @@ import { memo, useMemo } from "react";
 import { Circle, G, Line, Polygon, Rect } from "react-native-svg";
 import { colors } from "@/lib/theme";
 import { distanceMarks, gridXs, gridYs, markObject, stageOutline } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { StageSpec, XY } from "@/model/types";
 import { makeCoordMap } from "./geometry";
 import { MarkGlyph } from "./MarkGlyph";
@@ -70,10 +71,13 @@ export const StageBackground = memo(function StageBackground({
     };
   }, [distPin, fx, fy, geom, stage.width]);
 
-  const sizeLabel =
-    `${stage.width} × ${stage.depth}칸` +
-    (stage.thrust ? ` · 돌출 ${stage.thrust.width}×${stage.thrust.depth}칸` : "") +
-    (mirrored ? " · 좌우 반전" : "");
+  const sizeLabel = [
+    t("{width} × {depth}칸", { width: stage.width, depth: stage.depth }),
+    stage.thrust && t("돌출 {width}×{depth}칸", { width: stage.thrust.width, depth: stage.thrust.depth }),
+    mirrored && t("좌우 반전#상태"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const topEdge = Math.min(fy(b.y0), fy(b.y1));
   const bottomEdge = Math.max(fy(b.y0), fy(b.y1));
@@ -240,7 +244,7 @@ export const StageBackground = memo(function StageBackground({
         fill={colors.textSub}
         textAnchor="middle"
       >
-        관객
+        {t("관객")}
       </StageText>
 
       {/* 무대 마킹 · 사물 */}

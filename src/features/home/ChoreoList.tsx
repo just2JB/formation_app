@@ -6,6 +6,7 @@ import { Jelly } from "@/components/Jelly";
 import { CARD_GAP, useCardGrid } from "@/lib/hooks/useCardGrid";
 import { colors, PAGE, radius } from "@/lib/theme";
 import type { ChoreoSummary } from "@/model/choreoShelf";
+import { t } from "@/model/i18n";
 import { StageCard } from "./StageCard";
 import { PREVIEW_ASPECT } from "./StagePreview";
 
@@ -87,7 +88,7 @@ export function ChoreoList<T extends ChoreoSummary>({
                 dim={busy}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel={`${section.title} 새 대형`}
+                accessibilityLabel={t("{title} 새 대형", { title: section.title })}
               >
                 <Ionicons name="add" size={20} color={colors.text} />
               </Jelly>
@@ -123,7 +124,7 @@ export function ListSkeleton({ rows = 2, title = true }: { rows?: number; title?
   return (
     <View
       style={[styles.list, pad]}
-      accessibilityLabel="목록을 받는 중"
+      accessibilityLabel={t("목록을 받는 중")}
       accessibilityState={{ busy: true }}
     >
       {title ? <View style={[styles.bone, styles.boneHead]} /> : null}

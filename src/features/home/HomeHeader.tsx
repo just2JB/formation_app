@@ -5,13 +5,14 @@ import { headerTitle, PageHeader } from "@/components/PageHeader";
 import { useGum } from "@/lib/hooks/useGum";
 import { useSquish } from "@/lib/hooks/useSquish";
 import { colors } from "@/lib/theme";
+import { k, t, type Words } from "@/model/i18n";
 
 export type HomeTab = "device" | "cloud";
 export type HomeTabs = { tab: HomeTab; onTab: (next: HomeTab) => void };
 
-const TABS: { key: HomeTab; label: string }[] = [
-  { key: "device", label: "기기" },
-  { key: "cloud", label: "클라우드" },
+const TABS: { key: HomeTab; label: Words }[] = [
+  { key: "device", label: k("기기") },
+  { key: "cloud", label: k("클라우드") },
 ];
 const GAP = 16;
 /** 고른 쪽 아래에 찍는 점. 옮길 때는 떡처럼 늘어난다 */
@@ -48,7 +49,7 @@ function Titles({ tab, onTab }: HomeTabs) {
   return (
     <View style={styles.tabs} accessibilityRole="tablist">
       {TABS.map(({ key, label }, i) => (
-        <Title key={key} label={label} on={i === index} fresh={from !== index} onPress={() => onTab(key)} onWidth={(width) => setWidths(noteWidth(i, width))} />
+        <Title key={key} label={t(label)} on={i === index} fresh={from !== index} onPress={() => onTab(key)} onWidth={(width) => setWidths(noteWidth(i, width))} />
       ))}
       {widths.every(Boolean) ? <Dot widths={widths} index={index} from={from} /> : null}
     </View>
@@ -79,7 +80,7 @@ function Title({ label, on, fresh, onPress, onWidth }: TitleProps) {
       }}
       hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
       accessibilityRole="tab"
-      accessibilityLabel={`${label} 대형`}
+      accessibilityLabel={t("{label} 대형", { label })}
       accessibilityState={{ selected: on }}
       aria-selected={on}
     >

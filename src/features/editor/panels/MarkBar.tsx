@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Svg from "react-native-svg";
 import { colors, radius } from "@/lib/theme";
 import { MARK_COLORS, MARK_OBJECTS, MARK_SHAPES, MARK_SIZE_MAX, MARK_SIZE_MIN, markObject } from "@/model/formationModel";
+import { t, type Words } from "@/model/i18n";
 import type { StageMark } from "@/model/types";
 import { MarkGlyph } from "../stage/MarkGlyph";
 
@@ -37,17 +38,19 @@ export const MarkBar = memo(function MarkBar({
   onDone,
 }: Props) {
   const current = selected ?? tool;
-  const objectKind = Boolean(markObject(current));
+  const object: { label: Words } | null = markObject(current) ?? null;
+  const objectKind = object != null;
   const isObject = Boolean(selected && markObject(selected));
   const size = selected?.size || 1;
-  const kindName = isObject ? "사물" : "마킹";
   const shapes = objectKind ? MARK_OBJECTS : MARK_SHAPES;
 
   const hint = selected
-    ? `고른 ${kindName} · 무대에서 끌어서 옮기기`
+    ? isObject
+      ? t("고른 사물 · 무대에서 끌어서 옮기기")
+      : t("고른 마킹 · 무대에서 끌어서 옮기기")
     : count >= max
-      ? `마킹 · 사물은 ${max}개까지예요`
-      : `${objectKind ? MARK_OBJECTS.find((o: { value: string; label: string }) => o.value === current.shape)?.label : "마킹"} · 무대 빈 곳을 눌러서 추가`;
+      ? t("마킹 · 사물은 {n}개까지예요", { n: max })
+      : t("{name} · 무대 빈 곳을 눌러서 추가", { name: object ? t(object.label) : t("마킹") });
 
   return (
     <View style={styles.wrap}>
@@ -56,15 +59,15 @@ export const MarkBar = memo(function MarkBar({
           {hint}
         </Text>
         <Pressable style={styles.doneBtn} onPress={onDone}>
-          <Text style={styles.doneText}>완료</Text>
+          <Text style={styles.doneText}>{t("완료")}</Text>
         </Pressable>
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         <View style={styles.kindToggle}>
           {[
-            { isObj: false, label: "테이프", first: MARK_SHAPES[0].value },
-            { isObj: true, label: "사물", first: MARK_OBJECTS[0].value },
+            { isObj: false, label: t("테이프"), first: MARK_SHAPES[0].value },
+            { isObj: true, label: t("사물"), first: MARK_OBJECTS[0].value },
           ].map((k) => {
             const on = objectKind === k.isObj;
             return (
@@ -79,7 +82,7 @@ export const MarkBar = memo(function MarkBar({
           })}
         </View>
 
-        {shapes.map((s: { value: string; label: string }) => {
+        {shapes.map((s: { value: string; label: Words }) => {
           const on = current.shape === s.value;
           return (
             <Pressable
@@ -91,7 +94,7 @@ export const MarkBar = memo(function MarkBar({
                 <MarkGlyph shape={s.value} color={on ? colors.bg : colors.text} strokeWidth={0.1} fit={0.75} />
               </Svg>
               {objectKind ? (
-                <Text style={[styles.shapeLabel, on && { color: colors.bg }]}>{s.label}</Text>
+                <Text style={[styles.shapeLabel, on && { color: colors.bg }]}>{t(s.label)}</Text>
               ) : null}
             </Pressable>
           );
@@ -143,7 +146,7 @@ export const MarkBar = memo(function MarkBar({
             ) : null}
 
             <Pressable style={[styles.stepBtn, styles.delBtn]} onPress={onRemove}>
-              <Text style={[styles.stepText, { color: colors.danger }]}>지우기</Text>
+              <Text style={[styles.stepText, { color: colors.danger }]}>{t("지우기")}</Text>
             </Pressable>
           </View>
         ) : null}

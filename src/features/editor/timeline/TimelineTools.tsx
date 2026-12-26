@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useTicker } from "@/lib/hooks/useTicker";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import type { Ticker } from "@/model/ticker";
 import type { TimelineZoom } from "./useTimelineZoom";
 
@@ -32,9 +33,9 @@ export function TimelineTools({ zoom, time, lastEndMs, onSeek }: Props) {
   const there = useTicker(time, (t) => t >= lastEndMs - 1);
   return (
     <View style={styles.tools} pointerEvents="box-none">
-      <Tool icon="remove" label="타임라인 축소" disabled={!zoom.canZoomOut} onPress={zoom.zoomOut} />
-      <Tool icon="add" label="타임라인 확대" disabled={!zoom.canZoomIn} onPress={zoom.zoomIn} />
-      <Tool icon="play-skip-forward" label="마지막 대형 끝으로" disabled={there} onPress={() => onSeek(lastEndMs)} />
+      <Tool icon="remove" label={t("타임라인 축소")} disabled={!zoom.canZoomOut} onPress={zoom.zoomOut} />
+      <Tool icon="add" label={t("타임라인 확대")} disabled={!zoom.canZoomIn} onPress={zoom.zoomIn} />
+      <Tool icon="play-skip-forward" label={t("마지막 대형 끝으로")} disabled={there} onPress={() => onSeek(lastEndMs)} />
     </View>
   );
 }

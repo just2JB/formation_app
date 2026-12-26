@@ -5,6 +5,7 @@ import { MODAL_PROPS } from "@/lib/dialogs";
 import { useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import type { ChoreoDoc, Positions } from "@/model/types";
 import { PresetDancers } from "./PresetDancers";
 import { PresetPicker } from "./PresetPicker";
@@ -47,7 +48,7 @@ export function PresetModal({ doc, basePositions, baseLabel, flipped, view3d, on
   const buttons = (
     <>
       <Pressable style={[styles.button, beside && styles.buttonBeside, land && styles.buttonInHead]} onPress={onClose} accessibilityRole="button">
-        <Text style={styles.buttonText}>취소</Text>
+        <Text style={styles.buttonText}>{t("취소")}</Text>
       </Pressable>
       <Pressable
         style={[
@@ -64,7 +65,7 @@ export function PresetModal({ doc, basePositions, baseLabel, flipped, view3d, on
         }}
         accessibilityRole="button"
       >
-        <Text style={[styles.buttonText, styles.primaryText]}>{only ? "이렇게 배치" : "이 대형 추가"}</Text>
+        <Text style={[styles.buttonText, styles.primaryText]}>{only ? t("이렇게 배치") : t("이 대형 추가")}</Text>
       </Pressable>
     </>
   );
@@ -89,13 +90,13 @@ export function PresetModal({ doc, basePositions, baseLabel, flipped, view3d, on
         <View style={[styles.window, frame]}>
           <View style={styles.head}>
             <View style={styles.titleRow}>
-              <Text style={styles.title}>{only ? "고른 사람 프리셋 배치" : "프리셋으로 대형 추가"}</Text>
-              <Text style={styles.titleCount}>{joined.length}명 참여</Text>
+              <Text style={styles.title}>{only ? t("고른 사람 프리셋 배치") : t("프리셋으로 대형 추가")}</Text>
+              <Text style={styles.titleCount}>{t("{n}명 참여", { n: joined.length })}</Text>
             </View>
             {land ? (
               buttons
             ) : (
-              <Pressable style={styles.close} onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="닫기">
+              <Pressable style={styles.close} onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("닫기")}>
                 <Ionicons name="close" size={19} color={colors.text} />
               </Pressable>
             )}
@@ -103,7 +104,7 @@ export function PresetModal({ doc, basePositions, baseLabel, flipped, view3d, on
 
           {doc.dancers.length === 0 ? (
             <View style={styles.empty}>
-              <Text style={styles.emptyText}>아직 댄서가 없어요</Text>
+              <Text style={styles.emptyText}>{t("아직 댄서가 없어요")}</Text>
             </View>
           ) : (
             <View style={[styles.body, beside && styles.bodyBeside]}>
@@ -127,9 +128,12 @@ export function PresetModal({ doc, basePositions, baseLabel, flipped, view3d, on
                     {only ? null : (
                       <Pressable style={[styles.box, styles.more]} onPress={() => setDancersOpen(true)} accessibilityRole="button">
                         <View style={styles.moreText}>
-                          <Text style={styles.moreTitle}>댄서 설정</Text>
+                          <Text style={styles.moreTitle}>{t("댄서 설정")}</Text>
                           <Text style={styles.moreNow}>
-                            {joined.length}/{doc.dancers.length}명 참여 · 센터 {preset.center?.name ?? "자동"}
+                            {[
+                              t("{at}/{all}명 참여", { at: joined.length, all: doc.dancers.length }),
+                              t("센터 {name}", { name: preset.center?.name ?? t("자동") }),
+                            ].join(" · ")}
                           </Text>
                         </View>
                         <Ionicons name="chevron-forward" size={18} color={colors.textSub} />

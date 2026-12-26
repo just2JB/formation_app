@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 
 type Props = {
   label: string;
@@ -18,7 +19,7 @@ type Props = {
 };
 
 /** − 값 + (웹 Stepper.jsx): 가운데 숫자는 눌러서 바로 적는다. 다 적으면(포커스가 빠지면) 반영 */
-export function Stepper({ label, value, min, max, step = 0.5, unit = "칸", compact = false, onChange }: Props) {
+export function Stepper({ label, value, min, max, step = 0.5, unit = t("칸"), compact = false, onChange }: Props) {
   // 적는 중인 글자. 값이 바뀌면 그 값으로
   const [text, setText] = useState(String(value));
   const [saved, setSaved] = useState(value);
@@ -47,7 +48,7 @@ export function Stepper({ label, value, min, max, step = 0.5, unit = "칸", comp
       onPress={() => set(typed + by)}
       hitSlop={4}
       accessibilityRole="button"
-      accessibilityLabel={`${label} ${by < 0 ? "줄이기" : "늘리기"}`}
+      accessibilityLabel={by < 0 ? t("{label} 줄이기", { label }) : t("{label} 늘리기", { label })}
     >
       <Ionicons name={icon} size={16} color={colors.text} />
     </Pressable>

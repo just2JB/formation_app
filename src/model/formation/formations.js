@@ -2,6 +2,7 @@
 
 import { makeId } from "./helpers.js";
 import { MAX_FORMATIONS, NAME_MAX, NOTE_MAX } from "./limits.js";
+import { t } from "../i18n.js";
 
 export const DEFAULT_HOLD_MS = 4000;
 export const DEFAULT_TRANSITION_MS = 2000;
@@ -17,7 +18,12 @@ export function createFormation(name = "", positions = {}) {
 }
 
 export function formationLabel(formation, index) {
-  return formation?.name ? formation.name : `대형 ${index + 1}`;
+  return formation?.name ? formation.name : t("대형 {n}", { n: index + 1 });
+}
+
+/** 좁은 타임라인 카드에 적을 이름. 카드에 번호가 따로 있어서, 짓지 않은 이름이 긴 말에서는 비운다 */
+export function formationShort(formation, index) {
+  return formation?.name ? formation.name : t("대형 {n}#칸", { n: index + 1 });
 }
 
 /** index 뒤에 새 대형(positions)을 넣는다 */

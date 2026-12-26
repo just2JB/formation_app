@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { colors, radius } from "@/lib/theme";
 import { SPACING_PRESETS } from "@/model/formationModel";
+import { t, type Words } from "@/model/i18n";
 import { fixedFrames } from "@/model/stageFrames";
 import type { ChoreoDoc, Positions } from "@/model/types";
 import { Stage } from "../stage/Stage";
@@ -30,17 +31,17 @@ function SpacingPill({ spacing }: { spacing: PresetDraft["spacing"] }) {
   );
   return (
     <View style={styles.spread}>
-      {step(-1, "contract-outline", "간격 좁히기", spacing.canNarrow)}
+      {step(-1, "contract-outline", t("간격 좁히기"), spacing.canNarrow)}
       <Pressable
         style={styles.spreadValue}
         disabled={spacing.original}
         onPress={spacing.reset}
         accessibilityRole="button"
-        accessibilityLabel={`간격 ${spacing.label}, 누르면 원래대로`}
+        accessibilityLabel={t("간격 {label}, 누르면 원래대로", { label: spacing.label })}
       >
         <Text style={[styles.spreadText, spacing.original && styles.faint]}>{spacing.label}</Text>
       </Pressable>
-      {step(1, "expand-outline", "간격 넓히기", spacing.canWiden)}
+      {step(1, "expand-outline", t("간격 넓히기"), spacing.canWiden)}
     </View>
   );
 }
@@ -104,7 +105,7 @@ export function PresetPreview({ doc, preset, base, baseLabel, flipped, view3d, b
           onPress={() => setShow3d((v) => !v)}
           accessibilityRole="button"
           accessibilityState={{ selected: show3d }}
-          accessibilityLabel="3D 로 보기"
+          accessibilityLabel={t("3D 로 보기")}
         >
           <Ionicons name="cube-outline" size={13} color={show3d ? colors.bg : colors.text} />
           <Text style={[styles.toggle3dText, show3d && styles.onText]}>3D</Text>
@@ -115,17 +116,17 @@ export function PresetPreview({ doc, preset, base, baseLabel, flipped, view3d, b
 
       {spacing.even ? (
         <View style={styles.gaps}>
-          {SPACING_PRESETS.map(({ label, value }: { label: string; value: number }) => {
+          {SPACING_PRESETS.map(({ label, value }: { label: Words; value: number }) => {
             const on = spacing.gap === value;
             return (
               <Pressable
-                key={label}
+                key={value}
                 style={[styles.gap, on && styles.on]}
                 onPress={() => spacing.setGap(on ? null : value)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
               >
-                <Text style={[styles.gapText, on && styles.onText]}>{label}</Text>
+                <Text style={[styles.gapText, on && styles.onText]}>{t(label)}</Text>
               </Pressable>
             );
           })}
@@ -143,7 +144,7 @@ export function PresetPreview({ doc, preset, base, baseLabel, flipped, view3d, b
           accessibilityRole="button"
           accessibilityState={{ selected: compare }}
         >
-          <Text style={[styles.compareText, compare && styles.onText]}>이전 대형과 비교</Text>
+          <Text style={[styles.compareText, compare && styles.onText]}>{t("이전 대형과 비교")}</Text>
         </Pressable>
       </View>
     </View>

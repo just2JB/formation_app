@@ -5,14 +5,15 @@ import { useTicker } from "@/lib/hooks/useTicker";
 import type { StageVideo } from "@/lib/storage/localVideo";
 import { colors } from "@/lib/theme";
 import { formatTime } from "@/model/formationModel";
+import { k, t, type Words } from "@/model/i18n";
 import { VIDEO_OFFSET_MAX } from "@/model/stageVideo";
 import type { Ticker } from "@/model/ticker";
 
-const STEPS: [number, string][] = [
-  [-1000, "−1초"],
-  [-100, "−0.1초"],
-  [100, "+0.1초"],
-  [1000, "+1초"],
+const STEPS: [number, Words][] = [
+  [-1000, k("−1초")],
+  [-100, k("−0.1초")],
+  [100, k("+0.1초")],
+  [1000, k("+1초")],
 ];
 
 type Props = {
@@ -30,19 +31,19 @@ export function VideoSyncPanel({ video, time, short, onOffset, onClose }: Props)
   const { offsetMs } = video;
   const end = Math.max(1000, video.durationMs);
   const now = useTicker(time, formatTime);
-  const scene = useTicker(time, (t) => (t + offsetMs < 0 ? "시작 전" : formatTime(Math.min(end, t + offsetMs))));
+  const scene = useTicker(time, (ms) => (ms + offsetMs < 0 ? t("시작 전") : formatTime(Math.min(end, ms + offsetMs))));
   /** 슬라이더 자리 (초, 0.05초 단위) */
-  const at = useTicker(time, (t) => Math.round(Math.min(end, Math.max(0, t + offsetMs)) / 50) / 20);
+  const at = useTicker(time, (ms) => Math.round(Math.min(end, Math.max(0, ms + offsetMs)) / 50) / 20);
   const set = (ms: number) => onOffset(Math.min(VIDEO_OFFSET_MAX, Math.max(-VIDEO_OFFSET_MAX, Math.round(ms))));
-  const step = ([ms, text]: [number, string]) => (
+  const step = ([ms, text]: [number, Words]) => (
     <Pressable
       key={ms}
       style={({ pressed }) => [styles.step, short && styles.stepShort, pressed && styles.stepOn]}
       onPress={() => set(offsetMs + ms)}
       accessibilityRole="button"
-      accessibilityLabel={`영상 ${text}`}
+      accessibilityLabel={t("영상 {text}", { text: t(text) })}
     >
-      <Text style={styles.stepText}>{text}</Text>
+      <Text style={styles.stepText}>{t(text)}</Text>
     </Pressable>
   );
   const slider = (
@@ -52,13 +53,13 @@ export function VideoSyncPanel({ video, time, short, onOffset, onClose }: Props)
       max={end / 1000}
       step={0.05}
       onChange={(sec) => set(sec * 1000 - time.get())}
-      label="보일 영상 장면"
+      label={t("보일 영상 장면")}
     />
   );
   const sceneText = <Text style={styles.scene}>{scene}</Text>;
   const done = (
     <Pressable style={styles.done} onPress={onClose} accessibilityRole="button">
-      <Text style={styles.doneText}>완료</Text>
+      <Text style={styles.doneText}>{t("완료")}</Text>
     </Pressable>
   );
   return (
@@ -76,8 +77,8 @@ export function VideoSyncPanel({ video, time, short, onOffset, onClose }: Props)
           <>
             <View style={styles.head}>
               <View style={styles.titles}>
-                <Text style={styles.title}>영상 맞추기</Text>
-                <Text style={styles.sub}>곡 {now}에 보일 장면</Text>
+                <Text style={styles.title}>{t("영상 맞추기")}</Text>
+                <Text style={styles.sub}>{t("곡 {now}에 보일 장면", { now })}</Text>
               </View>
               {done}
             </View>

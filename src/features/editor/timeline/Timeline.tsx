@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useBoxSize } from "@/lib/hooks/useBoxSize";
 import { colors, radius } from "@/lib/theme";
 import { stageFloor } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { LoopRange } from "@/model/loop";
 import type { Ticker } from "@/model/ticker";
 import type { Dancer, Formation, FormationTime, StageSpec, TempoGrid } from "@/model/types";
@@ -173,7 +174,7 @@ export const Timeline = memo(function Timeline({
                   width={Math.max(CARD_MIN, wide - gap)}
                   active={index === selectedIndex}
                   lifted={lifted}
-                  badge={lifted ? (reorder.to === reorder.from ? "그대로" : `→ ${reorder.to + 1}번째`) : null}
+                  badge={lifted ? (reorder.to === reorder.from ? t("그대로") : t("→ {n}번째", { n: reorder.to + 1 })) : null}
                   resizing={resizing === index}
                   resizable={canEdit && !reorder}
                   liftable={canEdit}
@@ -199,7 +200,7 @@ export const Timeline = memo(function Timeline({
                 disabled={addDisabled}
                 onPress={() => addRef.current?.measure((_x, _y, width, _h, left, top) => onAdd({ left, top, width }))}
                 accessibilityRole="button"
-                accessibilityLabel="대형 추가 (복제 · 프리셋)"
+                accessibilityLabel={t("대형 추가 (복제 · 프리셋)")}
               >
                 <Ionicons name="add" size={22} color={colors.textSub} />
               </Pressable>

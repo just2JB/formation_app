@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Children, type ReactNode } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { useSquish } from "@/lib/hooks/useSquish";
 import { colors, radius } from "@/lib/theme";
 
@@ -37,6 +37,8 @@ export function SettingsGroup({ title, aside, note, children }: GroupProps) {
   );
 }
 
+const TO_ICON = { screen: "chevron-forward", web: "open-outline", menu: "chevron-expand" } as const;
+
 type RowProps = {
   label: string;
   /** 이름 아래 작은 글 */
@@ -45,11 +47,11 @@ type RowProps = {
   value?: string;
   /** 이름 앞에 둘 그림 */
   lead?: ReactNode;
-  /** 누르면 가는 곳: 앱 안의 화면 · 브라우저 */
-  to?: "screen" | "web";
+  /** 누르면 나오는 것: 앱 안의 화면 · 브라우저 · 누른 자리의 메뉴 */
+  to?: keyof typeof TO_ICON;
   danger?: boolean;
   disabled?: boolean;
-  onPress?: () => void;
+  onPress?: (e: GestureResponderEvent) => void;
   /** 오른쪽 끝에 둘 것 */
   children?: ReactNode;
 };
@@ -73,7 +75,7 @@ export function SettingsRow({ label, sub, value, lead, to, danger = false, disab
           {value}
         </Text>
       ) : null}
-      {to ? <Ionicons name={to === "web" ? "open-outline" : "chevron-forward"} size={16} color={colors.textMuted} /> : null}
+      {to ? <Ionicons name={TO_ICON[to]} size={16} color={colors.textMuted} /> : null}
       {children}
     </>
   );

@@ -1,14 +1,15 @@
 import { useCallback, useState } from "react";
 import { PopMenu } from "@/components/PopMenu";
 import { TextPrompt } from "@/components/TextPrompt";
-import { confirmAsk } from "@/lib/dialogs";
+import { confirmRemove } from "@/lib/dialogs";
 import { patchPlayerItem, type PlayerItem } from "@/lib/storage/playerShelf";
+import { k, t } from "@/model/i18n";
 import { useMoveMenu } from "./useMoveMenu";
 
 const NAME_MAX = 60;
 
 /** 파일 삭제를 물을 때: 앱은 고른 파일의 사본을 만들어 쓴다 */
-export const REMOVE_NOTE = "플레이어에 넣은 사본만 지워지고 원본은 남아 있어요.";
+export const REMOVE_NOTE = k("플레이어에 넣은 사본만 지워지고 원본은 남아 있어요.");
 
 type Options = {
   /** 지우겠다고 답했을 때 */
@@ -29,7 +30,7 @@ export function useMediaMenu({ onRemove, onPick }: Options) {
     if (renaming && name && name !== renaming.name) void patchPlayerItem(renaming.id, { name }).catch(() => {});
     setRenaming(null);
   };
-  const askRemove = (item: PlayerItem) => confirmAsk(`'${item.name}' 삭제`, REMOVE_NOTE, "삭제", () => onRemove(item));
+  const askRemove = (item: PlayerItem) => confirmRemove(t("'{name}' 삭제", { name: item.name }), t(REMOVE_NOTE), t("삭제"), () => onRemove(item));
 
   const element = (
     <>
@@ -38,24 +39,24 @@ export function useMediaMenu({ onRemove, onPick }: Options) {
           jelly
           x={menu.x}
           y={menu.y}
-          label={`${menu.item.name} 메뉴`}
+          label={t("{name} 메뉴", { name: menu.item.name })}
           title={menu.item.name}
           onClose={() => setMenu(null)}
           items={[
-            { key: "rename", icon: "create-outline", label: "이름 바꾸기", onPress: () => setRenaming(menu.item) },
-            { key: "move", icon: "folder-outline", label: "폴더로 옮기기", onPress: () => move.open([menu.item], menu.x, menu.y) },
+            { key: "rename", icon: "create-outline", label: t("이름 바꾸기"), onPress: () => setRenaming(menu.item) },
+            { key: "move", icon: "folder-outline", label: t("폴더로 옮기기"), onPress: () => move.open([menu.item], menu.x, menu.y) },
             ...(onPick
-              ? [{ key: "pick", icon: "checkmark-circle-outline" as const, label: "여러 개 선택", onPress: () => onPick(menu.item) }]
+              ? [{ key: "pick", icon: "checkmark-circle-outline" as const, label: t("여러 개 선택"), onPress: () => onPick(menu.item) }]
               : []),
-            { key: "delete", icon: "trash-outline", label: "삭제", danger: true, onPress: () => askRemove(menu.item) },
+            { key: "delete", icon: "trash-outline", label: t("삭제"), danger: true, onPress: () => askRemove(menu.item) },
           ]}
         />
       ) : null}
       {renaming ? (
-        <TextPrompt title="이름 바꾸기" initial={renaming.name} maxLength={NAME_MAX} onCancel={() => setRenaming(null)} onSubmit={rename} />
+        <TextPrompt title={t("이름 바꾸기")} initial={renaming.name} maxLength={NAME_MAX} onCancel={() => setRenaming(null)} onSubmit={rename} />
       ) : null}
       {move.element}
     </>
   );
-  return { open, shown: menu != null || move.shown, element };
+  return { open, move, askRemove, shown: menu != null || move.shown, element };
 }

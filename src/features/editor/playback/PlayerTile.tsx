@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { colors } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import type { ViewOptions } from "../hooks/useViewOptions";
 
 type Props = {
@@ -33,18 +34,18 @@ export function PlayerTile({ icon, label, value, on, open, onPress }: Props) {
   );
 }
 
-const onOff = (on: boolean) => (on ? "켜짐" : "꺼짐");
+const onOff = (on: boolean) => (on ? t("켜짐") : t("꺼짐"));
 
 /** 무대를 보는 방법 다섯 가지 */
 export function ViewTiles({ view }: { view: ViewOptions }) {
   const { flipped, mirrored, view3d, ghost, next, toggle } = view;
   return (
     <>
-      <PlayerTile icon="swap-vertical-outline" label="관객 방향" value={flipped ? "위" : "아래"} on={flipped} onPress={toggle.flipped} />
-      <PlayerTile icon="swap-horizontal-outline" label="좌우 반전" value={onOff(mirrored)} on={mirrored} onPress={toggle.mirrored} />
-      <PlayerTile icon="cube-outline" label="3D 보기" value={onOff(view3d)} on={view3d} onPress={toggle.view3d} />
-      <PlayerTile icon="layers-outline" label="이전 대형" value={onOff(ghost)} on={ghost} onPress={toggle.ghost} />
-      <PlayerTile icon="arrow-forward-circle-outline" label="다음 대형" value={onOff(next)} on={next} onPress={toggle.next} />
+      <PlayerTile icon="swap-vertical-outline" label={t("관객 방향")} value={flipped ? t("위") : t("아래")} on={flipped} onPress={toggle.flipped} />
+      <PlayerTile icon="swap-horizontal-outline" label={t("좌우 반전")} value={onOff(mirrored)} on={mirrored} onPress={toggle.mirrored} />
+      <PlayerTile icon="cube-outline" label={t("3D 보기")} value={onOff(view3d)} on={view3d} onPress={toggle.view3d} />
+      <PlayerTile icon="layers-outline" label={t("이전 대형#보기")} value={onOff(ghost)} on={ghost} onPress={toggle.ghost} />
+      <PlayerTile icon="arrow-forward-circle-outline" label={t("다음 대형#보기")} value={onOff(next)} on={next} onPress={toggle.next} />
     </>
   );
 }
@@ -55,7 +56,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
     paddingVertical: 8,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
     borderRadius: 14,
     backgroundColor: "rgba(236,236,238,0.04)",
   },

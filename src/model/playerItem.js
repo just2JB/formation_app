@@ -1,5 +1,6 @@
 import { clampRate } from "./formationModel.js";
 import { cleanLoop } from "./loop.js";
+import { t } from "./i18n.js";
 
 /** 플레이어 목록의 한 줄: 앱에 넣은 파일 하나와, 마지막에 두고 간 상태 */
 
@@ -26,7 +27,7 @@ export function cleanPlayerItem(raw) {
     thumb: typeof raw.thumb === "string" && raw.thumb ? raw.thumb : null,
     /** 소리의 크기 (0~99 를 WAVE_SIZE 칸). 음원만 */
     wave: cleanWave(raw.wave),
-    name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : raw.video === true ? "영상" : "음원",
+    name: typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : raw.video === true ? t("영상") : t("음원"),
     video: raw.video === true,
     bytes: count(raw.bytes),
     durationMs: count(raw.durationMs),
@@ -35,7 +36,6 @@ export function cleanPlayerItem(raw) {
     atMs: count(raw.atMs),
     rate: clampRate(raw.rate ?? 1),
     loop: cleanLoop(raw.loop),
-    repeat: raw.repeat === true,
     mirror: raw.mirror === true,
   };
 }

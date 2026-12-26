@@ -1,11 +1,12 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { colors } from "@/lib/theme";
+import { t, type Words } from "@/model/i18n";
 import { Jelly } from "./Jelly";
 
 export type CardTag = {
   icon: keyof typeof Ionicons.glyphMap;
-  text: string;
+  text: Words;
   /** 알고 있어야 하는 상태: 그림만 두지 않고 글로도 보인다 */
   strong?: boolean;
 };
@@ -14,18 +15,20 @@ type Props = {
   title: string;
   tag?: CardTag | null;
   onPress: () => void;
+  /** 꾹 눌렀을 때. 그림과 같은 일을 한다 */
+  onLongPress?: (e: GestureResponderEvent) => void;
   /** 없으면 메뉴 버튼을 두지 않는다 */
   onMenu?: (x: number, y: number) => void;
 };
 
 /** 목록 카드의 제목 줄: 이름 · 상태 그림 · 메뉴 버튼 */
-export function CardTitle({ title, tag, onPress, onMenu }: Props) {
+export function CardTitle({ title, tag, onPress, onLongPress, onMenu }: Props) {
   return (
     <View style={styles.row}>
-      <Text style={styles.title} numberOfLines={1} onPress={onPress}>
+      <Text style={styles.title} numberOfLines={1} onPress={onPress} onLongPress={onLongPress}>
         {title}
       </Text>
-      {tag ? <Ionicons name={tag.icon} size={14} color={colors.textSub} accessibilityLabel={tag.text} /> : null}
+      {tag ? <Ionicons name={tag.icon} size={14} color={colors.textSub} accessibilityLabel={t(tag.text)} /> : null}
       {onMenu ? (
         <Jelly
           feel="icon"
@@ -33,7 +36,7 @@ export function CardTitle({ title, tag, onPress, onMenu }: Props) {
           onPress={(e) => onMenu(e.nativeEvent.pageX, e.nativeEvent.pageY)}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel={`${title} 메뉴`}
+          accessibilityLabel={t("{title} 메뉴", { title })}
         >
           <Ionicons name="ellipsis-horizontal" size={17} color={colors.textSub} />
         </Jelly>

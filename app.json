@@ -6,6 +6,10 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
+    "locales": {
+      "ko": "./languages/ko.json",
+      "en": "./languages/en.json"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.just2jb.formation",
@@ -16,6 +20,7 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true,
         "CFBundleDocumentTypes": [
           {
             "CFBundleTypeName": "영상 · 음원",
@@ -49,6 +54,14 @@
     },
     "plugins": [
       "./plugins/withAndroidFixes",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# expo-gl: 출시용 빌드가 이름으로 부르는 코드를 지워, 3D 를 여는 순간 앱이 꺼진다\n-keep class expo.modules.gl.** { *; }"
+          }
+        }
+      ],
       "expo-router",
       [
         "expo-audio",
@@ -97,6 +110,13 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 120,
           "backgroundColor": "#0b0b0c"
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportsRTL": false,
+          "supportedLocales": { "ios": ["ko", "en"], "android": ["ko", "en"] }
         }
       ],
       "expo-font",

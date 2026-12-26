@@ -6,6 +6,7 @@ import { Reveal } from "@/components/Reveal";
 import { Slider } from "@/components/Slider";
 import { colors, radius } from "@/lib/theme";
 import { SPACING_PRESETS } from "@/model/formationModel";
+import { k, t, type Words } from "@/model/i18n";
 import type { Dancer } from "@/model/types";
 import type { BarVariant } from "./BarButton";
 import type { SelectionTool } from "./useSelectionTool";
@@ -15,10 +16,10 @@ const SPACING = { min: 0.3, max: 3, step: 0.05 };
 const ROTATE_STEP = 0.05;
 
 const ALIGN_MODES = [
-  { mode: "row", label: "가로 한 줄" },
-  { mode: "column", label: "세로 한 줄" },
-  { mode: "spreadX", label: "가로 간격 맞춤" },
-  { mode: "spreadY", label: "세로 간격 맞춤" },
+  { mode: "row", label: k("가로 한 줄") },
+  { mode: "column", label: k("세로 한 줄") },
+  { mode: "spreadX", label: k("가로 간격 맞춤") },
+  { mode: "spreadY", label: k("세로 간격 맞춤") },
 ];
 
 type OptionProps = { label: string; on?: boolean; outlined?: boolean; fill?: boolean; onPress: () => void };
@@ -60,13 +61,13 @@ function AnchorPicker({ people, value, onPick }: { people: Dancer[]; value: stri
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   return (
     <View style={styles.anchor}>
-      <Text style={styles.anchorLabel}>기준</Text>
+      <Text style={styles.anchorLabel}>{t("기준")}</Text>
       <Pressable
         ref={boxRef}
         style={styles.anchorBox}
         onPress={() => boxRef.current?.measure((_x, _y, w, _h, left, top) => setMenu({ x: left + w / 2, y: top }))}
         accessibilityRole="button"
-        accessibilityLabel="간격 기준 사람"
+        accessibilityLabel={t("간격 기준 사람")}
       >
         <Text style={styles.anchorText} numberOfLines={1}>
           {(people.find((d) => d.id === value) ?? people[0])?.name}
@@ -77,8 +78,8 @@ function AnchorPicker({ people, value, onPick }: { people: Dancer[]; value: stri
         <PopMenu
           x={menu.x}
           y={menu.y}
-          label="간격 기준 사람"
-          title="제자리에 둘 기준 사람"
+          label={t("간격 기준 사람")}
+          title={t("제자리에 둘 기준 사람")}
           items={people.map((d) => ({ key: d.id, label: d.name, checked: d.id === value, onPress: () => onPick(d.id) }))}
           onClose={() => setMenu(null)}
         />
@@ -104,7 +105,7 @@ export function ToolPanel({ tool, people, variant, narrow }: Props) {
 
   if (active.kind === "align") {
     const options = ALIGN_MODES.map(({ mode, label: name }) => (
-      <Option key={mode} label={name} fill={variant === "dock"} onPress={() => tool.align(mode)} />
+      <Option key={mode} label={t(name)} fill={variant === "dock"} onPress={() => tool.align(mode)} />
     ));
     if (variant === "dock") {
       return (
@@ -139,7 +140,7 @@ export function ToolPanel({ tool, people, variant, narrow }: Props) {
     return (
       <Reveal from={-4} ms={140} style={[styles.spacing, docked ? styles.docked : styles.floatSpacing, raised]}>
         <View style={styles.line}>
-          <Text style={styles.name}>간격</Text>
+          <Text style={styles.name}>{t("간격")}</Text>
           <Slider
             style={styles.range}
             value={active.value}
@@ -148,7 +149,7 @@ export function ToolPanel({ tool, people, variant, narrow }: Props) {
             step={SPACING.step}
             onChange={tool.slide}
             onEnd={tool.slideEnd}
-            label="옆 사람과의 간격"
+            label={t("옆 사람과의 간격")}
           />
           <Text style={[styles.value, styles.spacingValue]}>{label}</Text>
         </View>
@@ -159,13 +160,13 @@ export function ToolPanel({ tool, people, variant, narrow }: Props) {
           contentContainerStyle={styles.spacingOptions}
         >
           <AnchorPicker people={people} value={active.anchor} onPick={tool.pickAnchor} />
-          {tool.lineup === "uneven" ? <Option label="간격 고르게" outlined onPress={tool.evenOut} /> : null}
+          {tool.lineup === "uneven" ? <Option label={t("간격 고르게")} outlined onPress={tool.evenOut} /> : null}
           {tool.lineup === "even" ? (
-            <View style={styles.presets} accessibilityLabel="간격 바로 정하기">
-              {SPACING_PRESETS.map((p: { label: string; value: number }) => (
+            <View style={styles.presets} accessibilityLabel={t("간격 바로 정하기")}>
+              {SPACING_PRESETS.map((p: { label: Words; value: number }) => (
                 <Option
-                  key={p.label}
-                  label={p.label}
+                  key={p.value}
+                  label={t(p.label)}
                   on={Math.abs(active.value - p.value) < 0.01}
                   onPress={() => tool.setValue(p.value)}
                 />
@@ -183,7 +184,7 @@ export function ToolPanel({ tool, people, variant, narrow }: Props) {
       ms={140}
       style={[styles.rotate, docked ? styles.docked : styles.floatRotate, variant === "mini" && styles.miniRotate, raised]}
     >
-      <StepButton label="반시계 방향으로 한 칸" back narrow={narrow} onPress={() => tool.turn(-1)} />
+      <StepButton label={t("반시계 방향으로 한 칸")} back narrow={narrow} onPress={() => tool.turn(-1)} />
       <Slider
         style={styles.range}
         value={active.value}
@@ -192,10 +193,10 @@ export function ToolPanel({ tool, people, variant, narrow }: Props) {
         step={ROTATE_STEP}
         onChange={tool.slide}
         onEnd={tool.slideEnd}
-        label="회전 칸 수"
+        label={t("회전 칸 수")}
       />
       <Text style={styles.value}>{label}</Text>
-      <StepButton label="시계 방향으로 한 칸" narrow={narrow} onPress={() => tool.turn(1)} />
+      <StepButton label={t("시계 방향으로 한 칸")} narrow={narrow} onPress={() => tool.turn(1)} />
     </Reveal>
   );
 }

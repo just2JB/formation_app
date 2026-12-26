@@ -1,5 +1,6 @@
 /* 프리셋 대형: 칸 단위 모양을 무대에 맞춰 줄이거나(최대 PRESET_GAP m) 가운데에 놓고, 사람을 자리에 앉힌다 */
 
+import { t } from "../i18n.js";
 import { PRESET_CATEGORIES } from "./presetShapes.js";
 import { clampToStage } from "./stageShape.js";
 
@@ -44,11 +45,11 @@ export function presetCatalog(n, stage, { withSides = false } = {}) {
   if (n <= 0) return [];
   return PRESET_CATEGORIES.map((category) => ({
     id: category.id,
-    label: category.label,
+    label: t(category.label),
     items: category.presets.flatMap((preset) =>
       preset.variants(n).map((variant) => ({
         key: `${preset.id}:${variant.key}`,
-        presetLabel: preset.label,
+        presetLabel: t(preset.label),
         label: variant.label,
         spots: fitToStage(variant.spots, stage, padX),
       })),

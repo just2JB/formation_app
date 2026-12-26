@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { PopMenu } from "@/components/PopMenu";
 import { colors, radius } from "@/lib/theme";
 import { centerStats, formationLabel } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { ChoreoDoc } from "@/model/types";
 
 type Props = {
@@ -12,7 +13,7 @@ type Props = {
   onSetCenter: (formationIndex: number, dancerId: string | null) => void;
 };
 
-const seconds = (ms: number) => `${Math.round(ms / 1000)}초`;
+const seconds = (ms: number) => t("{n}초", { n: Math.round(ms / 1000) });
 
 /** 눌러서 펼치는 센터 시간 (웹 CenterStats.jsx). 펼쳤을 때만 센다 */
 export function CenterStats(props: Props) {
@@ -26,7 +27,7 @@ export function CenterStats(props: Props) {
         accessibilityRole="button"
         aria-expanded={open}
       >
-        <Text style={styles.toggleText}>센터 시간 보기</Text>
+        <Text style={styles.toggleText}>{t("센터 시간 보기")}</Text>
         <Ionicons name={open ? "chevron-up" : "chevron-down"} size={14} color={colors.textSub} />
       </Pressable>
       {open ? <CenterTimes {...props} /> : null}
@@ -40,16 +41,16 @@ function CenterTimes({ doc, onSetCenter }: Props) {
   const [picking, setPicking] = useState<{ index: number; x: number; y: number } | null>(null);
   const { totalMs, byId, perFormation } = centerStats(doc);
   const msOf = (id: string) => byId[id] ?? 0;
-  const nameOf = (id: string | null) => doc.dancers.find((d) => d.id === id)?.name ?? "없음";
+  const nameOf = (id: string | null) => doc.dancers.find((d) => d.id === id)?.name ?? t("없음");
   const ranked = doc.dancers.filter((d) => msOf(d.id) > 0).sort((a, b) => msOf(b.id) - msOf(a.id));
   const target = picking ? doc.formations[picking.index] : null;
   const now = picking ? perFormation[picking.index] : null;
 
   return (
     <>
-      <Text style={styles.hint}>대형마다 맨 앞 가운데 사람 기준</Text>
+      <Text style={styles.hint}>{t("대형마다 맨 앞 가운데 사람 기준")}</Text>
       {ranked.length === 0 ? (
-        <Text style={styles.hint}>센터 없음</Text>
+        <Text style={styles.hint}>{t("센터 없음")}</Text>
       ) : (
         <View style={styles.list}>
           {ranked.map(({ id, name, color }) => {
@@ -72,12 +73,12 @@ function CenterTimes({ doc, onSetCenter }: Props) {
         </View>
       )}
 
-      <Text style={styles.sub}>대형별 센터</Text>
+      <Text style={styles.sub}>{t("대형별 센터")}</Text>
       <View style={styles.forms}>
         {doc.formations.map((formation, index) => {
           const { id, autoId, manual, ms } = perFormation[index];
           const label = formationLabel(formation, index);
-          const who = manual ? nameOf(id) : `자동 · ${nameOf(autoId)}`;
+          const who = manual ? nameOf(id) : t("자동 · {name}", { name: nameOf(autoId) });
           return (
             <View key={formation.id} style={styles.form}>
               <Text style={styles.formIndex}>{index + 1}</Text>
@@ -90,7 +91,7 @@ function CenterTimes({ doc, onSetCenter }: Props) {
                 onPress={(e) => setPicking({ index, x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
                 hitSlop={4}
                 accessibilityRole="button"
-                accessibilityLabel={`${label} 센터 ${who}`}
+                accessibilityLabel={t("{label} 센터 {who}", { label, who })}
               >
                 <Text style={[styles.selectText, manual && styles.selectTextOn]} numberOfLines={1}>
                   {who}
@@ -106,13 +107,13 @@ function CenterTimes({ doc, onSetCenter }: Props) {
         <PopMenu
           x={picking.x}
           y={picking.y}
-          label="센터 고르기"
-          title={`${formationLabel(target, picking.index)} 센터`}
+          label={t("센터 고르기")}
+          title={t("{label} 센터", { label: formationLabel(target, picking.index) })}
           onClose={() => setPicking(null)}
           items={[
             {
               key: "auto",
-              label: `자동 · ${nameOf(now.autoId)}`,
+              label: t("자동 · {name}", { name: nameOf(now.autoId) }),
               checked: !now.manual,
               onPress: () => onSetCenter(picking.index, null),
             },

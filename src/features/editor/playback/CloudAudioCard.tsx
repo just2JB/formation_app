@@ -2,9 +2,10 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { AudioList } from "@/api/assets";
-import { confirmAsk } from "@/lib/dialogs";
+import { confirmRemove } from "@/lib/dialogs";
 import { colors } from "@/lib/theme";
 import { CLOUD_AUDIO_FILES } from "@/model/cloudDraft";
+import { t } from "@/model/i18n";
 import type { Media } from "../hooks/useMedia";
 import { ActionButton, IconButton } from "../ui/OptionButtons";
 import { OptionCard } from "../ui/OptionSheet";
@@ -41,18 +42,18 @@ export function CloudAudioCard({ shelf, media, canEdit, onVideoSound }: Props) {
   const full = assets.filter((a) => a.canDelete).length >= CLOUD_AUDIO_FILES;
 
   const askRemove = (id: string, name: string) =>
-    confirmAsk(`'${name}' 음원을 지울까요?`, id === current ? "클라우드에서 지워지고, 이 대형은 음원 없이 재생돼요." : "클라우드에서 지워져요.", "지우기", () => {
+    confirmRemove(t("'{name}' 음원을 지울까요?", { name }), id === current ? t("클라우드에서 지워지고, 이 대형은 음원 없이 재생돼요.") : t("클라우드에서 지워져요."), t("지우기"), () => {
       setDeleting(id);
       void onRemove(id).finally(() => setDeleting(null));
     });
 
   return (
-    <OptionCard title="음원" line>
+    <OptionCard title={t("음원")} line>
       {progress ? <Text style={styles.note}>{progress}</Text> : null}
       {!list ? (
-        progress ? null : <Text style={styles.note}>불러오는 중</Text>
+        progress ? null : <Text style={styles.note}>{t("불러오는 중")}</Text>
       ) : assets.length === 0 ? (
-        progress ? null : <Text style={styles.note}>올린 음원 없음</Text>
+        progress ? null : <Text style={styles.note}>{t("올린 음원 없음")}</Text>
       ) : (
         <View style={styles.list}>
           {assets.map((asset) => {
@@ -74,12 +75,12 @@ export function CloudAudioCard({ shelf, media, canEdit, onVideoSound }: Props) {
                   </Text>
                 </Pressable>
                 {on && !failed && !progress ? (
-                  <IconButton icon="download-outline" label={`${name} 받기`} onPress={() => void media.shareAudio()} />
+                  <IconButton icon="download-outline" label={t("{name} 받기", { name })} onPress={() => void media.shareAudio()} />
                 ) : null}
                 {canEdit && asset.canDelete ? (
                   <IconButton
                     icon="trash-outline"
-                    label={`${name} 지우기`}
+                    label={t("{name} 지우기", { name })}
                     disabled={deleting != null || busy}
                     onPress={() => askRemove(asset._id, name)}
                   />
@@ -89,26 +90,26 @@ export function CloudAudioCard({ shelf, media, canEdit, onVideoSound }: Props) {
           })}
         </View>
       )}
-      {failed ? <Text style={styles.failed}>음원을 불러오지 못했어요. 연결을 확인한 뒤 다시 받아 주세요.</Text> : null}
-      {list && !list.storageReady ? <Text style={styles.failed}>음원 저장소가 아직 준비되지 않았어요.</Text> : null}
+      {failed ? <Text style={styles.failed}>{t("음원을 불러오지 못했어요. 연결을 확인한 뒤 다시 받아 주세요.")}</Text> : null}
+      {list && !list.storageReady ? <Text style={styles.failed}>{t("음원 저장소가 아직 준비되지 않았어요.")}</Text> : null}
       <View style={[styles.actions, busy && styles.off]}>
-        {failed ? <ActionButton icon="refresh" text="다시 받기" disabled={busy} onPress={() => void onRetry()} /> : null}
+        {failed ? <ActionButton icon="refresh" text={t("다시 받기")} disabled={busy} onPress={() => void onRetry()} /> : null}
         {canEdit ? (
           <ActionButton
             icon="cloud-upload-outline"
-            text="새 음원 올리기"
+            text={t("새 음원 올리기")}
             primary={!current}
             disabled={busy || full || list?.storageReady === false}
             onPress={() => void media.pickAudio()}
           />
         ) : null}
         {canEdit && onVideoSound ? (
-          <ActionButton icon="videocam-outline" text="영상 소리 쓰기" disabled={busy || full} onPress={onVideoSound} />
+          <ActionButton icon="videocam-outline" text={t("영상 소리 쓰기")} disabled={busy || full} onPress={onVideoSound} />
         ) : null}
-        {canEdit && current ? <ActionButton icon="close" text="연결 해제" disabled={busy} onPress={() => onSelect(null)} /> : null}
+        {canEdit && current ? <ActionButton icon="close" text={t("연결 해제")} disabled={busy} onPress={() => onSelect(null)} /> : null}
       </View>
       {canEdit && full ? (
-        <Text style={styles.hint}>음원은 대형마다 {CLOUD_AUDIO_FILES}개까지</Text>
+        <Text style={styles.hint}>{t("음원은 대형마다 {n}개까지", { n: CLOUD_AUDIO_FILES })}</Text>
       ) : null}
     </OptionCard>
   );

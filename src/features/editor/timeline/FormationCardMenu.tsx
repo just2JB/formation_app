@@ -4,6 +4,7 @@ import { PopMenu, type PopMenuItem } from "@/components/PopMenu";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { colors } from "@/lib/theme";
 import { NAME_MAX } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 
 type Props = {
   x: number;
@@ -41,28 +42,28 @@ export function FormationCardMenu({ x, y, index, count, name, full, holdMs, onDo
     <PopMenu
       x={x}
       y={y}
-      label="대형 메뉴"
+      label={t("대형 메뉴")}
       onClose={() => {
         done(null);
         onClose();
       }}
       items={[
-        item("copy", "copy-outline", "바로 뒤에 복사", { disabled: full }),
-        item("hold", "timer-outline", `길이 ${(holdMs / 1000).toFixed(1)}초`),
-        ...(index > 0 ? [item("prev", "arrow-back-outline", "앞으로 옮기기")] : []),
-        ...(index < count - 1 ? [item("next", "arrow-forward-outline", "뒤로 옮기기")] : []),
-        item("delete", "trash-outline", "지우기", { danger: true, disabled: count <= 1 }),
+        item("copy", "copy-outline", t("바로 뒤에 복사"), { disabled: full }),
+        item("hold", "timer-outline", t("길이 {n}초", { n: (holdMs / 1000).toFixed(1) })),
+        ...(index > 0 ? [item("prev", "arrow-back-outline", t("앞으로 옮기기"))] : []),
+        ...(index < count - 1 ? [item("next", "arrow-forward-outline", t("뒤로 옮기기"))] : []),
+        item("delete", "trash-outline", t("지우기"), { danger: true, disabled: count <= 1 }),
       ]}
     >
       <TextInput
         style={styles.name}
         value={draft}
         onChangeText={setDraft}
-        placeholder={`대형 ${index + 1}`}
+        placeholder={t("대형 {n}", { n: index + 1 })}
         placeholderTextColor={colors.textMuted}
         maxLength={NAME_MAX}
         returnKeyType="done"
-        accessibilityLabel="대형 이름"
+        accessibilityLabel={t("대형 이름")}
         onSubmitEditing={() => {
           done(null);
           onClose();

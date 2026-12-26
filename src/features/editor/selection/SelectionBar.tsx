@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-n
 import { Reveal } from "@/components/Reveal";
 import { colors, radius } from "@/lib/theme";
 import { flipSelection, swapSelection } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { ChoreoDoc } from "@/model/types";
 import { BarButton, type BarAction, type BarVariant } from "./BarButton";
 import { ToolPanel } from "./ToolPanel";
@@ -110,31 +111,31 @@ export const SelectionBar = memo(function SelectionBar({
 
   const kind = tool.active?.kind;
   const shape: BarAction[] = [
-    { icon: "expand-outline", label: "간격", on: kind === "spacing", onPress: () => tool.toggle("spacing") },
+    { icon: "expand-outline", label: t("간격"), on: kind === "spacing", onPress: () => tool.toggle("spacing") },
     count === 2
-      ? { icon: "refresh-outline", label: "자리 바꾸기", onPress: () => change(swapSelection(doc, index, ids)) }
-      : { icon: "refresh-outline", label: "회전", on: kind === "rotate", onPress: () => tool.toggle("rotate") },
-    { icon: "reorder-three-outline", label: "정렬", on: kind === "align", onPress: () => tool.toggle("align") },
-    ...(count >= 3 ? [{ icon: "grid-outline", label: "프리셋", onPress: onTemplate } as const] : []),
-    { icon: "swap-horizontal-outline", label: "좌우 뒤집기", onPress: () => change(flipSelection(doc, index, ids, true)) },
-    { icon: "swap-vertical-outline", label: "앞뒤 뒤집기", onPress: () => change(flipSelection(doc, index, ids, false)) },
+      ? { icon: "refresh-outline", label: t("자리 바꾸기"), onPress: () => change(swapSelection(doc, index, ids)) }
+      : { icon: "refresh-outline", label: t("회전"), on: kind === "rotate", onPress: () => tool.toggle("rotate") },
+    { icon: "reorder-three-outline", label: t("정렬"), on: kind === "align", onPress: () => tool.toggle("align") },
+    ...(count >= 3 ? [{ icon: "grid-outline", label: t("프리셋"), onPress: onTemplate } as const] : []),
+    { icon: "swap-horizontal-outline", label: t("좌우 뒤집기"), onPress: () => change(flipSelection(doc, index, ids, true)) },
+    { icon: "swap-vertical-outline", label: t("앞뒤 뒤집기"), onPress: () => change(flipSelection(doc, index, ids, false)) },
   ];
   const place: BarAction[] = [
     {
       icon: "copy-outline",
-      label: "위치 복사",
+      label: t("위치 복사#단추"),
       onPress: () => {
         onCopy();
-        setNotice(`${count}명 위치 복사 · 다른 대형에서 붙여넣기`);
+        setNotice(t("{n}명 위치 복사 · 다른 대형에서 붙여넣기", { n: count }));
       },
     },
     {
       icon: "clipboard-outline",
-      label: "위치 붙여넣기",
+      label: t("위치 붙여넣기#단추"),
       disabled: !canPaste,
       onPress: () => {
         onPaste();
-        setNotice("복사한 위치로 옮겼어요");
+        setNotice(t("복사한 위치로 옮겼어요"));
       },
     },
   ];
@@ -147,7 +148,7 @@ export const SelectionBar = memo(function SelectionBar({
       variant={variant}
       fixedW={multi ? undefined : 40}
       icon="person-outline"
-      label="댄서 설정"
+      label={t("댄서 설정#단추")}
       onPress={openDancer}
     />
   );
@@ -161,7 +162,7 @@ export const SelectionBar = memo(function SelectionBar({
       </Text>
     </Reveal>
   ) : null;
-  const toolbar = { accessibilityRole: "toolbar", accessibilityLabel: `고른 ${count}명 메뉴` } as const;
+  const toolbar = { accessibilityRole: "toolbar", accessibilityLabel: t("고른 {n}명 메뉴", { n: count }) } as const;
 
   if (variant === "dock") {
     return (
@@ -171,18 +172,18 @@ export const SelectionBar = memo(function SelectionBar({
           {said}
           {panel}
           <View style={styles.dockSections}>
-            <Text style={styles.dockCount}>{count}명</Text>
+            <Text style={styles.dockCount}>{t("{n}명", { n: count })}</Text>
             {multi ? (
-              <Section title="모양" cols={4}>
+              <Section title={t("모양")} cols={4}>
                 {shapeButtons}
               </Section>
             ) : null}
             {/* 위치 · 댄서는 단추가 적으니 한 줄에 나란히 */}
             <View style={styles.row}>
-              <Section title="위치" cols={2} half>
+              <Section title={t("위치")} cols={2} half>
                 {placeButtons}
               </Section>
-              <Section title="댄서" cols={2} half>
+              <Section title={t("댄서")} cols={2} half>
                 {dancerButton}
               </Section>
             </View>
@@ -202,7 +203,7 @@ export const SelectionBar = memo(function SelectionBar({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.stripRow}
         >
-          <Text style={styles.stripCount}>{count}명</Text>
+          <Text style={styles.stripCount}>{t("{n}명", { n: count })}</Text>
           {shapeButtons}
           {placeButtons}
           {dancerButton}
@@ -216,15 +217,15 @@ export const SelectionBar = memo(function SelectionBar({
 
   const inside = (
     <>
-      <Text style={[styles.floatCount, mini && styles.miniCount]}>{count}명</Text>
+      <Text style={[styles.floatCount, mini && styles.miniCount]}>{t("{n}명", { n: count })}</Text>
       {multi ? (
         <>
           {shapeButtons}
           <View style={[styles.sep, mini && styles.miniSep]} />
         </>
       ) : null}
-      <View style={styles.group} accessibilityLabel="위치">
-        <Text style={styles.groupName}>위치</Text>
+      <View style={styles.group} accessibilityLabel={t("위치")}>
+        <Text style={styles.groupName}>{t("위치")}</Text>
         {placeButtons}
       </View>
       {dancerButton}

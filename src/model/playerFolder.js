@@ -1,9 +1,9 @@
 import { uniqueName } from "./uniqueName.js";
+import { t } from "./i18n.js";
 
 /** 플레이어의 폴더: 이름만 들고 있다. 어느 폴더에 들었는지는 파일 쪽에 적는다 (playerItem 의 folder) */
 
 export const FOLDER_NAME_MAX = 30;
-const UNNAMED = "새 폴더";
 
 /** 이름순. 숫자는 크기대로: "2주차" 다음에 "10주차" */
 export const byName = (folders) => [...folders].sort((a, b) => a.name.localeCompare(b.name, "ko", { numeric: true }));
@@ -14,14 +14,14 @@ export function cleanPlayerFolders(raw) {
   const folders = (Array.isArray(raw) ? raw : []).flatMap((one) => {
     if (typeof one?.id !== "string" || !one.id || seen.has(one.id)) return [];
     seen.add(one.id);
-    return [{ id: one.id, name: (typeof one.name === "string" && one.name.trim()) || UNNAMED }];
+    return [{ id: one.id, name: (typeof one.name === "string" && one.name.trim()) || t("새 폴더") }];
   });
   return byName(folders);
 }
 
 /** 적은 이름을 폴더 이름으로: 비었으면 "새 폴더", 다른 폴더와 같으면 뒤에 번호 */
 export function folderName(typed, others) {
-  const name = typed.trim().slice(0, FOLDER_NAME_MAX).trim() || UNNAMED;
+  const name = typed.trim().slice(0, FOLDER_NAME_MAX).trim() || t("새 폴더");
   return uniqueName(name, others.map((one) => one.name), FOLDER_NAME_MAX);
 }
 

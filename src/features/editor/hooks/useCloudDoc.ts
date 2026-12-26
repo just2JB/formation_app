@@ -6,7 +6,9 @@ import { changeKept, dropKept, keepDraft, readKept, sendKept, toKept, withServer
 import { SaveError, toSaveError } from "@/lib/cloud/saveError";
 import { askChoice, tell } from "@/lib/dialogs";
 import { useLatest } from "@/lib/hooks/useLatest";
+import { BEFORE_KEEP_LABEL } from "@/model/backups";
 import { reconcile } from "@/model/cloudDraft";
+import { t } from "@/model/i18n";
 import type { ChoreoDoc } from "@/model/types";
 import type { BackupSource, OpenedCloud } from "../types";
 
@@ -72,7 +74,7 @@ export function useCloudDoc({ id, opened, show, peek, retry, onCanEdit, onLost }
       if (!owner) return;
       try {
         await withServer(owner, id, async () => {
-          if (choice === "mine") await createBackup(id, "앱에서 덮어쓰기 전");
+          if (choice === "mine") await createBackup(id, String(BEFORE_KEEP_LABEL));
           const { choreography, canEdit: editable } = await fetchChoreography(id);
           const server = toKept(choreography, editable);
           if (choice === "latest") {
@@ -88,7 +90,7 @@ export function useCloudDoc({ id, opened, show, peek, retry, onCanEdit, onLost }
           actionsRef.current.retry();
         });
       } catch (error) {
-        tell(errorMessage(error, "대형을 불러오지 못했어요."));
+        tell(errorMessage(error, t("대형을 불러오지 못했어요.")));
       }
     },
     [id, owner, takeServer, accept, actionsRef],
@@ -96,10 +98,10 @@ export function useCloudDoc({ id, opened, show, peek, retry, onCanEdit, onLost }
 
   const askConflict = useCallback(() => {
     if (!aliveRef.current) return;
-    askChoice("다른 사람이 이 대형을 먼저 수정했어요", "최신본을 보면 내가 바꾼 내용은 사라져요. 내 것으로 저장하면 지금 서버에 있는 모습은 백업에 남아요.", [
-      { text: "최신본 보기", onPress: () => void resolve("latest") },
-      { text: "내 것으로 저장", onPress: () => void resolve("mine") },
-      { text: "나중에", cancel: true },
+    askChoice(t("다른 사람이 이 대형을 먼저 수정했어요"), t("최신본을 보면 내가 바꾼 내용은 사라져요. 내 것으로 저장하면 지금 서버에 있는 모습은 백업에 남아요."), [
+      { text: t("최신본 보기"), onPress: () => void resolve("latest") },
+      { text: t("내 것으로 저장"), onPress: () => void resolve("mine") },
+      { text: t("나중에"), cancel: true },
     ]);
   }, [resolve]);
   const onConflict = useCallback(() => {
@@ -173,7 +175,7 @@ export function useCloudDoc({ id, opened, show, peek, retry, onCanEdit, onLost }
         const status = statusOf(error);
         if ((status !== 404 && status !== 403) || !aliveRef.current || actionsRef.current.peek().edited) return;
         await dropKept(owner, id).catch(() => {});
-        if (aliveRef.current) actionsRef.current.onLost?.(errorMessage(error, "대형을 불러오지 못했어요."));
+        if (aliveRef.current) actionsRef.current.onLost?.(errorMessage(error, t("대형을 불러오지 못했어요.")));
       });
     }
     return () => {
@@ -213,7 +215,7 @@ export function useCloudDoc({ id, opened, show, peek, retry, onCanEdit, onLost }
           });
         } catch (error) {
           if (statusOf(error) === 409) {
-            throw new Error("다른 사람이 먼저 수정했어요. 대형을 다시 연 뒤 시도해 주세요.");
+            throw new Error(t("다른 사람이 먼저 수정했어요. 대형을 다시 연 뒤 시도해 주세요."));
           }
           throw error;
         }

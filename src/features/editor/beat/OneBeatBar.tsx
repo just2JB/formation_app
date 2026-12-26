@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import type { TempoActions } from "./useTempoEditor";
 
 type Props = {
@@ -23,24 +24,24 @@ export function OneBeatBar({ actions, sec, offsetMs, hasBpm, playing, onToggle }
         disabled={!canPlay}
         onPress={onToggle}
         accessibilityRole="button"
-        accessibilityLabel={playing ? "멈추기" : "들어보기"}
+        accessibilityLabel={playing ? t("멈추기") : t("들어보기")}
       >
         <Ionicons name={playing ? "pause" : "play"} size={18} color={playing ? colors.text : colors.bg} />
       </Pressable>
       {hasBpm ? (
         <>
           <View style={styles.nudge}>
-            <Pressable style={styles.nudgeBtn} onPress={() => actions.nudgeBeat(-10, sec)} accessibilityRole="button" accessibilityLabel="10ms 앞으로">
+            <Pressable style={styles.nudgeBtn} onPress={() => actions.nudgeBeat(-10, sec)} accessibilityRole="button" accessibilityLabel={t("10ms 앞으로")}>
               <Ionicons name="remove" size={16} color={colors.text} />
             </Pressable>
             <Text style={styles.nudgeText}>{(offsetMs / 1000).toFixed(2)}s</Text>
-            <Pressable style={styles.nudgeBtn} onPress={() => actions.nudgeBeat(10, sec)} accessibilityRole="button" accessibilityLabel="10ms 뒤로">
+            <Pressable style={styles.nudgeBtn} onPress={() => actions.nudgeBeat(10, sec)} accessibilityRole="button" accessibilityLabel={t("10ms 뒤로")}>
               <Ionicons name="add" size={16} color={colors.text} />
             </Pressable>
           </View>
           <Pressable style={styles.mark} onPress={() => actions.markBeatOne(sec)} accessibilityRole="button">
             <Text style={styles.markText} numberOfLines={1}>
-              여기를 1박으로
+              {t("여기를 1박으로")}
             </Text>
           </Pressable>
         </>

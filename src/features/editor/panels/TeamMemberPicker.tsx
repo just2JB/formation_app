@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { TeamMember } from "@/api/choreography";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import { nameMatches } from "./nameSearch";
 
 type Props = {
@@ -33,7 +34,7 @@ export function TeamMemberPicker({ members, query, room, onAdd }: Props) {
   return (
     <View style={styles.wrap}>
       <View style={styles.head}>
-        <Text style={styles.title}>팀원 추가 · 눌러서 고르기</Text>
+        <Text style={styles.title}>{t("팀원 추가 · 눌러서 고르기")}</Text>
         {shown.length > 1 ? (
           <Pressable
             onPress={() => setPicked(new Set(allPicked ? [] : shown.map((m) => m._id)))}
@@ -41,12 +42,12 @@ export function TeamMemberPicker({ members, query, room, onAdd }: Props) {
             hitSlop={8}
             accessibilityRole="button"
           >
-            <Text style={styles.link}>{allPicked ? "고른 것 해제" : "모두 고르기"}</Text>
+            <Text style={styles.link}>{allPicked ? t("고른 것 해제") : t("모두 고르기")}</Text>
           </Pressable>
         ) : null}
       </View>
       {shown.length === 0 ? (
-        <Text style={styles.hint}>찾는 팀원 없음</Text>
+        <Text style={styles.hint}>{t("찾는 팀원 없음")}</Text>
       ) : (
         <View style={styles.chips}>
           {shown.map((m) => {
@@ -62,7 +63,7 @@ export function TeamMemberPicker({ members, query, room, onAdd }: Props) {
                 aria-pressed={on}
               >
                 <Ionicons name={on ? "checkmark" : "add"} size={14} color={on ? colors.bg : colors.text} />
-                <Text style={[styles.chipText, on && { color: colors.bg }]}>{m.username || "이름 없음"}</Text>
+                <Text style={[styles.chipText, on && { color: colors.bg }]}>{m.username || t("이름 없음")}</Text>
               </Pressable>
             );
           })}
@@ -77,7 +78,7 @@ export function TeamMemberPicker({ members, query, room, onAdd }: Props) {
           }}
           accessibilityRole="button"
         >
-          <Text style={styles.addText}>고른 {Math.min(chosen.length, room)}명 추가</Text>
+          <Text style={styles.addText}>{t("고른 {n}명 추가", { n: Math.min(chosen.length, room) })}</Text>
         </Pressable>
       ) : null}
     </View>

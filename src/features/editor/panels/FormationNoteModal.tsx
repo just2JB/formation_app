@@ -5,6 +5,7 @@ import { useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets, useKeyboardInset, useModalFocus } from "@/lib/hooks/useKeyboardInset";
 import { colors, radius } from "@/lib/theme";
 import { NOTE_MAX } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 
 type Props = {
   index: number;
@@ -61,11 +62,11 @@ export function FormationNoteModal({ index, label, note, canEdit, onSave, onClos
                 <Text style={styles.numText}>{index + 1}</Text>
               </View>
               <Text style={styles.title} numberOfLines={1}>
-                {label} · 메모
+                {t("{label} · 메모", { label })}
               </Text>
             </View>
             <Pressable onPress={finish} hitSlop={8}>
-              <Text style={styles.close}>닫기</Text>
+              <Text style={styles.close}>{t("닫기")}</Text>
             </Pressable>
           </View>
 
@@ -78,7 +79,7 @@ export function FormationNoteModal({ index, label, note, canEdit, onSave, onClos
             multiline
             readOnly={!canEdit}
             autoFocus={canEdit && autoFocus}
-            placeholder="이 대형에서 기억할 것"
+            placeholder={t("이 대형에서 기억할 것")}
             placeholderTextColor={colors.textMuted}
             textAlignVertical="top"
           />
@@ -91,11 +92,11 @@ export function FormationNoteModal({ index, label, note, canEdit, onSave, onClos
               <View style={styles.footBtns}>
                 {text ? (
                   <Pressable onPress={() => setText("")} style={styles.clearBtn}>
-                    <Text style={styles.clearText}>지우기</Text>
+                    <Text style={styles.clearText}>{t("지우기")}</Text>
                   </Pressable>
                 ) : null}
                 <Pressable onPress={finish} style={styles.doneBtn}>
-                  <Text style={styles.doneText}>완료</Text>
+                  <Text style={styles.doneText}>{t("완료")}</Text>
                 </Pressable>
               </View>
             </View>

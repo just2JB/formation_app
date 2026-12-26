@@ -1,5 +1,7 @@
 /* 재생 설정: 배속 · 재생 전 카운트 */
 
+import { t } from "../i18n.js";
+
 /** 배속 */
 export const RATE_MIN = 0.25;
 export const RATE_MAX = 2;
@@ -36,8 +38,9 @@ export function countInNumber(option, k) {
   return option === COUNT_5678 ? 5 + k : n - k;
 }
 
-/** 설정 칸 · 칩에 쓸 이름 */
-export function countInLabel(option, unit) {
-  if (!option) return "끔";
-  return option === COUNT_5678 ? "5·6·7·8" : `${option}${unit}`;
+/** 설정 칸 · 칩에 쓸 이름. inBeats: 박자로 세는지 (아니면 초) */
+export function countInLabel(option, inBeats) {
+  if (!option) return t("끔");
+  if (option === COUNT_5678) return "5·6·7·8";
+  return inBeats ? t("{n}박#수", { n: option }) : t("{n}초", { n: option });
 }

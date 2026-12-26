@@ -4,6 +4,7 @@ import { SNAP_STEP } from "./grid.js";
 import { makeId } from "./helpers.js";
 import { MAX_DANCERS, NAME_MAX } from "./limits.js";
 import { clampToStage } from "./stageShape.js";
+import { t } from "../i18n.js";
 
 /** 댄서 점 반지름 (m) */
 export const DANCER_RADIUS = 0.3;
@@ -75,7 +76,7 @@ export function addDancers(doc, people) {
   for (const person of list) {
     const dancer = {
       id: makeId("d"),
-      name: String(person.name || "이름 없음").slice(0, NAME_MAX),
+      name: String(person.name || t("이름 없음")).slice(0, NAME_MAX),
       color: nextDancerColor(dancers),
       memberId: person.memberId ?? null,
     };

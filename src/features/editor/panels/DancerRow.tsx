@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
+import { t } from "@/model/i18n";
 import type { Dancer } from "@/model/types";
 import { ColorSwatches } from "./ColorSwatches";
 import { DancerNameInput } from "./DancerNameInput";
@@ -43,7 +44,7 @@ export const DancerRow = memo(function DancerRow({
           onPress={() => onSelect(id)}
           hitSlop={SLOP}
           accessibilityRole="button"
-          accessibilityLabel={`${name} 선택`}
+          accessibilityLabel={t("{name} 선택", { name })}
           aria-pressed={selected}
         >
           <Text style={[styles.numberText, selected && { color: colors.bg }]}>{number}</Text>
@@ -53,7 +54,7 @@ export const DancerRow = memo(function DancerRow({
           onPress={() => onColoring(id)}
           hitSlop={SLOP}
           accessibilityRole="button"
-          accessibilityLabel={`${name} 색 바꾸기`}
+          accessibilityLabel={t("{name} 색 바꾸기", { name })}
           aria-expanded={coloring}
         >
           <View style={styles.dotInset} />
@@ -65,19 +66,19 @@ export const DancerRow = memo(function DancerRow({
             style={styles.name}
             onPress={() => setNaming(true)}
             accessibilityRole="button"
-            accessibilityLabel={`${name} 이름 바꾸기`}
+            accessibilityLabel={t("{name} 이름 바꾸기", { name })}
           >
             <Text style={styles.nameText} numberOfLines={1}>
               {name}
             </Text>
           </Pressable>
         )}
-        {dancer.memberId ? <Text style={styles.badge}>팀원</Text> : null}
+        {dancer.memberId ? <Text style={styles.badge}>{t("팀원")}</Text> : null}
         <Pressable
           style={styles.remove}
           onPress={() => onRemove(id)}
           accessibilityRole="button"
-          accessibilityLabel={`${name} 빼기`}
+          accessibilityLabel={t("{name} 빼기", { name })}
         >
           {({ pressed }) => <Ionicons name="trash-outline" size={16} color={pressed ? colors.danger : colors.textMuted} />}
         </Pressable>

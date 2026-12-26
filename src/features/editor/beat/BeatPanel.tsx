@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useTicker } from "@/lib/hooks/useTicker";
 import { colors } from "@/lib/theme";
 import { gridSectionAt } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { EditorState } from "../hooks/useEditor";
 import { BeatWave } from "./BeatWave";
 import { OneBeatBar } from "./OneBeatBar";
@@ -59,7 +60,7 @@ export function BeatPanel({ editor, onLock }: Props) {
         onSeek={scrub}
         onLock={onLock}
       />
-      {bpm ? null : <Text style={styles.empty}>아직 템포가 없어요</Text>}
+      {bpm ? null : <Text style={styles.empty}>{t("아직 템포가 없어요")}</Text>}
       <BeatWave
         audioUri={audio.uri}
         grid={grid}
@@ -79,7 +80,7 @@ export function BeatPanel({ editor, onLock }: Props) {
       {/* 웹은 파형 위에 두지만, 폰 폭에선 세 줄이 되어 막대와 파형 사이를 벌리므로 맨 아래에 */}
       {bpm ? (
         <Text style={styles.guide}>
-          빨간 선 1박 · 보라 선 구간 시작 · 끌어서 옮기기
+          {t("빨간 선 1박 · 보라 선 구간 시작 · 끌어서 옮기기")}
         </Text>
       ) : null}
     </View>

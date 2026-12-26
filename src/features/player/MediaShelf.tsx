@@ -7,7 +7,9 @@ import { useJob } from "@/lib/hooks/useJob";
 import type { MediaSource } from "@/lib/media/pickMedia";
 import { addPlayerFolder, removePlayerFolder } from "@/lib/storage/playerFolders";
 import { addPlayerItem, removePlayerItems, type PlayerItem } from "@/lib/storage/playerShelf";
+import { t } from "@/model/i18n";
 import { FOLDER_NAME_MAX } from "@/model/playerFolder";
+import { SPOT } from "./DragLayer";
 import { MediaGrid } from "./MediaGrid";
 import { PickHeader } from "./PickHeader";
 import { useFolderMenu } from "./useFolderMenu";
@@ -41,8 +43,8 @@ export function MediaShelf({ title, folder, folders, items, onBack, tools, empty
 
   const open = useCallback((item: PlayerItem) => router.push({ pathname: "/play/[id]", params: { id: item.id } }), [router]);
   const openFolder = useCallback(({ id }: { id: string }) => router.push({ pathname: "/player/[folder]", params: { folder: id } }), [router]);
-  const menu = useMediaMenu({ onRemove: (item) => void run(() => removePlayerItems([item.id]), "지우지 못했어요."), onPick: start });
-  const folderMenu = useFolderMenu((one, withFiles) => void run(() => removePlayerFolder(one.id, withFiles), "폴더를 지우지 못했어요."));
+  const menu = useMediaMenu({ onRemove: (item) => void run(() => removePlayerItems([item.id]), t("지우지 못했어요.")), onPick: start });
+  const folderMenu = useFolderMenu((one, withFiles) => void run(() => removePlayerFolder(one.id, withFiles), t("폴더를 지우지 못했어요.")));
 
   const add = (from: MediaSource) =>
     void run(async () => {
@@ -52,10 +54,15 @@ export function MediaShelf({ title, folder, folders, items, onBack, tools, empty
       } finally {
         setKeeping(false);
       }
-    }, "파일을 넣지 못했어요. 저장 공간을 확인해 주세요.");
+    }, t("파일을 넣지 못했어요. 저장 공간을 확인해 주세요."));
+  const drop = (item: PlayerItem, spot: string) => {
+    if (spot === SPOT.remove) menu.askRemove(item);
+    else if (spot === SPOT.make) menu.move.makeFor([item]);
+    else menu.move.moveTo([item], spot === SPOT.out ? null : spot);
+  };
   const makeFolder = (name: string) => {
     setNaming(false);
-    void run(async () => openFolder(await addPlayerFolder(name)), "폴더를 만들지 못했어요.");
+    void run(async () => openFolder(await addPlayerFolder(name)), t("폴더를 만들지 못했어요."));
   };
 
   const blank = empty != null && items.length === 0 && folders.length === 0;
@@ -66,15 +73,15 @@ export function MediaShelf({ title, folder, folders, items, onBack, tools, empty
       ) : (
         <PageHeader
           title={title}
-          doing={keeping ? "파일을 넣는 중" : null}
-          lead={onBack && { icon: "chevron-back", label: "뒤로", onPress: onBack }}
+          doing={keeping ? t("파일을 넣는 중") : null}
+          lead={onBack && { icon: "chevron-back", label: t("뒤로"), onPress: onBack }}
         >
           {tools}
           {blank ? null : (
             <HeaderButton
               icon="add"
-              text="추가"
-              label="영상 · 음원 추가"
+              text={t("추가")}
+              label={t("영상 · 음원 추가")}
               busy={busy}
               onPress={(e) => setAddMenu({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
             />
@@ -87,30 +94,32 @@ export function MediaShelf({ title, folder, folders, items, onBack, tools, empty
         <MediaGrid
           folders={folders}
           items={items}
+          inFolder={folder != null}
           picked={ids}
           onOpenFolder={openFolder}
           onFolderMenu={folderMenu.open}
           onOpen={open}
           onMenu={menu.open}
           onPick={toggle}
+          onDrop={drop}
         />
       )}
       {addMenu ? (
         <PopMenu
           jelly
           {...addMenu}
-          label="영상 · 음원 추가"
+          label={t("영상 · 음원 추가")}
           onClose={() => setAddMenu(null)}
           items={[
-            { key: "photos", icon: "images-outline", label: "사진 앱에서 고르기", onPress: () => add("photos") },
-            { key: "files", icon: "document-outline", label: "파일에서 고르기", onPress: () => add("files") },
+            { key: "photos", icon: "images-outline", label: t("사진 앱에서 고르기"), onPress: () => add("photos") },
+            { key: "files", icon: "document-outline", label: t("파일에서 고르기"), onPress: () => add("files") },
             // 폴더는 한 겹만 둔다
-            ...(folder == null ? [{ key: "folder", icon: "folder-outline" as const, label: "새 폴더", onPress: () => setNaming(true) }] : []),
+            ...(folder == null ? [{ key: "folder", icon: "folder-outline" as const, label: t("새 폴더"), onPress: () => setNaming(true) }] : []),
           ]}
         />
       ) : null}
       {naming ? (
-        <TextPrompt title="새 폴더" placeholder="폴더 이름" maxLength={FOLDER_NAME_MAX} onCancel={() => setNaming(false)} onSubmit={makeFolder} />
+        <TextPrompt title={t("새 폴더")} placeholder={t("폴더 이름")} maxLength={FOLDER_NAME_MAX} onCancel={() => setNaming(false)} onSubmit={makeFolder} />
       ) : null}
       {menu.element}
       {folderMenu.element}

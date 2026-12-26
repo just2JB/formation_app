@@ -2,6 +2,7 @@ import { memo, useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "@/lib/theme";
 import { formatTime, gridCount, gridIndexAt, gridTime } from "@/model/formationModel";
+import { t } from "@/model/i18n";
 import type { LoopRange } from "@/model/loop";
 import type { TempoChange, TempoGrid } from "@/model/types";
 
@@ -90,7 +91,7 @@ export const TimelineRuler = memo(function TimelineRuler({ lengthMs, pxPerMs, lo
           hitSlop={6}
           onPress={() => onSeek(mark.atMs)}
           accessibilityRole="button"
-          accessibilityLabel={`템포 구간 ${i + 2}, ${mark.bpm} BPM 으로 이동`}
+          accessibilityLabel={t("템포 구간 {n}, {bpm} BPM 으로 이동", { n: i + 2, bpm: mark.bpm })}
         >
           <Text style={styles.tempoText}>{mark.bpm}</Text>
         </Pressable>

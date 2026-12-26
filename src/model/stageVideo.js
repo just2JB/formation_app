@@ -3,6 +3,8 @@
  * 화면 · 재생기와 상관없는 계산만 둔다.
  */
 
+import { t } from "./i18n.js";
+
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const num = (raw, fallback, min, max) => (Number.isFinite(raw) ? clamp(raw, min, max) : fallback);
 
@@ -16,7 +18,7 @@ export function cleanVideo(raw) {
   if (!raw || typeof raw !== "object" || typeof raw.uri !== "string" || !raw.uri) return null;
   return {
     uri: raw.uri,
-    name: typeof raw.name === "string" && raw.name ? raw.name : "영상",
+    name: typeof raw.name === "string" && raw.name ? raw.name : t("영상"),
     // 곡 0초에 보일 영상 위치. 음수면 영상이 곡보다 늦게 시작한다
     offsetMs: Math.round(num(raw.offsetMs, 0, -VIDEO_OFFSET_MAX, VIDEO_OFFSET_MAX)),
     durationMs: Math.round(num(raw.durationMs, 0, 0, Number.MAX_SAFE_INTEGER)),

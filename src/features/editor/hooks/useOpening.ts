@@ -6,6 +6,7 @@ import { changeKept, peekKept, readKept, toKept, withServer, type KeptDoc } from
 import { NO_AUDIO } from "@/lib/storage/localAudio";
 import { getChoreography, peekChoreography } from "@/lib/storage/localChoreo";
 import { pickDoc } from "@/model/formationModel";
+import { k, t } from "@/model/i18n";
 import type { ChoreoDoc, Choreography } from "@/model/types";
 import type { OpenedCloud, OpenedDoc } from "../types";
 
@@ -19,7 +20,7 @@ export type Opening =
 
 const LOADING: Opening = { phase: "loading" };
 const SIGNIN: Opening = { phase: "signin" };
-const FAILED = "대형을 불러오지 못했어요";
+const FAILED = k("대형을 불러오지 못했어요");
 
 const ready = (opened: OpenedDoc): Opening => ({ phase: "ready", opened });
 
@@ -47,10 +48,10 @@ export function useDeviceOpening(id: string) {
     let alive = true;
     getChoreography(id).then(
       (item) => {
-        if (alive) setOpening(item ? ready(fromDevice(item)) : { phase: "error", problem: "대형을 찾지 못했어요", again: false });
+        if (alive) setOpening(item ? ready(fromDevice(item)) : { phase: "error", problem: t("대형을 찾지 못했어요"), again: false });
       },
       () => {
-        if (alive) setOpening({ phase: "error", problem: FAILED, again: true });
+        if (alive) setOpening({ phase: "error", problem: t(FAILED), again: true });
       },
     );
     return () => {
@@ -102,7 +103,7 @@ export function useCloudOpening(id: string) {
       },
       (error) => {
         if (!alive) return;
-        setOpening(statusOf(error) === 401 ? SIGNIN : { phase: "error", problem: errorMessage(error, FAILED), again: true });
+        setOpening(statusOf(error) === 401 ? SIGNIN : { phase: "error", problem: errorMessage(error, t(FAILED)), again: true });
       },
     );
     return () => {

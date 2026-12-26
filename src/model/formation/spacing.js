@@ -3,6 +3,7 @@
 import { setPositions } from "./positions.js";
 import { selectionPoints } from "./selection.js";
 import { clampToStage, stageShape } from "./stageShape.js";
+import { k } from "../i18n.js";
 
 /** 가운데 c 기준으로 이만큼까지 벌려도 모두 무대(바닥 포함) 범위 안에 남는 배율 */
 function maxScaleFactor(stage, points, c) {
@@ -64,10 +65,10 @@ export function spreadSpots(spots, factor, stage) {
  *  (발 가운데 ±0.2m, 발 너비 0.1m)
  *  발안발: 옆 사람 발이 내 발 안쪽까지 · 발발: 발끼리 닿게 · 발옆발: 발 하나 띄워서 · 발옆옆발: 발 둘 띄워서 */
 export const SPACING_PRESETS = [
-  { label: "발안발", value: 0.4 },
-  { label: "발발", value: 0.5 },
-  { label: "발옆발", value: 0.6 },
-  { label: "발옆옆발", value: 0.7 },
+  { label: k("발안발"), value: 0.4 },
+  { label: k("발발"), value: 0.5 },
+  { label: k("발옆발"), value: 0.6 },
+  { label: k("발옆옆발"), value: 0.7 },
 ];
 
 /** 앞뒤 위치가 이만큼 안쪽이면 같은 줄 */
