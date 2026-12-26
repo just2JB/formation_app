@@ -4,17 +4,15 @@ import { unsentIds } from "@/lib/cloud/cloudChoreo";
 import { confirmAsk, tell } from "@/lib/dialogs";
 import type { RunJob } from "@/lib/hooks/useJob";
 
-/** 로그인한 사람이 계정으로 하는 일. onChange: 연동이 바뀌어 보이는 대형이 달라졌을 때 */
-export function useAccountActions(user: Account, run: RunJob, onChange?: () => Promise<void>) {
+/** 로그인한 사람이 계정으로 하는 일. 연동이 바뀌면 클라우드 목록은 화면이 다시 보일 때 새로 받는다 */
+export function useAccountActions(user: Account, run: RunJob) {
   const { link, unlink, logout, deleteAccount } = useAuth();
 
   /** 동아리 웹을 브라우저 창으로 열어 연동한다 */
   const linkClub = () =>
     run(
       async () => {
-        if (!(await link())) return;
-        await onChange?.();
-        tell("동아리 계정과 연동했어요.");
+        if (await link()) tell("동아리 계정과 연동했어요.");
       },
       "동아리 계정과 연동하지 못했어요.",
       "연동 화면을 여는 중이에요…",
@@ -22,14 +20,7 @@ export function useAccountActions(user: Account, run: RunJob, onChange?: () => P
 
   const unlinkClub = () =>
     confirmAsk("동아리 계정 연동 풀기", "동아리 팀 대형과 동아리 계정으로 만든 대형이 목록에서 빠져요.", "연동 풀기", () =>
-      void run(
-        async () => {
-          await unlink();
-          await onChange?.();
-        },
-        "연동을 풀지 못했어요.",
-        "연동을 푸는 중이에요…",
-      ),
+      void run(unlink, "연동을 풀지 못했어요.", "연동을 푸는 중이에요…"),
     );
 
   const signOut = async () => {
