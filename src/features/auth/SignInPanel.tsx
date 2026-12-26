@@ -5,6 +5,7 @@ import { wakeServer, type Provider } from "@/api/auth";
 import { errorMessage, privacyUrl, termsUrl } from "@/api/client";
 import { Jelly } from "@/components/Jelly";
 import { useAuth } from "@/lib/account/AuthContext";
+import { warmBrowser } from "@/lib/account/authReturn";
 import type { PageLayout } from "@/lib/hooks/usePageLayout";
 import { useSlow, WAKING } from "@/lib/hooks/useSlow";
 import { colors, radius } from "@/lib/theme";
@@ -22,26 +23,30 @@ export function SignInPanel({ layout: { width, height, insets }, onDone }: { lay
   const { signIn } = useAuth();
   /** 넓은 화면 · 폰 가로: 무대와 버튼을 나란히 */
   const split = width >= 700;
-  const [busy, setBusy] = useState<Provider | null>(null);
-  const slow = useSlow(busy !== null);
+  /** 누른 버튼. waking: 서버를 깨우는 중 (그 뒤에 창에서 로그인하는 시간은 서버를 기다리는 시간이 아니다) */
+  const [busy, setBusy] = useState<{ provider: Provider; waking: boolean } | null>(null);
+  const slow = useSlow(busy?.waking ?? false);
   const [error, setError] = useState<string | null>(null);
   /** iOS 에서는 늘 둔다 (App Store 심사 지침 4.8). 다른 곳에서는 서버에 키를 넣은 뒤에만 */
   const [apple, setApple] = useState(Platform.OS === "ios");
   const providers: Provider[] = apple ? ["kakao", "google", "apple"] : ["kakao", "google"];
 
   useEffect(() => {
-    // 버튼을 누르기 전에 잠든 서버도 깨워 둔다
+    // 버튼을 누르기 전에 잠든 서버도, 창을 띄울 브라우저도 깨워 둔다
     wakeServer().then(
       (ready) => ready.includes("apple") && setApple(true),
       () => {},
     );
+    return warmBrowser();
   }, []);
 
   const start = async (provider: Provider) => {
-    setBusy(provider);
+    setBusy({ provider, waking: true });
     setError(null);
     let done = false;
     try {
+      await wakeServer();
+      setBusy({ provider, waking: false });
       done = await signIn(provider);
     } catch (e) {
       setError(errorMessage(e, t("로그인하지 못했어요.")));
@@ -63,7 +68,7 @@ export function SignInPanel({ layout: { width, height, insets }, onDone }: { lay
           <ProviderButton
             key={provider}
             provider={provider}
-            busy={busy === provider}
+            busy={busy?.provider === provider}
             disabled={busy !== null}
             onPress={() => void start(provider)}
           />

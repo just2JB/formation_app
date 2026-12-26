@@ -29,6 +29,7 @@ export const account = {
   ],
   "클라우드와 기기에 저장한 대형은 그대로 있어요.": "Projects saved in the cloud and on this device stay as they are.",
   "로그아웃하지 못했어요.": "Couldn't sign you out.",
+  "로그인하는 중이에요…": "Signing in…",
   "로그아웃하는 중이에요…": "Signing out…",
   "로그아웃했어요.": "You're signed out.",
   "계정 삭제": "Delete account",

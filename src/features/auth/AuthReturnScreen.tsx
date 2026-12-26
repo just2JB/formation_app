@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { maybeCompleteAuthSession } from "expo-web-browser";
 import { useEffect, useRef } from "react";
-import { ActivityIndicator, StyleSheet } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { errorMessage } from "@/api/client";
 import { useAuth } from "@/lib/account/AuthContext";
 import type { ReturnParams } from "@/lib/account/authReturn";
@@ -28,7 +28,17 @@ export default function AuthReturnScreen() {
       .finally(() => router.dismissTo(HOME));
   }, [ready, finishReturn, params, router]);
 
-  return <ActivityIndicator style={styles.wait} color={colors.text} />;
+  return (
+    <View style={styles.wait}>
+      <ActivityIndicator color={colors.text} />
+      <Text style={styles.text} accessibilityLiveRegion="polite">
+        {t("로그인하는 중이에요…")}
+      </Text>
+    </View>
+  );
 }
 
-const styles = StyleSheet.create({ wait: { flex: 1, backgroundColor: colors.bg } });
+const styles = StyleSheet.create({
+  wait: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, backgroundColor: colors.bg },
+  text: { color: colors.textSub, fontSize: 14 },
+});

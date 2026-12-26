@@ -20,7 +20,7 @@ type AuthState = {
   user: Account | null;
   /** 지난번 로그인을 기기에서 읽었는지 */
   ready: boolean;
-  /** 브라우저 창에서 로그인한다. 창을 그냥 닫았으면 false */
+  /** 브라우저 창에서 로그인한다. 서버를 깨운 뒤에 부른다 (wakeServer). 창을 그냥 닫았으면 false */
   signIn: (provider: authApi.Provider) => Promise<boolean>;
   /** 동아리 계정 연동을 푼다. 연동은 동아리 웹에서만 한다 */
   unlink: () => Promise<void>;
@@ -69,7 +69,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     async (provider: authApi.Provider) => {
-      await authApi.wakeServer();
       const back = await openForReturn((ask) => authApi.signInUrl(provider, ask));
       if (back) await finishReturn(back);
       return Boolean(back);
