@@ -122,7 +122,7 @@
       "expo-font",
       "expo-system-ui"
     ],
-    "scheme": "yeogi",
+    "scheme": "com.just2jb.formation",
     "experiments": {
       "typedRoutes": true
     }

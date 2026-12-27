@@ -13,7 +13,7 @@ import { t } from "@/model/i18n";
 // 웹 빌드: 이 화면은 작은 창에서 열린다. 창을 연 쪽에 주소를 넘기고 닫는다
 const { type: handedOver } = maybeCompleteAuthSession();
 
-/** 로그인하러 간 사이 앱이 꺼졌다가 돌아온 주소로 켜졌을 때: 이어서 마치고 홈으로 */
+/** 창을 연 쪽이 기다리지 않는 사이에 로그인하고 돌아왔을 때 (app/+native-intent.tsx): 이어서 마치고 홈으로 */
 export default function AuthReturnScreen() {
   const router = useRouter();
   const { ready, finishReturn } = useAuth();

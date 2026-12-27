@@ -20,13 +20,13 @@ describe("다른 앱에서 연 파일", () => {
   });
 
   it("공유로 받은 것을 알아본다", () => {
-    assert.equal(incomingKind("yeogi://expo-sharing", "android"), "shared");
-    assert.equal(incomingKind("yeogi:///expo-sharing?x=1", "ios"), "shared");
-    assert.equal(incomingKind("yeogi://expo-sharing-other", "android"), null);
+    assert.equal(incomingKind("com.just2jb.formation://expo-sharing", "android"), "shared");
+    assert.equal(incomingKind("com.just2jb.formation:///expo-sharing?x=1", "ios"), "shared");
+    assert.equal(incomingKind("com.just2jb.formation://expo-sharing-other", "android"), null);
   });
 
   it("다른 주소는 그대로 둔다", () => {
-    for (const url of ["yeogi://auth?ticket=1", "yeogi://open", "/play/a", "yeogi://", ""]) assert.equal(incomingKind(url, "android"), null);
+    for (const url of ["com.just2jb.formation://auth?ticket=1", "com.just2jb.formation://open", "/play/a", "com.just2jb.formation://", ""]) assert.equal(incomingKind(url, "android"), null);
   });
 
   it("주소에서 이름을 읽는다", () => {
