@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useAuth } from "@/lib/account/AuthContext";
 import { peekCloudSummary } from "@/lib/cloud/cloudList";
@@ -14,6 +14,8 @@ import { BarTitle } from "./EditorHeader";
 import { useCloudOpening, useDeviceOpening, type Opening } from "./hooks/useOpening";
 import { OpeningCover } from "./opening/OpeningCover";
 import { ProblemView } from "./opening/ProblemView";
+import { useDrawn } from "./opening/useDrawn";
+import { useShown } from "./opening/useShown";
 import type { EditorMode } from "./types";
 
 type Target = { id: string; mode: EditorMode };
@@ -49,11 +51,13 @@ type GateProps = Target & {
 function Gate({ id, mode, opening, summary, onRetry, onLost }: GateProps) {
   const router = useRouter();
   const leave = useLeave();
-  // 편집기는 그릴 것이 많다: 누르자마자 가벼운 화면으로 넘어가고, 편집기는 그 아래에서 이어서 그린다
-  const settled = useDeferredValue(true, false);
   const opened = opening.phase === "ready" ? opening.opened : null;
-  // 이미 읽어 두었으면 그 대형으로, 아니면 목록에 보이던 것으로. 여는 사이에 그림이 바뀌지 않게 처음 것을 쓴다
-  const [preview] = useState(() => (opened ? buildPreview(opened.doc) : (summary?.preview ?? null)));
+  // 편집기는 그릴 것이 많다: 덮는 화면이 먼저 나와서 움직이기 시작하고, 편집기는 그 아래에서 이어서 그린다
+  const shown = useShown();
+  const drawn = useDrawn(shown && opened != null);
+  // 목록에 보이던 것이 있으면 여는 사이에 그림이 바뀌지 않게 끝까지 그것을 쓴다
+  const [listed] = useState(opened ? null : summary?.preview);
+  const preview = useMemo(() => listed ?? (opened && buildPreview(opened.doc)), [listed, opened]);
   if (opening.phase === "signin") {
     return <ProblemView text={t("로그인이 필요한 대형이에요")} button={t("로그인")} onPress={() => router.push("/login")} />;
   }
@@ -61,15 +65,14 @@ function Gate({ id, mode, opening, summary, onRetry, onLost }: GateProps) {
     const { problem, again } = opening;
     return <ProblemView text={problem} button={again ? t("다시 불러오기") : t("목록으로")} onPress={again ? onRetry : leave} />;
   }
-  const drawn = opened != null && settled;
   return (
     <View style={styles.screen}>
-      {drawn ? (
+      {drawn && opened ? (
         <Editor id={id} initialMode={mode} opened={opened} onLost={onLost} />
       ) : (
         <OpeningBar title={opened?.doc.title ?? summary?.title ?? ""} />
       )}
-      <OpeningCover preview={preview} mode={mode} waiting={!opened} drawn={drawn} />
+      <OpeningCover preview={preview} mode={mode} waiting={!opened} shown={shown} drawn={drawn} />
     </View>
   );
 }

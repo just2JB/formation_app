@@ -8,7 +8,7 @@ import { newMediaName, type PickedMedia } from "./pickMedia";
 
 /**
  * 다른 앱에서 "열기" 나 "공유" 로 받은 영상 · 음원.
- * 주소는 화면 주소(파라미터)에 싣지 않고 여기 맡아 둔다: yeogi://open 링크로는 어떤 파일을 열지 정할 수 없다.
+ * 주소는 화면 주소(파라미터)에 싣지 않고 여기 맡아 둔다: 앱을 여는 링크로는 어떤 파일을 열지 정할 수 없다.
  */
 export type IncomingFile = { uri: string };
 

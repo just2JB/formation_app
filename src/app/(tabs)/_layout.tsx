@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Tabs } from "expo-router";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
-import { StyleSheet } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import { FormationGlyph } from "@/components/FormationGlyph";
 import { TabBar } from "@/components/TabBar";
 import { useRail } from "@/lib/hooks/usePageLayout";
@@ -16,7 +16,12 @@ const tabBar = (props: BottomTabBarProps) => <TabBar {...props} />;
 export default function TabsLayout() {
   const rail = useRail();
   return (
-    <Tabs tabBar={tabBar} screenOptions={{ headerShown: false, sceneStyle: styles.scene, tabBarPosition: rail ? "left" : "bottom" }}>
+    <Tabs
+      tabBar={tabBar}
+      // 안드로이드에서는 떼어 두면, 위로 다른 화면이 열리는 순간 탭의 내용이 먼저 사라져 까맣게 비친다
+      detachInactiveScreens={Platform.OS !== "android"}
+      screenOptions={{ headerShown: false, sceneStyle: styles.scene, tabBarPosition: rail ? "left" : "bottom" }}
+    >
       <Tabs.Screen
         name="index"
         options={{
