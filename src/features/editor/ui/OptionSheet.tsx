@@ -1,11 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { HelperWindow, SpotScroll } from "@/features/helper/HelperWindow";
+import { useSpot } from "@/features/helper/spots";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { useAppear } from "@/lib/hooks/useAppear";
 import { useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
+import type { SpotName } from "@/model/helperTopics";
 import { t } from "@/model/i18n";
 
 type Props = {
@@ -22,6 +25,7 @@ type Props = {
 export function OptionSheet({ title, onClose, dropTop, above, children }: Props) {
   const { width, height, wide, land } = useEditorLayout();
   const insets = useBarInsets();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const pop = wide && (dropTop != null || above != null);
   /** 창이 그려지는 칸의 크기 (단추 위에 띄울 때만 쓴다) */
   const [host, setHost] = useState<{ w: number; h: number } | null>(null);
@@ -57,31 +61,37 @@ export function OptionSheet({ title, onClose, dropTop, above, children }: Props)
 
   return (
     <Modal visible transparent animationType={pop ? "none" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
-      <View
-        style={[styles.host, !pop && styles.scrim]}
-        onLayout={above ? (e) => setHost({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }) : undefined}
-      >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("닫기")} />
-        <Animated.View style={panel} accessibilityViewIsModal accessibilityLabel={title}>
-          {pop || land ? null : <View style={styles.handle} />}
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={pop ? styles.popBody : styles.body}
-            keyboardShouldPersistTaps="handled"
-          >
-            {children}
-          </ScrollView>
-        </Animated.View>
-      </View>
+      <HelperWindow>
+        <View
+          style={[styles.host, !pop && styles.scrim]}
+          onLayout={above ? (e) => setHost({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }) : undefined}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("닫기")} />
+          <Animated.View style={panel} accessibilityViewIsModal accessibilityLabel={title}>
+            {pop || land ? null : <View style={styles.handle} />}
+            <SpotScroll scroll={scrollRef}>
+              <ScrollView
+                ref={scrollRef}
+                style={styles.scroll}
+                contentContainerStyle={pop ? styles.popBody : styles.body}
+                keyboardShouldPersistTaps="handled"
+              >
+                {children}
+              </ScrollView>
+            </SpotScroll>
+          </Animated.View>
+        </View>
+      </HelperWindow>
     </Modal>
   );
 }
 
 /** 제목 + 둥근 카드. line: 창에서 앞 카드와 나누는 줄 */
-export function OptionCard({ title, line = false, children }: { title: string; line?: boolean; children: ReactNode }) {
+export function OptionCard({ title, line = false, spot, children }: { title: string; line?: boolean; spot?: SpotName; children: ReactNode }) {
+  const spotRef = useSpot(spot ?? null);
   const { wide } = useEditorLayout();
   return (
-    <View style={[styles.card, wide ? styles.cardPop : styles.cardSheet, wide && line && styles.cardLine]}>
+    <View ref={spotRef} collapsable={false} style={[styles.card, wide ? styles.cardPop : styles.cardSheet, wide && line && styles.cardLine]}>
       <Text style={styles.cardTitle}>{title}</Text>
       {children}
     </View>
@@ -94,6 +104,8 @@ export function OptionTiles({ children }: { children: ReactNode }) {
 }
 
 type TileProps = {
+  /** 젤리가 가리킬 때의 이름 */
+  spot?: SpotName;
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   value: string;
@@ -107,9 +119,11 @@ type TileProps = {
 };
 
 /** 동그란 아이콘 + 이름 + 지금 값 (웹 .fmTile) */
-export function OptionTile({ icon, label, value, active = false, open, tone = colors.text, onPress }: TileProps) {
+export function OptionTile({ spot, icon, label, value, active = false, open, tone = colors.text, onPress }: TileProps) {
+  const spotRef = useSpot(spot ?? null);
   return (
     <Pressable
+      ref={spotRef}
       style={styles.tile}
       onPress={onPress}
       accessibilityRole="button"

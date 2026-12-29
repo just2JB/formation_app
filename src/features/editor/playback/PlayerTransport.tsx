@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSpot } from "@/features/helper/spots";
 import { colors } from "@/lib/theme";
 import { shownCountIn } from "@/model/countIn";
 import { formatTime } from "@/model/formationModel";
@@ -41,6 +42,8 @@ export const PlayerTransport = memo(function PlayerTransport({
   onOpenSettings,
 }: Props) {
   const { rate, volume, setVolume } = settings;
+  const playRef = useSpot("play");
+  const soundRef = useSpot("sound");
   const { time, busy } = play;
   const count = shownCountIn(settings.countdownSec, canBeatCount && settings.countInBeats);
   return (
@@ -57,6 +60,7 @@ export const PlayerTransport = memo(function PlayerTransport({
           onPress={play.rewind}
         />
         <Pressable
+          ref={playRef}
           style={[styles.play, land && styles.playLand]}
           onPress={play.toggle}
           accessibilityRole="button"
@@ -67,7 +71,7 @@ export const PlayerTransport = memo(function PlayerTransport({
         <VolumeButton volume={volume} onVolume={setVolume} onOpen={onQuick} size={land ? 34 : 40} iconSize={land ? 16 : 18} />
         <CountInButton text={count.text} on={count.on} onOpen={onOpenCount} />
         {land ? (
-          <Pressable style={[styles.side, styles.sideLand]} onPress={onOpenSettings}>
+          <Pressable ref={soundRef} style={[styles.side, styles.sideLand]} onPress={onOpenSettings}>
             <Ionicons name="options-outline" size={18} color={colors.textSub} />
           </Pressable>
         ) : null}

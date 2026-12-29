@@ -1,8 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { memo, useState } from "react";
+import { memo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
+import { SpotScroll } from "@/features/helper/HelperWindow";
+import { useSpot } from "@/features/helper/spots";
 import { colors, radius } from "@/lib/theme";
 import { RATE_PRESETS, formatRate, formatTime } from "@/model/formationModel";
+import type { SpotName } from "@/model/helperTopics";
 import { t } from "@/model/i18n";
 import { syncMark } from "@/model/soundSync";
 import type { BeatSettings } from "../beat/useBeatSettings";
@@ -55,61 +58,82 @@ export const PlayerPanel = memo(function PlayerPanel({
 }: Props) {
   const { rate, setRate, soundSync, setSoundSync } = settings;
   const [syncOpen, setSyncOpen] = useState(false);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   return (
     <DismissZone onDismiss={onDismiss} style={styles.panel}>
-      <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-        <Text style={styles.title}>{t("보기")}</Text>
-        <View style={styles.tiles}>
-          <ViewTiles view={view} />
-        </View>
+      <SpotScroll scroll={scrollRef}>
+        <ScrollView ref={scrollRef} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          <Text style={styles.title}>{t("보기")}</Text>
+          <View style={styles.tiles}>
+            <ViewTiles view={view} />
+          </View>
 
-        <Text style={styles.title}>{t("배속 · {rate}", { rate: formatRate(rate) })}</Text>
-        <View style={styles.chips}>
-          {RATE_PRESETS.map((v: number) => {
-            const on = Math.abs(rate - v) < 0.005;
-            return (
-              <Pressable key={v} style={[styles.chip, on && styles.chipOn]} onPress={() => setRate(v)}>
-                <Text style={[styles.chipText, on && { color: colors.bg }]}>{formatRate(v)}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+          <Part spot="opt-rate">
+            <Text style={styles.title}>{t("배속 · {rate}", { rate: formatRate(rate) })}</Text>
+            <View style={styles.chips}>
+              {RATE_PRESETS.map((v: number) => {
+                const on = Math.abs(rate - v) < 0.005;
+                return (
+                  <Pressable key={v} style={[styles.chip, on && styles.chipOn]} onPress={() => setRate(v)}>
+                    <Text style={[styles.chipText, on && { color: colors.bg }]}>{formatRate(v)}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Part>
 
-        <LoopRow play={play} />
+          <Part spot="opt-loop">
+            <LoopRow play={play} />
+          </Part>
 
-        <CountInSettings settings={settings} beat={beat} />
+          <Part spot="opt-count">
+            <CountInSettings settings={settings} beat={beat} />
+          </Part>
 
-        <Text style={styles.title}>{t("박자 · 음원 · 영상")}</Text>
-        <View style={styles.tiles}>
-          <PlayerTile icon="pulse-outline" label={t("박자 카운트")} value={bpm ? `${bpm} BPM` : t("설정#하기")} on={beat.countGrid != null} onPress={onOpenBeat} />
-          <PlayerTile
-            icon="headset-outline"
-            label={t("소리 싱크")}
-            value={syncMark(soundSync)}
-            on={soundSync !== 0}
-            open={syncOpen}
-            onPress={() => setSyncOpen((v) => !v)}
-          />
-          <PlayerTile
-            icon="musical-notes"
-            label={t("음원")}
-            value={linked ? t("연결됨") : canEdit ? t("불러오기") : t("없음")}
-            on={linked}
-            onPress={linked || !canEdit ? onOpenAudio : onPickAudio}
-          />
-          <PlayerTile icon="videocam-outline" label={t("영상")} value={video.text} on={video.shown} onPress={onVideo} />
-        </View>
-        {syncOpen ? <SyncDetail ms={soundSync} onChange={setSoundSync} /> : null}
+          <Text style={styles.title}>{t("박자 · 음원 · 영상")}</Text>
+          <View style={styles.tiles}>
+            <PlayerTile spot="beat" icon="pulse-outline" label={t("박자 카운트")} value={bpm ? `${bpm} BPM` : t("설정#하기")} on={beat.countGrid != null} onPress={onOpenBeat} />
+            <PlayerTile
+              spot="opt-sync"
+              icon="headset-outline"
+              label={t("소리 싱크")}
+              value={syncMark(soundSync)}
+              on={soundSync !== 0}
+              open={syncOpen}
+              onPress={() => setSyncOpen((v) => !v)}
+            />
+            <PlayerTile
+              spot={canEdit ? "load-audio" : undefined}
+              icon="musical-notes"
+              label={t("음원")}
+              value={linked ? t("연결됨") : canEdit ? t("불러오기") : t("없음")}
+              on={linked}
+              onPress={linked || !canEdit ? onOpenAudio : onPickAudio}
+            />
+            <PlayerTile spot="video" icon="videocam-outline" label={t("영상")} value={video.text} on={video.shown} onPress={onVideo} />
+          </View>
+          {syncOpen ? <SyncDetail ms={soundSync} onChange={setSoundSync} /> : null}
 
-        <Text style={styles.title}>{t("더 보기")}</Text>
-        <View style={styles.tiles}>
-          <PlayerTile icon="share-outline" label={t("내보내기")} on={false} onPress={onExport} />
-          {hasFile ? <PlayerTile icon="download-outline" label={t("음원 받기")} on={false} onPress={onShareAudio} /> : null}
-        </View>
-      </ScrollView>
+          <Text style={styles.title}>{t("더 보기")}</Text>
+          <View style={styles.tiles}>
+            <PlayerTile icon="share-outline" label={t("내보내기")} on={false} onPress={onExport} />
+            {hasFile ? <PlayerTile icon="download-outline" label={t("음원 받기")} on={false} onPress={onShareAudio} /> : null}
+          </View>
+        </ScrollView>
+      </SpotScroll>
     </DismissZone>
   );
 });
+
+/** 제목과 그 아래 설정 한 묶음 */
+function Part({ spot, children }: { spot: SpotName; children: ReactNode }) {
+  const spotRef = useSpot(spot);
+  return (
+    <View ref={spotRef} collapsable={false} style={styles.part}>
+      {children}
+    </View>
+  );
+}
 
 /** 구간 반복: 켜기 · 시작과 끝 */
 function LoopRow({ play }: { play: Transport }) {
@@ -151,6 +175,7 @@ function LoopRow({ play }: { play: Transport }) {
 const styles = StyleSheet.create({
   panel: { width: 320, flexGrow: 0, borderLeftWidth: 1, borderColor: colors.surface2, backgroundColor: colors.bg },
   content: { padding: 16, gap: 12, paddingBottom: 32 },
+  part: { gap: 12 },
   title: { color: colors.textSub, fontSize: 12, fontWeight: "700", marginTop: 6 },
   tiles: { flexDirection: "row", gap: 6 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },

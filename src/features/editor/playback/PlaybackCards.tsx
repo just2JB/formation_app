@@ -36,6 +36,7 @@ export function PlaybackCards({ editor, onOpenBeat }: { editor: EditorState; onO
       <OptionCard title={t("재생 옵션")}>
         <OptionTiles>
           <OptionTile
+            spot="opt-rate"
             icon="speedometer-outline"
             label={t("배속")}
             value={formatRate(rate)}
@@ -44,6 +45,7 @@ export function PlaybackCards({ editor, onOpenBeat }: { editor: EditorState; onO
             onPress={() => toggle("rate")}
           />
           <OptionTile
+            spot="opt-loop"
             icon="repeat"
             label={t("구간 반복")}
             value={loop.on ? t("켜짐") : isLoopReady(transport) ? t("꺼짐") : t("설정#하기")}
@@ -53,6 +55,7 @@ export function PlaybackCards({ editor, onOpenBeat }: { editor: EditorState; onO
             onPress={() => toggle("loop")}
           />
           <OptionTile
+            spot="opt-count"
             icon="stopwatch-outline"
             label={t("시작 카운트")}
             value={count.text}
@@ -68,6 +71,7 @@ export function PlaybackCards({ editor, onOpenBeat }: { editor: EditorState; onO
             onPress={onOpenBeat}
           />
           <OptionTile
+            spot="opt-sync"
             icon="headset-outline"
             label={t("소리 싱크")}
             value={syncMark(soundSync)}

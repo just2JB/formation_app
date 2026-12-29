@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSpot } from "@/features/helper/spots";
 import { colors, radius } from "@/lib/theme";
 import { formatRate, formatTime } from "@/model/formationModel";
 import { PlayIcon } from "./PlayIcon";
@@ -27,6 +28,8 @@ type Props = {
 export const AudioBar = memo(function AudioBar({ shape, play, settings, linked, text, onQuick, onOpenSettings }: Props) {
   const { rate, volume, setVolume } = settings;
   const { time, busy, loop } = play;
+  const playRef = useSpot("play");
+  const soundRef = useSpot("sound");
   const wide = shape === "wide";
   return (
     <View style={[styles.bar, wide && styles.barWide, shape === "land" && styles.barLand]}>
@@ -37,7 +40,7 @@ export const AudioBar = memo(function AudioBar({ shape, play, settings, linked, 
       <View style={styles.controls}>
         {wide ? <LoopQuickButton on={loop.on} onOpen={onQuick} /> : null}
         <RewindButton time={time} busy={busy} style={styles.rewind} onPress={play.rewind} />
-        <Pressable style={styles.play} onPress={play.toggle} accessibilityRole="button" accessibilityLabel={play.label}>
+        <Pressable ref={playRef} style={styles.play} onPress={play.toggle} accessibilityRole="button" accessibilityLabel={play.label}>
           <PlayIcon on={busy} waiting={play.waiting} size={17} />
         </Pressable>
         <VolumeButton volume={volume} onVolume={setVolume} onOpen={onQuick} size={32} iconSize={16} />
@@ -45,7 +48,7 @@ export const AudioBar = memo(function AudioBar({ shape, play, settings, linked, 
       </View>
 
       <View style={styles.right}>
-        <Pressable style={[styles.track, linked && styles.trackOn]} onPress={onOpenSettings}>
+        <Pressable ref={soundRef} style={[styles.track, linked && styles.trackOn]} onPress={onOpenSettings}>
           <Ionicons name="musical-notes" size={13} color={linked ? colors.text : colors.textSub} />
           <Text style={[styles.trackName, linked && { color: colors.text }]} numberOfLines={1}>
             {text}

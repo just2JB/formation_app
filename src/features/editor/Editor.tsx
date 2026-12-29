@@ -1,6 +1,8 @@
 import { useMemo, useRef, type ComponentRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { TrackDecoder } from "@/components/TrackDecoder";
+import { PracticeBar } from "@/features/helper/PracticeBar";
+import { usePractice } from "@/features/helper/usePractice";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
@@ -30,6 +32,7 @@ import { DismissZone } from "./ui/DismissZone";
 /** 편집기: useEditor 의 상태를 받아, 화면 크기와 모드에 맞춰 무대 · 타임라인 · 재생 줄을 쌓는다 */
 export function Editor(props: EditorProps) {
   const editor = useEditor(props);
+  const practice = usePractice(editor, props.id);
   const { screen, sideways, canEdit, mode, editMode, edits, play, transport, settings, beat, audio, media } = editor;
   const { now, view, selection, moves, pose, formations, marks, windows, show } = editor;
   const { wide, landscape, tall, full } = screen;
@@ -81,19 +84,20 @@ export function Editor(props: EditorProps) {
   const linked = Boolean(audio.name);
   const canBeatCount = beat.countGrid != null;
 
-  const tools =
-    (editMode || tall) && !full ? (
-      <StageTools
-        editMode={editMode}
-        view={view}
-        snap={editor.snap}
-        onSnap={editor.toggleSnap}
-        adding={selection.adding}
-        onAdding={selection.toggleAdding}
-        land={sideways}
-        onDismiss={selection.clear}
-      />
-    ) : null;
+  const tools = full ? null : practice ? (
+    <PracticeBar practice={practice} asleep={play.playing} />
+  ) : editMode || tall ? (
+    <StageTools
+      editMode={editMode}
+      view={view}
+      snap={editor.snap}
+      onSnap={editor.toggleSnap}
+      adding={selection.adding}
+      onAdding={selection.toggleAdding}
+      land={sideways}
+      onDismiss={selection.clear}
+    />
+  ) : null;
   // 전체 보기에서도 보인다
   const markBar = marks.on ? (
     <MarkBar
@@ -128,6 +132,8 @@ export function Editor(props: EditorProps) {
       settings={settings}
       loopOn={play.loop.on}
       canBeatCount={canBeatCount}
+      playing={play.playing}
+      seat={!practice}
       onDancers={show.dancers}
       onStage={show.stage}
       onVideo={media.pressVideo}
@@ -208,6 +214,7 @@ export function Editor(props: EditorProps) {
             <View style={styles.landTilesRow}>
               <ViewTiles view={view} />
               <PlayerTile
+                spot="video"
                 icon="videocam-outline"
                 label={t("영상")}
                 value={media.videoButton.text}
@@ -272,6 +279,7 @@ export function Editor(props: EditorProps) {
           mode={mode}
           canEdit={canEdit}
           playing={play.playing}
+          seat={!practice}
           save={editor.save.notice}
           canUndo={edits.canUndo}
           canRedo={edits.canRedo}

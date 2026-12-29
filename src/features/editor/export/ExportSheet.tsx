@@ -1,7 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import type Svg from "react-native-svg";
+import { useSpot } from "@/features/helper/spots";
 import { tell } from "@/lib/dialogs";
 import { useLatest } from "@/lib/hooks/useLatest";
 import { colors } from "@/lib/theme";
@@ -147,7 +148,7 @@ export function ExportSheet({ doc, flipped, dropTop, onClose }: Props) {
           <PillSwitch label={t("다크")} value={dark} onChange={setDark} />
           <PillSwitch label={t("관객 위")} value={audienceTop} onChange={setAudienceTop} />
         </View>
-        <View style={styles.btnRow}>
+        <ImageRow>
           <BigButton
             text={busy === "image" ? t("만드는 중…") : pages > 1 ? t("이미지 {n}장 저장", { n: pages }) : t("이미지 저장")}
             disabled={busy != null || !layout}
@@ -165,9 +166,9 @@ export function ExportSheet({ doc, flipped, dropTop, onClose }: Props) {
               <Ionicons name="share-outline" size={20} color={colors.text} />
             </Pressable>
           )}
-        </View>
+        </ImageRow>
       </OptionCard>
-      <OptionCard title={t("데이터 파일")} line>
+      <OptionCard title={t("데이터 파일")} line spot="save-file">
         <View style={styles.btnRow}>
           <BigButton
             text={busy === "file" ? t("만드는 중…") : Platform.OS === "web" ? t("파일 저장") : t("파일 보내기")}
@@ -177,6 +178,16 @@ export function ExportSheet({ doc, flipped, dropTop, onClose }: Props) {
         </View>
       </OptionCard>
     </OptionSheet>
+  );
+}
+
+/** 자리는 창 안에서 등록해야 젤리가 창 위에 그려진다 */
+function ImageRow({ children }: { children: ReactNode }) {
+  const spotRef = useSpot("save-image");
+  return (
+    <View ref={spotRef} collapsable={false} style={styles.btnRow}>
+      {children}
+    </View>
   );
 }
 

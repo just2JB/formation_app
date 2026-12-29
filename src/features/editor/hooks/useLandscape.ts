@@ -10,12 +10,14 @@ type Options = {
   on: boolean;
   /** 타임라인을 접어 무대 아래쪽을 비워 둔다 (영상 맞추기). 끝나면 그 전으로 돌아간다 */
   makeRoom: boolean;
+  /** 접어 두었어도 펴 둔다 (젤리가 타임라인의 버튼을 가리키는 동안) */
+  open: boolean;
 };
 
 export type Landscape = ReturnType<typeof useLandscape>;
 
 /** 폰 가로 (웹 21-landscape.css): 본문은 세로로 스크롤하고, 타임라인은 재생 줄 위에 떠서 무대 아래쪽을 덮는다 */
-export function useLandscape({ on, makeRoom }: Options) {
+export function useLandscape({ on, makeRoom, open }: Options) {
   const [folded, setFolded] = useState(false);
   /** 비워 두는 동안 손잡이로 다시 폈는지 */
   const [peeking, setPeeking] = useState(false);
@@ -28,7 +30,7 @@ export function useLandscape({ on, makeRoom }: Options) {
     () => (makeRoom ? setPeeking((v) => !v) : setFolded((v) => !v)),
     [makeRoom],
   );
-  const down = makeRoom ? !peeking : folded;
+  const down = !open && (makeRoom ? !peeking : folded);
 
   const body = useBoxSize();
   const dock = useBoxSize();

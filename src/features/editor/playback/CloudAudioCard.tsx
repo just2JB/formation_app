@@ -48,7 +48,7 @@ export function CloudAudioCard({ shelf, media, canEdit, onVideoSound }: Props) {
     });
 
   return (
-    <OptionCard title={t("음원")} line>
+    <OptionCard title={t("음원")} line spot="load-audio">
       {progress ? <Text style={styles.note}>{progress}</Text> : null}
       {!list ? (
         progress ? null : <Text style={styles.note}>{t("불러오는 중")}</Text>

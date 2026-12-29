@@ -1,7 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { memo } from "react";
+import { memo, useRef, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { SpotScroll } from "@/features/helper/HelperWindow";
+import { useSpot } from "@/features/helper/spots";
 import { colors, radius } from "@/lib/theme";
+import type { SpotName } from "@/model/helperTopics";
 import { t } from "@/model/i18n";
 import type { ViewOptions } from "./hooks/useViewOptions";
 import { DismissZone } from "./ui/DismissZone";
@@ -25,39 +28,45 @@ type Props = {
  */
 export const StageTools = memo(function StageTools({ editMode, view, snap, onSnap, adding, onAdding, land, onDismiss }: Props) {
   const { toggle } = view;
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   return (
     <DismissZone onDismiss={onDismiss}>
-      <ScrollView
-        horizontal
-        keyboardShouldPersistTaps="handled"
-        showsHorizontalScrollIndicator={false}
-        style={styles.scroll}
-        contentContainerStyle={[styles.row, land && styles.rowLand]}
-      >
-        <Tool icon="cube-outline" label="3D" on={view.view3d} onPress={toggle.view3d} />
-        <Tool icon="layers-outline" label={t("이전 대형#보기")} on={view.ghost} onPress={toggle.ghost} />
-        <Tool icon="arrow-forward-circle-outline" label={t("다음 대형#보기")} on={view.next} onPress={toggle.next} />
-        {editMode ? (
-          <>
-            <Tool icon="grid-outline" label={t("칸에 맞추기")} on={snap} onPress={onSnap} />
-            <Tool icon="checkmark-done-outline" label={t("다중 선택")} on={adding} onPress={onAdding} />
-          </>
-        ) : (
-          <>
-            <Tool icon="swap-horizontal-outline" label={t("좌우 반전")} on={view.mirrored} onPress={toggle.mirrored} />
-            <Tool icon="swap-vertical-outline" label={t("관객 위로")} on={view.flipped} onPress={toggle.flipped} />
-          </>
-        )}
-      </ScrollView>
+      <SpotScroll scroll={scrollRef} across>
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          keyboardShouldPersistTaps="handled"
+          showsHorizontalScrollIndicator={false}
+          style={styles.scroll}
+          contentContainerStyle={[styles.row, land && styles.rowLand]}
+        >
+          <Tool spot="view3d" icon="cube-outline" label="3D" on={view.view3d} onPress={toggle.view3d} />
+          <Tool spot="ghost" icon="layers-outline" label={t("이전 대형#보기")} on={view.ghost} onPress={toggle.ghost} />
+          <Tool spot="next" icon="arrow-forward-circle-outline" label={t("다음 대형#보기")} on={view.next} onPress={toggle.next} />
+          {editMode ? (
+            <>
+              <Tool spot="snap" icon="grid-outline" label={t("칸에 맞추기")} on={snap} onPress={onSnap} />
+              <Tool spot="multi" icon="checkmark-done-outline" label={t("다중 선택")} on={adding} onPress={onAdding} />
+            </>
+          ) : (
+            <>
+              <Tool icon="swap-horizontal-outline" label={t("좌우 반전")} on={view.mirrored} onPress={toggle.mirrored} />
+              <Tool icon="swap-vertical-outline" label={t("관객 위로")} on={view.flipped} onPress={toggle.flipped} />
+            </>
+          )}
+        </ScrollView>
+      </SpotScroll>
     </DismissZone>
   );
 });
 
-type ToolProps = { icon: keyof typeof Ionicons.glyphMap; label: string; on: boolean; onPress: () => void };
+type ToolProps = { spot?: SpotName; icon: keyof typeof Ionicons.glyphMap; label: string; on: boolean; onPress: () => void };
 
-function Tool({ icon, label, on, onPress }: ToolProps) {
+function Tool({ spot, icon, label, on, onPress }: ToolProps) {
+  const spotRef = useSpot(spot ?? null);
   return (
     <Pressable
+      ref={spotRef}
       onPress={onPress}
       style={[styles.tool, on && styles.toolOn]}
       accessibilityRole="button"

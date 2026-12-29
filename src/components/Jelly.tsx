@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
-import { Animated, Pressable, StyleSheet, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import type { ComponentRef, ReactNode, Ref } from "react";
+import { Animated, Pressable, StyleSheet, type View, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import { useSquish, type Feel } from "@/lib/hooks/useSquish";
 
 const Touch = Animated.createAnimatedComponent(Pressable);
 
 type Props = Omit<PressableProps, "style" | "children" | "disabled"> & {
+  ref?: Ref<ComponentRef<typeof View>>;
   feel: Feel;
   disabled?: boolean;
   /** 잠긴 동안 흐리게 */

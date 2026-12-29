@@ -138,6 +138,20 @@ export async function sendUnsent(userId: string): Promise<void> {
   }
 }
 
+/**
+ * 두 계정을 합쳤다: 이 기기에서 from 으로 고치고 아직 보내지 못한 것을 to 의 것으로 옮긴다.
+ * 로그인이 풀려도 사본은 남아 있다. 여기서 옮기지 않으면 from 으로는 다시 로그인할 수 없어 보낼 길이 없다
+ */
+export async function moveUnsent(from: string, to: string): Promise<void> {
+  let moved = true;
+  for (const id of await unsentIds(from)) {
+    const kept = await readKept(from, id).catch(() => null);
+    if (kept?.edited) moved = (await changeKept(to, id, (now) => (now?.edited ? now : kept))).stored && moved;
+  }
+  // 저장 공간이 없어 옮겨 적지 못했으면 원래 것을 남긴다
+  if (moved) await clearCloudDocs(from);
+}
+
 /* ───────── 저장 ───────── */
 
 const wrap = (error: unknown) => {

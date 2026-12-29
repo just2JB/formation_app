@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { useSpot } from "@/features/helper/spots";
 import { colors, radius } from "@/lib/theme";
 import { t } from "@/model/i18n";
 import { STAGE_ZOOM_STEP, type StageViewStore } from "./stageView";
@@ -20,6 +21,7 @@ type Props = {
 
 /** 무대 오른쪽 아래: 확대 · 축소와 전체 보기. 숫자를 누르면 처음 화면으로 (웹 .fmZoom) */
 export const StageZoom = memo(function StageZoom({ view, flat = true, full = false, lift = 6, onFull }: Props) {
+  const fullRef = useSpot("full");
   return (
     <View style={[styles.zoom, { bottom: lift }]}>
       {flat ? (
@@ -36,6 +38,7 @@ export const StageZoom = memo(function StageZoom({ view, flat = true, full = fal
         </>
       ) : null}
       <Pressable
+        ref={fullRef}
         style={[styles.button, full && styles.buttonOn]}
         onPress={onFull}
         accessibilityRole="button"

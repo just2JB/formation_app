@@ -3,9 +3,11 @@ import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Polygon, Rect } from "react-native-svg";
 import { Slider } from "@/components/Slider";
+import { useSpot } from "@/features/helper/spots";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { colors, radius } from "@/lib/theme";
 import { EXTRA_MAX, GRID_MAX, GRID_MIN, GRID_PRESETS, STAGE_MAX, STAGE_MIN, gridOf, stageFloor } from "@/model/formationModel";
+import type { SpotName } from "@/model/helperTopics";
 import { k, t, type Words } from "@/model/i18n";
 import type { StageSpec } from "@/model/types";
 import { LinkButton } from "../ui/LinkButton";
@@ -63,7 +65,7 @@ export function StageSettings({ stage, flipped, onToggleFlipped, onResize, onSta
 
   return (
     <>
-      <Card title={t("크기")} right={t("{width} × {depth}칸", { width, depth })}>
+      <Card spot="stage-size" title={t("크기")} right={t("{width} × {depth}칸", { width, depth })}>
         <Presets
           label={t("크기 프리셋")}
           items={SIZE_PRESETS.map((p) => ({
@@ -79,7 +81,7 @@ export function StageSettings({ stage, flipped, onToggleFlipped, onResize, onSta
         </View>
       </Card>
 
-      <Card title={t("격자")} right={t("한 칸 {grid}m", { grid })}>
+      <Card spot="stage-grid" title={t("격자")} right={t("한 칸 {grid}m", { grid })}>
         <Presets
           label={t("격자 크기 추천")}
           items={GRID_PRESETS.map((p: { label: Words; value: number }) => ({
@@ -169,6 +171,7 @@ export function StageSettings({ stage, flipped, onToggleFlipped, onResize, onSta
       </Card>
 
       <Card
+        spot="stage-marks"
         title={t("마킹 · 사물")}
         count={markCount}
         right={markCount > 0 ? <LinkButton label={t("모두 지우기")} onPress={onClearMarks} /> : t("바닥 테이프 · 큐브 · 계단")}
@@ -206,9 +209,10 @@ export function StageSettings({ stage, flipped, onToggleFlipped, onResize, onSta
 }
 
 /** 제목 줄이 있는 카드. right: 오른쪽에 놓을 글자나 버튼 */
-function Card({ title, count = 0, right, children }: { title: string; count?: number; right?: ReactNode; children?: ReactNode }) {
+function Card({ spot, title, count = 0, right, children }: { spot?: SpotName; title: string; count?: number; right?: ReactNode; children?: ReactNode }) {
+  const spotRef = useSpot(spot ?? null);
   return (
-    <View style={styles.card}>
+    <View ref={spotRef} collapsable={false} style={styles.card}>
       <View style={styles.head}>
         <Text style={styles.title}>
           {title}

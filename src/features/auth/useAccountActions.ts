@@ -1,13 +1,32 @@
+import type { Provider } from "@/api/auth";
 import type { Account } from "@/api/client";
 import { useAuth } from "@/lib/account/AuthContext";
 import { unsentIds } from "@/lib/cloud/cloudChoreo";
 import { confirmAsk, confirmRemove, tell } from "@/lib/dialogs";
+import { useHere } from "@/lib/hooks/useHere";
 import type { RunJob } from "@/lib/hooks/useJob";
 import { t } from "@/model/i18n";
+import { providerName } from "./ProviderButton";
 
 /** 로그인한 사람이 계정으로 하는 일. 연동은 동아리 웹에서만 하고, 여기서는 풀 수만 있다 */
 export function useAccountActions(user: Account, run: RunJob) {
-  const { unlink, logout, deleteAccount } = useAuth();
+  const { connect, disconnect, unlink, logout, deleteAccount } = useAuth();
+  const isHere = useHere();
+
+  const connectLogin = (provider: Provider) => {
+    const doing = t("연결하는 중이에요…");
+    return run((say) => connect(provider, (waiting) => say(waiting ? doing : null), isHere), t("연결하지 못했어요."), doing);
+  };
+
+  const disconnectLogin = (provider: Provider) => {
+    const name = providerName(provider);
+    confirmAsk(
+      t("{name} 연결 풀기", { name }),
+      t("이제 {name} 로그인으로는 이 계정에 들어올 수 없어요. 다른 기기에서는 로그아웃돼요.", { name }),
+      t("연결 풀기"),
+      () => void run(() => disconnect(provider), t("연결을 풀지 못했어요."), t("연결을 푸는 중이에요…")),
+    );
+  };
 
   const unlinkClub = () =>
     confirmAsk(
@@ -42,5 +61,5 @@ export function useAccountActions(user: Account, run: RunJob) {
       ),
     );
 
-  return { unlinkClub, signOut, removeAccount };
+  return { connectLogin, disconnectLogin, unlinkClub, signOut, removeAccount };
 }

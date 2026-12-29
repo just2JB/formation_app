@@ -1,7 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { memo, useMemo, useRef, type ComponentRef } from "react";
+import { memo, useCallback, useMemo, useRef, type ComponentRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSpot } from "@/features/helper/spots";
 import { useBoxSize } from "@/lib/hooks/useBoxSize";
+import { useEvent } from "@/lib/hooks/useEvent";
 import { colors, radius } from "@/lib/theme";
 import { stageFloor } from "@/model/formationModel";
 import { t } from "@/model/i18n";
@@ -20,6 +22,8 @@ import { useTimelineZoom } from "./useTimelineZoom";
 const CARD_GAP = 4;
 /** 아주 짧은 대형도 누를 수 있는 폭 (px) */
 const CARD_MIN = 24;
+/** 추가 단추가 화면에 들어오게 할 때: 마지막 대형이 끝나기 이만큼 전 (px) */
+const ADD_NEAR = 72;
 /** 마지막 대형 뒤에 추가 단추가 들어갈 자리 (px) */
 const ADD_ROOM = 76;
 
@@ -107,6 +111,15 @@ export const Timeline = memo(function Timeline({
   const floor = useMemo(() => stageFloor(stage), [stage]);
   const lastEndMs = times[times.length - 1]?.end ?? 0;
   const lastEnd = lastEndMs * pxPerMs;
+  const bringAdd = useEvent(() => onSeek(Math.max(0, lastEndMs - ADD_NEAR / pxPerMs)));
+  const addSpotRef = useSpot("add", bringAdd);
+  const setAdd = useCallback(
+    (node: ComponentRef<typeof View> | null) => {
+      addRef.current = node;
+      addSpotRef(node);
+    },
+    [addSpotRef],
+  );
   const length = Math.max(Math.max(endMs, 1000) * pxPerMs, lastEnd + (canEdit ? ADD_ROOM : 0), 120);
   /** 든 카드를 놓으면 들어갈 자리 */
   const slot = reorder ? placed?.get(formations[reorder.from]?.id)?.time : null;
@@ -190,7 +203,7 @@ export const Timeline = memo(function Timeline({
             })}
             {canEdit ? (
               <Pressable
-                ref={addRef}
+                ref={setAdd}
                 style={({ pressed }) => [
                   styles.add,
                   { left: lastEnd + 8 },

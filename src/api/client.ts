@@ -35,9 +35,14 @@ export type Account = {
   name: string;
   /** 로그인한 회사가 알려 주지 않으면 null */
   email: string | null;
+  /** 연결한 로그인 회사들. 이 가운데 어느 것으로 로그인해도 이 계정이다 */
   providers: string[];
+  /** 회사마다 어느 계정인지: 이메일, 없으면 이름. 예전에 기기에 적어 둔 계정에는 없다 */
+  logins?: Record<string, string>;
   /** 연동한 동아리 계정. 연동하면 동아리 팀의 대형도 보인다 */
   linked: { name: string } | null;
+  /** 이 계정에 합쳐져 없어진 계정들의 _id */
+  merged?: string[];
 };
 
 type RefreshResponse = { accessToken?: string; token?: string };
@@ -124,6 +129,11 @@ export function serverSaid(error: unknown): string | undefined {
   const said = (error as AxiosError<{ message?: string }>)?.response?.data?.message;
   return said && (lang() === "ko" || !/[가-힣]/.test(said)) ? said : undefined;
 }
+
+/** 연결하려는 로그인으로 따로 쓰던 계정에 든 것 */
+export type OtherAccount = { count: number; linked: boolean };
+/** 합칠지 먼저 물어야 해서 연결하지 않았으면 그 계정에 든 것. 다른 오류면 undefined */
+export const otherAccountOf = (error: unknown) => (error as AxiosError<{ other?: OtherAccount }>)?.response?.data?.other;
 
 /** 알림에 보일 말: 서버가 준 말, 연결이 끊겼으면 그 말, 우리가 만든 오류면 그 말 */
 export function errorMessage(error: unknown, fallback = t("문제가 생겼어요. 잠시 뒤 다시 해 주세요.")) {

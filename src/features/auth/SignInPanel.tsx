@@ -1,17 +1,19 @@
 import { openBrowserAsync } from "expo-web-browser";
 import { useEffect, useState } from "react";
-import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { wakeServer, type Provider } from "@/api/auth";
 import { errorMessage, privacyUrl, termsUrl } from "@/api/client";
 import { Jelly } from "@/components/Jelly";
 import { useAuth } from "@/lib/account/AuthContext";
 import { warmBrowser } from "@/lib/account/authReturn";
+import { useHere } from "@/lib/hooks/useHere";
 import type { PageLayout } from "@/lib/hooks/usePageLayout";
 import { useSlow, WAKING } from "@/lib/hooks/useSlow";
 import { colors, radius } from "@/lib/theme";
 import { k, t } from "@/model/i18n";
 import { DancingStage } from "./DancingStage";
 import { ProviderButton } from "./ProviderButton";
+import { useProviders } from "./useProviders";
 
 const LEGAL = [
   { text: k("이용약관"), url: termsUrl },
@@ -21,24 +23,17 @@ const LEGAL = [
 /** 로그인 버튼들과 무대. 로그인 화면과, 로그인하지 않은 클라우드 탭이 같이 쓴다 */
 export function SignInPanel({ layout: { width, height, insets }, onDone }: { layout: PageLayout; onDone?: () => void }) {
   const { signIn } = useAuth();
+  const isHere = useHere();
   /** 넓은 화면 · 폰 가로: 무대와 버튼을 나란히 */
   const split = width >= 700;
   /** 누른 버튼. waking: 서버를 깨우는 중 (그 뒤에 창에서 로그인하는 시간은 서버를 기다리는 시간이 아니다) */
   const [busy, setBusy] = useState<{ provider: Provider; waking: boolean } | null>(null);
   const slow = useSlow(busy?.waking ?? false);
   const [error, setError] = useState<string | null>(null);
-  /** iOS 에서는 늘 둔다 (App Store 심사 지침 4.8). 다른 곳에서는 서버에 키를 넣은 뒤에만 */
-  const [apple, setApple] = useState(Platform.OS === "ios");
-  const providers: Provider[] = apple ? ["kakao", "google", "apple"] : ["kakao", "google"];
+  const providers = useProviders();
 
-  useEffect(() => {
-    // 버튼을 누르기 전에 잠든 서버도, 창을 띄울 브라우저도 깨워 둔다
-    wakeServer().then(
-      (ready) => ready.includes("apple") && setApple(true),
-      () => {},
-    );
-    return warmBrowser();
-  }, []);
+  // 버튼을 누르기 전에 창을 띄울 브라우저를 깨워 둔다
+  useEffect(() => warmBrowser(), []);
 
   const start = async (provider: Provider) => {
     setBusy({ provider, waking: true });
@@ -46,8 +41,11 @@ export function SignInPanel({ layout: { width, height, insets }, onDone }: { lay
     let done = false;
     try {
       await wakeServer();
-      setBusy({ provider, waking: false });
-      done = await signIn(provider);
+      // 기다리는 사이 다른 화면으로 갔으면 창을 띄우지 않는다
+      if (isHere()) {
+        setBusy({ provider, waking: false });
+        done = await signIn(provider);
+      }
     } catch (e) {
       setError(errorMessage(e, t("로그인하지 못했어요.")));
     }

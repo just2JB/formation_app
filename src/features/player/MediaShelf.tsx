@@ -3,6 +3,8 @@ import { useCallback, useState, type ReactNode } from "react";
 import { HeaderButton, PageHeader } from "@/components/PageHeader";
 import { PopMenu } from "@/components/PopMenu";
 import { TextPrompt } from "@/components/TextPrompt";
+import { HelperSeat } from "@/features/helper/HelperSeat";
+import { useSpot } from "@/features/helper/spots";
 import { useJob } from "@/lib/hooks/useJob";
 import type { MediaSource } from "@/lib/media/pickMedia";
 import { addPlayerFolder, removePlayerFolder } from "@/lib/storage/playerFolders";
@@ -35,6 +37,7 @@ type Props = {
 /** 플레이어의 목록 한 장. 탭의 첫 화면과 폴더 안이 같이 쓴다 */
 export function MediaShelf({ title, folder, folders, items, onBack, tools, empty }: Props) {
   const router = useRouter();
+  const addRef = useSpot("player-add");
   const { busy, run } = useJob();
   const [keeping, setKeeping] = useState(false);
   const [addMenu, setAddMenu] = useState<{ x: number; y: number } | null>(null);
@@ -76,9 +79,11 @@ export function MediaShelf({ title, folder, folders, items, onBack, tools, empty
           doing={keeping ? t("파일을 넣는 중") : null}
           lead={onBack && { icon: "chevron-back", label: t("뒤로"), onPress: onBack }}
         >
+          <HelperSeat spot="seat-player" style={{ marginHorizontal: 6 }} />
           {tools}
           {blank ? null : (
             <HeaderButton
+              ref={addRef}
               icon="add"
               text={t("추가")}
               label={t("영상 · 음원 추가")}

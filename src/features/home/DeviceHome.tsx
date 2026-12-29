@@ -4,12 +4,16 @@ import type { CardTag } from "@/components/CardTitle";
 import { ListNotice } from "@/components/ListNotice";
 import { HeaderButton } from "@/components/PageHeader";
 import { PopMenu } from "@/components/PopMenu";
+import { useSpot } from "@/features/helper/spots";
+import { useStartPractice } from "@/features/helper/useStartPractice";
+import { WelcomeCard } from "@/features/helper/WelcomeCard";
 import { useAuth } from "@/lib/account/AuthContext";
 import { cloudLinks, dropLinks } from "@/lib/cloud/cloudCopy";
 import { confirmRemove } from "@/lib/dialogs";
 import { useJob } from "@/lib/hooks/useJob";
 import { loadShelf, useDeviceList } from "@/lib/storage/choreoShelf";
 import { copyChoreography, createChoreography, deleteChoreography, getChoreography } from "@/lib/storage/localChoreo";
+import { SETTINGS, useSavedFlag } from "@/lib/storage/useSavedSetting";
 import { useSaved } from "@/lib/storage/savedStore";
 import type { ChoreoSummary } from "@/model/choreoShelf";
 import { createInitialDoc } from "@/model/formationModel";
@@ -96,11 +100,18 @@ export function DeviceHome({ tab, onTab }: HomeTabs) {
     );
 
   const empty = list?.length === 0;
+  const newRef = useSpot("new-doc");
+  const [helper] = useSavedFlag(SETTINGS.helper);
+  const [met, setMet] = useSavedFlag(SETTINGS.helperMet);
+  const startPractice = useStartPractice(run);
+  /** 처음 켰을 때만 연습을 권한다 */
+  const welcome = empty && helper && !met;
   return (
     <>
-      <HomeHeader tab={tab} onTab={onTab} doing={doing}>
+      <HomeHeader tab={tab} onTab={onTab} doing={doing} seat={!welcome}>
         {empty ? null : (
           <HeaderButton
+            ref={newRef}
             icon="add"
             text={t("새 대형")}
             label={t("새 대형 추가")}
@@ -110,7 +121,10 @@ export function DeviceHome({ tab, onTab }: HomeTabs) {
         )}
       </HomeHeader>
       {empty ? (
-        <EmptyHome busy={busy} onCreate={() => void create()} onImport={() => void importFile()} />
+        <>
+          <EmptyHome busy={busy} onCreate={() => void create()} onImport={() => void importFile()} />
+          {welcome ? <WelcomeCard busy={busy} onStart={startPractice} onSkip={() => setMet(true)} /> : null}
+        </>
       ) : list || failed ? (
         <ChoreoList
           sections={[{ key: "device", items, empty: "" }]}

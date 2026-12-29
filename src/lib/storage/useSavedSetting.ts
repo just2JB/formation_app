@@ -40,6 +40,12 @@ export const SETTINGS = {
   clickVolume: { key: "yeogi.local.clickVolume.v1", fallback: 0.7, clean: unit },
   /** 플레이어의 반복 (REPEAT) */
   playerRepeat: { key: "yeogi.local.playerRepeat.v1", fallback: REPEAT.off, clean: oneOf(Object.values(REPEAT)) },
+  /** 젤리 도우미: 켜고 끄기 · 색 · 캐릭터 · 테두리 (features/helper/look.ts 의 몇 번째인지) · 첫 연습을 권했는지 */
+  helper: { key: "yeogi.local.helper.v1", fallback: 1, clean: oneOf([0, 1]) },
+  helperColor: { key: "yeogi.local.helperColor.v1", fallback: 0, clean: oneOf([0, 1, 2, 3, 4, 5, 6]) },
+  helperFigure: { key: "yeogi.local.helperFigure.v1", fallback: 0, clean: oneOf([0, 1, 2, 3, 4, 5, 6]) },
+  helperRing: { key: "yeogi.local.helperRing.v1", fallback: 0, clean: oneOf([0, 1, 2, 3, 4, 5, 6]) },
+  helperMet: { key: "yeogi.local.helperMet.v1", fallback: 0, clean: oneOf([0, 1]) },
 } satisfies Record<string, Setting>;
 
 const values = new Map<string, number>();
