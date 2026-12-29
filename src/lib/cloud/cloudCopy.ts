@@ -52,6 +52,14 @@ export const dropLinks = (gone: (localId: string, link: CloudLink) => boolean) =
     return left.length < Object.keys(links).length ? Object.fromEntries(left) : links;
   });
 
+/** 두 계정을 합쳤다: from 으로 올린 대형도 이제 to 의 것이다 */
+export const moveLinks = (from: string, to: string) =>
+  cloudLinks.change((links) =>
+    Object.values(links).some((link) => link.userId === from)
+      ? Object.fromEntries(Object.entries(links).map(([id, link]) => [id, link.userId === from ? { ...link, userId: to } : link]))
+      : links,
+  );
+
 const fileName = (uri: string | null | undefined) => uri?.split("/").pop() ?? null;
 
 /** 열려 있는 편집 화면: 올리는 사이 그 대형을 열었으면 화면의 문서에 붙인다 (서버에 바로 붙이면 화면의 저장과 부딪힌다) */
@@ -62,6 +70,16 @@ export function whileEditing(id: string, attach: (audioAssetId: string) => void)
     if (editors.get(id) === attach) editors.delete(id);
   };
 }
+
+let screens = 0;
+/** 클라우드 대형의 화면이 열려 있는 동안. 여는 중부터 센다: 연 사람이 정해진 뒤에 계정이 바뀌면 저장하지 못한다 */
+export function whileCloudOpen(): () => void {
+  screens += 1;
+  return () => {
+    screens -= 1;
+  };
+}
+export const isCloudOpen = () => screens > 0;
 
 /** 방금 서버에 만든 대형: 목록에 바로 보이고, 기다리지 않고 열리게 기기에도 남긴다 */
 async function welcome(userId: string, created: CloudChoreography): Promise<string> {

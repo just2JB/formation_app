@@ -6,10 +6,9 @@ import { useAuth } from "@/lib/account/AuthContext";
 import type { RunJob } from "@/lib/hooks/useJob";
 import { colors } from "@/lib/theme";
 import { DANCER_COLORS } from "@/model/formationModel";
-import { k, t, type Words } from "@/model/i18n";
+import { t } from "@/model/i18n";
+import { LoginsGroup } from "./LoginsGroup";
 import { SettingsGroup, SettingsRow } from "./SettingsGroup";
-
-const COMPANY: Record<string, Words> = { kakao: k("카카오"), google: k("Google"), apple: k("Apple") };
 
 export function AccountGroup({ busy, run }: { busy: boolean; run: RunJob }) {
   const router = useRouter();
@@ -31,16 +30,18 @@ export function AccountGroup({ busy, run }: { busy: boolean; run: RunJob }) {
 
 function SignedIn({ user, busy, run }: { user: Account; busy: boolean; run: RunJob }) {
   const { unlinkClub, signOut, removeAccount } = useAccountActions(user, run);
-  const companies = user.providers.map((name) => t(COMPANY[name] ?? name)).join(", ");
   return (
-    <SettingsGroup title={t("계정")}>
-      <SettingsRow label={user.name} sub={[user.email, companies].filter(Boolean).join(" · ")} lead={<AccountDot user={user} />} />
-      {user.linked ? (
-        <SettingsRow label={t("동아리 계정 연동 풀기")} value={user.linked.name} disabled={busy} onPress={unlinkClub} />
-      ) : null}
-      <SettingsRow label={t("로그아웃")} disabled={busy} onPress={() => void signOut()} />
-      <SettingsRow label={t("계정 삭제")} danger disabled={busy} onPress={removeAccount} />
-    </SettingsGroup>
+    <>
+      <SettingsGroup title={t("계정")}>
+        <SettingsRow label={user.name} sub={user.email ?? undefined} lead={<AccountDot user={user} />} />
+        {user.linked ? (
+          <SettingsRow label={t("동아리 계정 연동 풀기")} value={user.linked.name} disabled={busy} onPress={unlinkClub} />
+        ) : null}
+        <SettingsRow label={t("로그아웃")} disabled={busy} onPress={() => void signOut()} />
+        <SettingsRow label={t("계정 삭제")} danger disabled={busy} onPress={removeAccount} />
+      </SettingsGroup>
+      <LoginsGroup user={user} busy={busy} run={run} />
+    </>
   );
 }
 

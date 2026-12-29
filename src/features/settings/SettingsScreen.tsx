@@ -24,7 +24,7 @@ export function SettingsScreen() {
   const router = useRouter();
   const { insets } = usePageLayout();
   const { busy, doing, run } = useJob();
-  const slow = useSlow(busy);
+  const slow = useSlow(doing != null);
   return (
     <>
       <PageHeader title={t("설정")} doing={doing && slow ? t(WAKING) : doing} max={PAGE.narrow} />

@@ -1,7 +1,8 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useAuth } from "@/lib/account/AuthContext";
+import { whileCloudOpen } from "@/lib/cloud/cloudCopy";
 import { peekCloudSummary } from "@/lib/cloud/cloudList";
 import { useLeave } from "@/lib/hooks/useLeave";
 import { peekSummary } from "@/lib/storage/choreoShelf";
@@ -38,6 +39,7 @@ function CloudEditor(target: Target) {
   const { user } = useAuth();
   const { opening, retry, lose } = useCloudOpening(target.id);
   const [summary] = useState(() => (user ? peekCloudSummary(user._id, target.id) : null));
+  useEffect(whileCloudOpen, []);
   return <Gate {...target} opening={opening} summary={summary} onRetry={retry} onLost={lose} />;
 }
 

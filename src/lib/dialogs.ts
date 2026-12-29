@@ -37,6 +37,15 @@ export const askChoice = (title: string, message: string, buttons: DialogButton[
 export const confirmAsk = (title: string, message: string, okText: string, onOk: () => void) =>
   askChoice(title, message, [{ text: okText, onPress: onOk }, { text: t("취소"), cancel: true }]);
 
+/** 확인 창을 띄우고 답을 기다린다 → 그러겠다고 했는지 */
+export const confirmed = (title: string, message: string, okText: string) =>
+  new Promise<boolean>((resolve) =>
+    askChoice(title, message, [
+      { text: okText, onPress: () => resolve(true) },
+      { text: t("취소"), cancel: true, onPress: () => resolve(false) },
+    ]),
+  );
+
 /** 지울지 묻는 확인 창: 버튼이 빨갛다 */
 export const confirmRemove = (title: string, message: string, okText: string, onOk: () => void) =>
   askChoice(title, message, [{ text: okText, onPress: onOk, danger: true }, { text: t("취소"), cancel: true }]);

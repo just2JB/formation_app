@@ -1,4 +1,4 @@
-import { ActivityIndicator, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import type { Provider } from "@/api/auth";
 import { Jelly } from "@/components/Jelly";
@@ -7,9 +7,9 @@ import { k, t } from "@/model/i18n";
 
 /** 색 · 문구 · 그림은 세 회사의 로그인 버튼 안내를 따른다 (구글 · Apple: 밝은 버튼, 카카오: #FEE500) */
 const LOOK = {
-  kakao: { label: k("카카오 로그인"), back: "#FEE500", edge: "#FEE500", text: "rgba(0,0,0,0.85)" },
-  google: { label: k("Google 계정으로 로그인"), back: "#FFFFFF", edge: "#747775", text: "#1F1F1F" },
-  apple: { label: k("Apple로 로그인"), back: "#FFFFFF", edge: "#FFFFFF", text: "#000000" },
+  kakao: { name: k("카카오"), label: k("카카오 로그인"), back: "#FEE500", edge: "#FEE500", text: "rgba(0,0,0,0.85)" },
+  google: { name: k("구글"), label: k("Google 계정으로 로그인"), back: "#FFFFFF", edge: "#747775", text: "#1F1F1F" },
+  apple: { name: k("Apple"), label: k("Apple로 로그인"), back: "#FFFFFF", edge: "#FFFFFF", text: "#000000" },
 } satisfies Record<Provider, object>;
 
 const KAKAO =
@@ -22,6 +22,32 @@ const GOOGLE = [
   ["#FBBC05", "M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"],
   ["#34A853", "M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"],
 ] as const;
+
+export const providerName = (provider: Provider) => t(LOOK[provider].name);
+
+function Mark({ provider, size }: { provider: Provider; size: number }) {
+  if (provider === "google") {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 48 48">
+        {GOOGLE.map(([color, d]) => (
+          <Path key={color} d={d} fill={color} />
+        ))}
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d={provider === "kakao" ? KAKAO : APPLE} fill="#000" />
+    </Svg>
+  );
+}
+
+/** 회사 색 바탕의 작은 그림. 그림이 검은색이라 어두운 화면에 바로 두면 보이지 않는다 */
+export const ProviderTile = ({ provider }: { provider: Provider }) => (
+  <View style={[styles.tile, { backgroundColor: LOOK[provider].back }]}>
+    <Mark provider={provider} size={18} />
+  </View>
+);
 
 type Props = { provider: Provider; busy: boolean; disabled: boolean; onPress: () => void };
 
@@ -43,17 +69,7 @@ export function ProviderButton({ provider, busy, disabled, onPress }: Props) {
         <ActivityIndicator color="#1F1F1F" />
       ) : (
         <>
-          {provider === "google" ? (
-            <Svg width={20} height={20} viewBox="0 0 48 48">
-              {GOOGLE.map(([color, d]) => (
-                <Path key={color} d={d} fill={color} />
-              ))}
-            </Svg>
-          ) : (
-            <Svg width={20} height={20} viewBox="0 0 24 24">
-              <Path d={provider === "kakao" ? KAKAO : APPLE} fill="#000" />
-            </Svg>
-          )}
+          <Mark provider={provider} size={20} />
           <Text style={[styles.label, { color: look.text }]}>{label}</Text>
         </>
       )}
@@ -64,4 +80,5 @@ export function ProviderButton({ provider, busy, disabled, onPress }: Props) {
 const styles = StyleSheet.create({
   button: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, minHeight: 50, borderRadius: radius.md, borderWidth: 1 },
   label: { fontSize: 15, fontWeight: "600" },
+  tile: { width: 32, height: 32, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
 });

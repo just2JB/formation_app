@@ -12,7 +12,13 @@ import { createSavedStore } from "../storage/savedStore";
  * 창을 열기 전에 비밀값(verifier)을 만들어 두고 서버에는 지문(challenge)만 보낸다. 돌아올 때 받는 표는
  * 비밀값이 있어야 쓸 수 있어, 다른 앱이 돌아오는 주소를 가로채도 로그인하지 못한다 (서버 utils/appReturn.js).
  */
-export type ReturnParams = { ticket?: string; error?: string };
+export type ReturnParams = {
+  /** 로그인할 표 */
+  ticket?: string;
+  /** 지금 계정에 연결할 표. 연결하러 갔다가 안 됐으면 error 와 함께 빈 글자로 온다 */
+  connect?: string;
+  error?: string;
+};
 
 type Secret = { verifier: string; madeAt: number };
 const NONE: Secret = { verifier: "", madeAt: 0 };
@@ -26,6 +32,8 @@ const secret = createSavedStore<Secret>({
  * (plugins/withAndroidFixes.js). 서버가 창 하나를 기다리는 10분의 절반: 이어 본 창에 5분은 남는다
  */
 const SAME_WINDOW_MS = 5 * 60 * 1000;
+/** 이보다 오래된 비밀값은 쓰지 않는다: 서버가 창을 기다리는 시간이 지나 이 비밀값으로 돌아올 창이 없다 */
+const LIVE_MS = SAME_WINDOW_MS + 11 * 60 * 1000;
 /** 안드로이드: 앱이 앞으로 온 것을 돌아온 주소보다 먼저 알 때가 있다. 창을 닫은 것으로 보기 전에 기다리는 시간 */
 const LATE_URL_MS = 1500;
 
@@ -55,9 +63,9 @@ async function makeChallenge() {
 
 /** 적어 둔 비밀값 (없으면 빈 글자). 한 번만 쓴다 */
 export async function takeVerifier(): Promise<string> {
-  const { verifier } = await secret.load();
+  const { verifier, madeAt } = await secret.load();
   await secret.change(() => NONE);
-  return verifier;
+  return Date.now() - madeAt < LIVE_MS ? verifier : "";
 }
 
 let waiting = false;
