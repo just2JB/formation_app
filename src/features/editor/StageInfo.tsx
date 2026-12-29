@@ -15,13 +15,23 @@ type NameProps = {
   moving: boolean;
   /** 폰 가로와 PC/패드의 재생 모드에서만 */
   memo: MemoButton;
+  /** 눌러서 이름을 바꾼다 (편집 모드에서만) */
+  onRename?: () => void;
 };
 
 /** 무대 왼쪽 아래: 지금 대형의 번호와 이름. 이동 중에도 도착할 대형 이름을 바로 보여 준다 */
-export const NowName = memo(function NowName({ index, count, label, moving, memo: note }: NameProps) {
+export const NowName = memo(function NowName({ index, count, label, moving, memo: note, onRename }: NameProps) {
   return (
     <View style={styles.nameBar} pointerEvents="box-none">
-      <View style={styles.name}>
+      <Pressable
+        style={({ pressed }) => [styles.name, pressed && styles.pressed]}
+        disabled={!onRename}
+        onPress={onRename}
+        hitSlop={8}
+        accessibilityRole={onRename ? "button" : "text"}
+        accessibilityLabel={`${index + 1} / ${count} ${label}`}
+        accessibilityHint={onRename ? t("대형 이름 바꾸기") : undefined}
+      >
         <Text style={styles.number}>
           {index + 1}
           <Text style={styles.total}> / {count}</Text>
@@ -29,8 +39,9 @@ export const NowName = memo(function NowName({ index, count, label, moving, memo
         <Text style={styles.label} numberOfLines={1}>
           {label}
         </Text>
+        {onRename ? <Ionicons name="pencil" size={11} color={colors.textSub} /> : null}
         {moving ? <MovingTag /> : null}
-      </View>
+      </Pressable>
       {note ? (
         <Pressable style={styles.memo} onPress={note.onOpen} accessibilityRole="button" accessibilityLabel={t("메모")}>
           <Ionicons name="chatbubble-outline" size={15} color={colors.text} />
@@ -70,6 +81,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     maxWidth: "80%",
   },
+  pressed: { backgroundColor: "rgba(44,44,48,0.94)" },
   number: { color: colors.text, fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] },
   total: { color: colors.textSub, fontWeight: "500" },
   label: { color: colors.text, fontSize: 13, fontWeight: "700", flexShrink: 1 },

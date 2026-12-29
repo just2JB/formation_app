@@ -79,6 +79,7 @@ export const editor = {
 
   // 대형 한 장면
   "대형 이름": "Formation name",
+  "대형 이름 바꾸기": "Rename formation",
   "이 대형 길이 (초)": "Formation length (seconds)",
   "대형 메뉴": "Formation menu",
   "바로 뒤에 복사": "Duplicate after",

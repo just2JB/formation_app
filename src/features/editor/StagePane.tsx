@@ -177,7 +177,14 @@ export function StagePane({ editor, posePanel, memo, floatingBar }: Props) {
         ) : null}
 
         {!full && !marks.on ? (
-          <NowName index={now.index} count={now.count} label={now.label} moving={now.moving} memo={!editMode && !tall ? memo : null} />
+          <NowName
+            index={now.index}
+            count={now.count}
+            label={now.label}
+            moving={now.moving}
+            memo={!editMode && !tall ? memo : null}
+            onRename={editMode ? editor.show.rename : undefined}
+          />
         ) : null}
 
         {/* 폰 세로는 무대 아래 줄에 있어 전체 보기에서만. 좁은 화면에서는 떠 있는 막대에 자리를 내준다 */}

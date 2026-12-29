@@ -5,7 +5,12 @@ import type { PlaybackTab } from "../beat/PlaybackBeatModal";
 import type { QuickAnchor, QuickKind } from "../playback/QuickButtons";
 
 /** 글자를 적는 창 */
-export type Prompt = { kind: "title" } | { kind: "hold"; index: number } | { kind: "addDancer" };
+export type Prompt =
+  | { kind: "title" }
+  /** 대형 이름. id: 연 대형 (재생이 다음 대형으로 넘어가도 그 대형의 것을 바꾼다) */
+  | { kind: "name"; id: string }
+  | { kind: "hold"; index: number }
+  | { kind: "addDancer" };
 
 /** 열 수 있는 창과, 열 때 정하는 것 (누른 자리 등) */
 type Opened = {

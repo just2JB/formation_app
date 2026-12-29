@@ -177,6 +177,7 @@ export function useEditor({ id, initialMode, opened, onLost }: EditorProps) {
 
   /** 창 열기 (늘 같은 함수) */
   const openNote = useEvent(() => open("note", now.formation.id));
+  const openRename = useEvent(() => open("prompt", { kind: "name", id: now.formation.id }));
   const openCard = useEvent((index: number, x: number, y: number) => {
     now.pick(index);
     open("card", { index, x, y });
@@ -188,6 +189,8 @@ export function useEditor({ id, initialMode, opened, onLost }: EditorProps) {
       backups: () => open("backups"),
       dancers: () => open("dancers"),
       stage: () => open("stage"),
+      /** 지금 대형의 이름 */
+      rename: openRename,
       note: openNote,
       card: openCard,
       /** 고른 사람들의 댄서 메뉴 */
@@ -199,7 +202,7 @@ export function useEditor({ id, initialMode, opened, onLost }: EditorProps) {
       beat: () => open("playback", "beat"),
       count: (anchor: QuickAnchor) => open("count", anchor),
     }),
-    [open, openNote, openCard, openDancer],
+    [open, openRename, openNote, openCard, openDancer],
   );
 
   // 단축키 (웹 빌드에서만)
