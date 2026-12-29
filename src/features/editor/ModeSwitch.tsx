@@ -21,6 +21,7 @@ type Props = {
 /** 폰 세로 위 막대: 편집 | 재생. 두 모드에서 같은 자리에 있어 같은 곳을 눌러 오간다 */
 export const ModeSwitch = memo(function ModeSwitch({ mode, onChange, compact = false }: Props) {
   const editRef = useSpot(mode === "edit" ? null : "to-edit");
+  const playRef = useSpot(mode === "edit" ? "to-play" : null);
   return (
     <View style={styles.track} accessibilityRole="tablist">
       {MODES.map(({ key, label, icon }) => {
@@ -28,7 +29,7 @@ export const ModeSwitch = memo(function ModeSwitch({ mode, onChange, compact = f
         return (
           <Pressable
             key={key}
-            ref={key === "edit" ? editRef : undefined}
+            ref={key === "edit" ? editRef : playRef}
             style={[styles.seg, compact && styles.segCompact, on && styles.segOn]}
             hitSlop={{ top: 8, bottom: 8 }}
             onPress={() => {

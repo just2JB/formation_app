@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { PopMenu } from "@/components/PopMenu";
+import { useSpot } from "@/features/helper/spots";
 import { colors, radius } from "@/lib/theme";
 import { centerStats, formationLabel } from "@/model/formationModel";
 import { t } from "@/model/i18n";
@@ -18,9 +19,11 @@ const seconds = (ms: number) => t("{n}초", { n: Math.round(ms / 1000) });
 /** 눌러서 펼치는 센터 시간 (웹 CenterStats.jsx). 펼쳤을 때만 센다 */
 export function CenterStats(props: Props) {
   const [open, setOpen] = useState(false);
+  const spotRef = useSpot("center");
   return (
     <View style={styles.wrap}>
       <Pressable
+        ref={spotRef}
         style={styles.toggle}
         onPress={() => setOpen((now) => !now)}
         hitSlop={8}

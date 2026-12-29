@@ -6,8 +6,8 @@ export type Rect = { x: number; y: number; w: number; h: number };
 type Node = ComponentRef<typeof View>;
 type Tell = (rect: Rect | null) => void;
 
-/** 젤리만 쓰는 자리: 앉아 있는 곳 · 물어보는 창의 입력칸 · 무대 위의 사람 */
-export type Spot = SpotName | "seat-home" | "seat-player" | "seat-settings" | "seat-editor" | "seat-practice" | "ask" | "dancer-0" | "dancer-3";
+/** 젤리만 쓰는 자리: 앉아 있는 곳 · 물어보는 창의 입력칸 · 무대 위의 사람 · 끌기 시작할 곳과 끝낼 곳 */
+export type Spot = SpotName | "seat-home" | "seat-player" | "seat-settings" | "seat-editor" | "seat-practice" | "ask" | "dancer-0" | "dancer-on" | "coach-from" | "coach-to";
 
 /** 폰 가로에서 떠 있는 타임라인: 내려야 · 올려야 보이는 자리인지 */
 export type Deck = "down" | "up" | null;
@@ -20,6 +20,8 @@ type Entry = {
   reveal?: () => void;
   /** 이 안에 들어와야 보인다. 없으면 화면 */
   frame?: (tell: Tell) => void;
+  /** 이 안을 누르는 것은 안내를 따르는 것이다 (사람을 고르는 무대) */
+  room?: (tell: Tell) => void;
   /** 화면을 읽어 주는 기능의 초점을 옮긴다 */
   focus?: () => void;
   deck?: Deck;

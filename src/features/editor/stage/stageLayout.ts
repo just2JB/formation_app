@@ -131,15 +131,27 @@ function* curveHandles(which: CurveWhich, from: Positions | null, to: Positions 
   }
 }
 
+/** 휠 수 있는 길이 하나라도 있나 */
+export const hasPath = (from: Positions | null | undefined, to: Positions | null | undefined) => !curveHandles("next", from ?? null, to ?? null, null).next().done;
+
+export type Trails = Pick<StageLayout, "frames" | "ghost" | "curves" | "nextGhost" | "nextFrom" | "nextCurves">;
+function handlesOf(L: Trails): CurveHit[] {
+  const { positions } = L.frames.get();
+  return [...curveHandles("prev", L.ghost, positions, L.curves), ...(L.nextFrom ? [] : curveHandles("next", positions, L.nextGhost, L.nextCurves))];
+}
+
 /** 동선을 휘는 점 */
 export function curveHandleAt(L: StageLayout, p: XY): { hit: CurveHit; dist: number } | null {
-  const { positions } = L.frames.get();
-  const handles = [
-    ...curveHandles("prev", L.ghost, positions, L.curves),
-    ...(L.nextFrom ? [] : curveHandles("next", positions, L.nextGhost, L.nextCurves)),
-  ];
-  const found = nearest(handles, (h) => distOf(h.anchor, p), 0.45);
+  const found = nearest(handlesOf(L), (h) => distOf(h.anchor, p), 0.45);
   return found && { hit: found.item, dist: found.dist };
+}
+
+/** 도우미가 가리킬 휘는 점: 보이는 것 가운데 사람과 가장 떨어진 것 */
+export function clearBend(L: Trails, isSeen: (p: XY) => boolean): XY | null {
+  const people = Object.values(L.frames.get().positions);
+  const gapOf = (p: XY) => Math.min(...people.map((q) => distOf(p, q)));
+  const seen = handlesOf(L).map(({ anchor }) => anchor).filter(isSeen);
+  return seen.length ? seen.reduce((best, p) => (gapOf(p) > gapOf(best) ? p : best)) : null;
 }
 
 /** 방향 원의 손잡이 또는 둘레 띠를 잡았나 */

@@ -50,7 +50,7 @@ export const StageTools = memo(function StageTools({ editMode, view, snap, onSna
             </>
           ) : (
             <>
-              <Tool icon="swap-horizontal-outline" label={t("좌우 반전")} on={view.mirrored} onPress={toggle.mirrored} />
+              <Tool spot="mirror" icon="swap-horizontal-outline" label={t("좌우 반전")} on={view.mirrored} onPress={toggle.mirrored} />
               <Tool icon="swap-vertical-outline" label={t("관객 위로")} on={view.flipped} onPress={toggle.flipped} />
             </>
           )}

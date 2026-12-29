@@ -7,6 +7,7 @@ import { ListNotice } from "@/components/ListNotice";
 import { HeaderButton, HeaderIcon } from "@/components/PageHeader";
 import { PopMenu, type PopMenuItem } from "@/components/PopMenu";
 import { SignInPanel } from "@/features/auth/SignInPanel";
+import { useSpot } from "@/features/helper/spots";
 import { useAuth } from "@/lib/account/AuthContext";
 import { readKept } from "@/lib/cloud/cloudChoreo";
 import { tell } from "@/lib/dialogs";
@@ -63,6 +64,8 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
   /** 누르기 시작할 때 기기 사본을 미리 읽어 둔다 */
   const warm = useCallback((item: CloudSummary) => void readKept(userId, item._id).catch(() => {}), [userId]);
 
+  const trashRef = useSpot("trash");
+  const uploadRef = useSpot("upload");
   const upload = useUpload(run);
   const { createIn, copy, copyToTeam, sendUrl, startShare, stopShare, keep, rescue, discard, remove } = useCloudActions({
     userId,
@@ -177,8 +180,9 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
   return (
     <>
       <HomeHeader tab={tab} onTab={onTab} doing={doing}>
-        <HeaderIcon icon="trash-outline" label={t("휴지통")} onPress={() => router.push("/trash")} />
+        <HeaderIcon ref={trashRef} icon="trash-outline" label={t("휴지통")} onPress={() => router.push("/trash")} />
         <HeaderButton
+          ref={uploadRef}
           icon="cloud-upload-outline"
           text={t("올리기")}
           label={t("기기 대형을 클라우드에 올리기")}
@@ -198,6 +202,7 @@ function SignedIn({ user, tab, onTab }: HomeTabs & { user: Account }) {
       ) : (
         <ChoreoList
           sections={sections}
+          menuSpot="cloud-more"
           notice={notice}
           refreshing={refreshing}
           onRefresh={refresh}

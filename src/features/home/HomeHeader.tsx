@@ -52,7 +52,7 @@ function Titles({ tab, onTab }: HomeTabs) {
   return (
     <View style={styles.tabs} accessibilityRole="tablist">
       {TABS.map(({ key, label }, i) => (
-        <Title key={key} spot={key === "device" ? "tab-device" : null} label={t(label)} on={i === index} fresh={from !== index} onPress={() => onTab(key)} onWidth={(width) => setWidths(noteWidth(i, width))} />
+        <Title key={key} spot={`tab-${key}`} label={t(label)} on={i === index} fresh={from !== index} onPress={() => onTab(key)} onWidth={(width) => setWidths(noteWidth(i, width))} />
       ))}
       {widths.every(Boolean) ? <Dot widths={widths} index={index} from={from} /> : null}
     </View>
@@ -60,7 +60,7 @@ function Titles({ tab, onTab }: HomeTabs) {
 }
 
 type TitleProps = {
-  spot: "tab-device" | null;
+  spot: `tab-${HomeTab}`;
   label: string;
   on: boolean;
   /** 방금 탭을 바꿔서 새로 그려진 것인지 */

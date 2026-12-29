@@ -1,7 +1,10 @@
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ComponentRef, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { useHelper } from "@/features/helper/helper";
+import { addSpot, measureNode, ROOT } from "@/features/helper/spots";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { colors } from "@/lib/theme";
+import { PEOPLE_SPOTS } from "@/model/helperTopics";
 import type { XY } from "@/model/types";
 import { LiveBeat, onFirstBeat } from "./beat/LiveBeat";
 import { FOCUS_LIFT, FocusName, FocusPlay } from "./FocusOverlay";
@@ -36,6 +39,11 @@ export function StagePane({ editor, posePanel, memo, floatingBar }: Props) {
   const { video } = stageVideo;
   const { open } = editor.windows;
   const narrow = width < NARROW;
+  /** 사람을 골라 고칠 수 있다 */
+  const pickable = editMode && !playing && !play.counting && !marks.on;
+
+  /** 끄는 법을 손으로 보이는 동안에는 꾹 눌러도 메뉴를 열지 않는다: 천천히 끄는 사람이 메뉴에 막히지 않게 */
+  const coached = useHelper((helper) => helper.coach != null);
 
   const choose = useEvent((ids: string[]) => {
     selection.set(ids);
@@ -100,16 +108,19 @@ export function StagePane({ editor, posePanel, memo, floatingBar }: Props) {
         onRemove={stageVideo.remove}
       >
         {view.view3d ? (
-          <Formation3DView
-            {...both}
-            onSelect={pick3d}
-            onSelectArea={editMode ? pickArea : undefined}
-            onDragMove={editable ? moves.drag : undefined}
-            onDragEnd={moves.dragEnd}
-            onCurveMove={editable ? moves.bend : undefined}
-            onCurveEnd={moves.dragEnd}
-            onCurveLongPress={moves.reshape}
-          />
+          <>
+            <Formation3DView
+              {...both}
+              onSelect={pick3d}
+              onSelectArea={editMode ? pickArea : undefined}
+              onDragMove={editable ? moves.drag : undefined}
+              onDragEnd={moves.dragEnd}
+              onCurveMove={editable ? moves.bend : undefined}
+              onCurveEnd={moves.dragEnd}
+              onCurveLongPress={moves.reshape}
+            />
+            {pickable ? <People3D /> : null}
+          </>
         ) : (
           <Stage
             {...both}
@@ -117,6 +128,7 @@ export function StagePane({ editor, posePanel, memo, floatingBar }: Props) {
             flipped={view.flipped}
             mirrored={!editMode && view.mirrored}
             editable={editable}
+            pickable={pickable}
             multiSelectMode={editMode && selection.adding}
             markMode={marks.on}
             selectedMarkId={marks.selectedId}
@@ -126,7 +138,7 @@ export function StagePane({ editor, posePanel, memo, floatingBar }: Props) {
             onCurveMove={moves.bend}
             onCurveEnd={moves.dragEnd}
             onCurveLongPress={moves.reshape}
-            onDancerMenu={editMode && !marks.on ? openDancerMenu : undefined}
+            onDancerMenu={editMode && !marks.on && !coached ? openDancerMenu : undefined}
             onStageMenu={editMode && !marks.on ? openStageMenu : undefined}
             onSelectMark={marks.select}
             onAddMark={marks.press}
@@ -177,7 +189,14 @@ export function StagePane({ editor, posePanel, memo, floatingBar }: Props) {
         ) : null}
 
         {!full && !marks.on ? (
-          <NowName index={now.index} count={now.count} label={now.label} moving={now.moving} memo={!editMode && !tall ? memo : null} />
+          <NowName
+            index={now.index}
+            count={now.count}
+            label={now.label}
+            moving={now.moving}
+            memo={!editMode && !tall ? memo : null}
+            onRename={editMode ? editor.show.rename : undefined}
+          />
         ) : null}
 
         {/* 폰 세로는 무대 아래 줄에 있어 전체 보기에서만. 좁은 화면에서는 떠 있는 막대에 자리를 내준다 */}
@@ -202,7 +221,24 @@ export function StagePane({ editor, posePanel, memo, floatingBar }: Props) {
   );
 }
 
+/** 고리가 무대 칸의 가장자리에서 잘리지 않게. 위에는 캐릭터가 선다 */
+const EDGE = 14;
+const TOP = 52;
+
+/** 3D 에서는 사람마다의 자리를 알 수 없어, 젤리가 무대를 가리킨다 */
+function People3D() {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    const measure = (tell: Parameters<typeof measureNode>[1]) => measureNode(ref.current, tell);
+    const room: typeof measure = (tell) => measure((at) => tell(at && { x: at.x - EDGE, y: at.y - TOP, w: at.w + EDGE * 2, h: at.h + TOP + EDGE }));
+    const leaves = PEOPLE_SPOTS.map((name) => addSpot(name, { layer: ROOT, deck: "down", measure, room }));
+    return () => leaves.forEach((leave) => leave());
+  }, []);
+  return <View ref={ref} collapsable={false} style={styles.people} pointerEvents="none" />;
+}
+
 const styles = StyleSheet.create({
+  people: { position: "absolute", left: EDGE, right: EDGE, top: TOP, bottom: EDGE },
   wrap: { flex: 1, backgroundColor: colors.bg, position: "relative" },
   // 폰 가로: 편집은 남은 높이를 채우고, 재생은 스크롤 칸의 높이를 그대로 쓴다
   wrapLand: { minHeight: 150 },

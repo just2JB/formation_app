@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { GOO_BUMP, GOO_ROOM, GOO_START, around, gooEyes, gooPath, gooRider, gooStep, gooTrim, hasTrim, rimAt, rimPoint } from "./goo.js";
 
 const box = { x: 100, y: 200, w: 90, h: 36, r: 18 };
-const order = (over = {}) => ({ no: 1, job: 1, wave: 0, kind: "wrap", box, at: 0.1, pull: 0, still: false, ...over });
+const order = (over = {}) => ({ no: 1, job: 1, wave: 0, kind: "wrap", box, at: 0.1, still: false, ...over });
 /** 멎을 때까지 (없으면 null) */
 function settle(state, ask, frames = 60 * 8, each) {
   let s = state;
@@ -65,17 +65,8 @@ describe("젤리 고리", () => {
       assert.ok(far <= Math.max(s.p[2], s.p[3]) / 2 + GOO_ROOM, `${far}`);
       assert.ok(numbers(gooEyes(s)).every(Number.isFinite));
     };
-    assert.ok(settle(GOO_START, order({ pull: 34 }), undefined, check));
+    assert.ok(settle(GOO_START, order(), undefined, check));
     assert.ok(settle(GOO_START, order({ box: { x: 0, y: 0, w: 8, h: 8, r: 4 } }), undefined, check));
-  });
-
-  test("끌라고 할 때는 늘어났다가 돌아온다", () => {
-    let top = 0;
-    const done = settle(GOO_START, order({ pull: 34 }), undefined, (s) => {
-      if (s.age > 700) top = Math.max(top, s.p[6]);
-    });
-    assert.ok(top > GOO_BUMP + 15);
-    assert.equal(Math.round(done.p[6]), GOO_BUMP);
   });
 
   test("한 프레임에 감싸기와 물결을 함께 시켜도 둘 다 하고, 물결만 시키면 자리는 그대로다", () => {
@@ -91,14 +82,14 @@ describe("젤리 고리", () => {
     const gone = settle(first, order({ no: 2, job: 2, kind: "out" }), 30);
     assert.equal(gone.on, false);
     assert.equal(gooPath(gone), "M0 0");
-    const still = gooStep(GOO_START, order({ still: true, pull: 34 }), 16);
+    const still = gooStep(GOO_START, order({ still: true }), 16);
     assert.deepEqual([still.on, still.live, still.wrap, still.p[0]], [true, false, 1, 100]);
     assert.equal(gooStep(still, order({ no: 2, wave: 1, still: true }), 16).live, false);
   });
 
   test("테두리 모습마다 움직이는 내내 그림 칸 안에 있고, 덧그리는 선은 있는 것만 그린다", () => {
     for (const look of ["smooth", "wave", "echo", "tape", "stitch", "bulbs"]) {
-      const done = settle(GOO_START, order({ pull: 22 }), undefined, (s) => {
+      const done = settle(GOO_START, order(), undefined, (s) => {
         if (!s.on) return;
         for (const flat of [numbers(gooPath(s, look, true)), numbers(gooTrim(s, look)), gooRider(s, look)]) {
           assert.ok(flat.every(Number.isFinite), look);

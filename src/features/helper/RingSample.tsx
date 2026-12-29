@@ -8,7 +8,7 @@ const BOX = { x: 0, y: 0, w: 48, h: 28, r: 14 };
 const VIEW = { w: 72, h: 52 };
 /** 다 감싸고 멎은 모양 */
 const still = (look: GooLook) =>
-  gooStep(GOO_START, { no: 1, job: 1, wave: 0, kind: "wrap", box: boxFor(BOX, look), at: 0, pull: 0, still: true }, 0);
+  gooStep(GOO_START, { no: 1, job: 1, wave: 0, kind: "wrap", box: boxFor(BOX, look), at: 0, still: true }, 0);
 
 /** 설정에서 고르는 테두리의 견본. 진짜 고리와 같은 계산으로 그린다 */
 export const RingSample = memo(function RingSample({ look, color, width }: { look: GooLook; color: string; width: number }) {

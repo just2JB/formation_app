@@ -1,6 +1,9 @@
-import { Children, memo, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { Children, memo, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Reveal } from "@/components/Reveal";
+import { HelperSeat } from "@/features/helper/HelperSeat";
+import { SpotScroll } from "@/features/helper/HelperWindow";
+import { useSpot } from "@/features/helper/spots";
 import { colors, radius } from "@/lib/theme";
 import { flipSelection, swapSelection } from "@/model/formationModel";
 import { t } from "@/model/i18n";
@@ -22,6 +25,8 @@ type Props = {
   strip?: boolean;
   /** 아래 칸 맨 위에 얹는 것 (3D 설정의 몸 높이 창) */
   header?: ReactNode;
+  /** 폰 세로의 아래 칸은 도우미가 앉은 줄을 덮으므로, 도우미가 이 칸으로 옮겨 앉는다 */
+  seat?: boolean;
   onCopy: () => void;
   onPaste: () => void;
   /** 간격 · 회전 슬라이더를 끄는 동안 (되돌리기에는 뗄 때 한 번만 남는다) */
@@ -85,6 +90,7 @@ export const SelectionBar = memo(function SelectionBar({
   lift = 12,
   strip = false,
   header = null,
+  seat = false,
   onCopy,
   onPaste,
   onSlide,
@@ -106,22 +112,32 @@ export const SelectionBar = memo(function SelectionBar({
   };
   const tool = useSelectionTool({ doc, index, ids, onSlide, onSlideEnd, onChange: change, onAnimate });
   const dancerRef = useRef<ComponentRef<typeof View>>(null);
+  const dancerSpot = useSpot("dancer-set");
+  const setDancer = useCallback(
+    (node: ComponentRef<typeof View> | null) => {
+      dancerRef.current = node;
+      dancerSpot(node);
+    },
+    [dancerSpot],
+  );
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   // measureInWindow 는 안드로이드에서 상태 표시줄만큼 어긋난다 → 누른 자리와 같은 기준(pageX · pageY)으로
   const openDancer = () => dancerRef.current?.measure((_x, _y, w, _h, left, top) => onOpenDancer(left + w / 2, top));
 
   const kind = tool.active?.kind;
   const shape: BarAction[] = [
-    { icon: "expand-outline", label: t("간격"), on: kind === "spacing", onPress: () => tool.toggle("spacing") },
+    { spot: "bar-spacing", icon: "expand-outline", label: t("간격"), on: kind === "spacing", onPress: () => tool.toggle("spacing") },
     count === 2
-      ? { icon: "refresh-outline", label: t("자리 바꾸기"), onPress: () => change(swapSelection(doc, index, ids)) }
-      : { icon: "refresh-outline", label: t("회전"), on: kind === "rotate", onPress: () => tool.toggle("rotate") },
-    { icon: "reorder-three-outline", label: t("정렬"), on: kind === "align", onPress: () => tool.toggle("align") },
-    ...(count >= 3 ? [{ icon: "grid-outline", label: t("프리셋"), onPress: onTemplate } as const] : []),
-    { icon: "swap-horizontal-outline", label: t("좌우 뒤집기"), onPress: () => change(flipSelection(doc, index, ids, true)) },
+      ? { spot: "bar-swap", icon: "refresh-outline", label: t("자리 바꾸기"), onPress: () => change(swapSelection(doc, index, ids)) }
+      : { spot: "bar-rotate", icon: "refresh-outline", label: t("회전"), on: kind === "rotate", onPress: () => tool.toggle("rotate") },
+    { spot: "bar-align", icon: "reorder-three-outline", label: t("정렬"), on: kind === "align", onPress: () => tool.toggle("align") },
+    ...(count >= 3 ? [{ spot: "bar-preset", icon: "grid-outline", label: t("프리셋"), onPress: onTemplate } as const] : []),
+    { spot: "bar-flip", icon: "swap-horizontal-outline", label: t("좌우 뒤집기"), onPress: () => change(flipSelection(doc, index, ids, true)) },
     { icon: "swap-vertical-outline", label: t("앞뒤 뒤집기"), onPress: () => change(flipSelection(doc, index, ids, false)) },
   ];
   const place: BarAction[] = [
     {
+      spot: "bar-copy",
       icon: "copy-outline",
       label: t("위치 복사#단추"),
       onPress: () => {
@@ -144,7 +160,7 @@ export const SelectionBar = memo(function SelectionBar({
   const placeButtons = place.map((action) => draw(action, mini ? (multi ? 34 : 40) : undefined));
   const dancerButton = (
     <BarButton
-      ref={dancerRef}
+      ref={setDancer}
       variant={variant}
       fixedW={multi ? undefined : 40}
       icon="person-outline"
@@ -172,7 +188,10 @@ export const SelectionBar = memo(function SelectionBar({
           {said}
           {panel}
           <View style={styles.dockSections}>
-            <Text style={styles.dockCount}>{t("{n}명", { n: count })}</Text>
+            <View style={styles.dockHead}>
+              <Text style={styles.dockCount}>{t("{n}명", { n: count })}</Text>
+              {seat ? <HelperSeat spot="seat-editor" style={styles.dockSeat} /> : null}
+            </View>
             {multi ? (
               <Section title={t("모양")} cols={4}>
                 {shapeButtons}
@@ -197,17 +216,20 @@ export const SelectionBar = memo(function SelectionBar({
     return (
       <View style={styles.strip} {...toolbar}>
         {header}
-        <ScrollView
-          horizontal
-          keyboardShouldPersistTaps="handled"
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.stripRow}
-        >
-          <Text style={styles.stripCount}>{t("{n}명", { n: count })}</Text>
-          {shapeButtons}
-          {placeButtons}
-          {dancerButton}
-        </ScrollView>
+        <SpotScroll scroll={scrollRef} across>
+          <ScrollView
+            ref={scrollRef}
+            horizontal
+            keyboardShouldPersistTaps="handled"
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.stripRow}
+          >
+            <Text style={styles.stripCount}>{t("{n}명", { n: count })}</Text>
+            {shapeButtons}
+            {placeButtons}
+            {dancerButton}
+          </ScrollView>
+        </SpotScroll>
         {/* 안내 · 세부 조절은 띠 바로 위에 뜬다 */}
         {said ? <View style={styles.above}>{said}</View> : null}
         {panel ? <View style={styles.above}>{panel}</View> : null}
@@ -242,14 +264,17 @@ export const SelectionBar = memo(function SelectionBar({
       {mini ? (
         <View style={styles.miniBar}>{inside}</View>
       ) : (
-        <ScrollView
-          horizontal
-          keyboardShouldPersistTaps="handled"
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.floatBar}
-        >
-          {inside}
-        </ScrollView>
+        <SpotScroll scroll={scrollRef} across>
+          <ScrollView
+            ref={scrollRef}
+            horizontal
+            keyboardShouldPersistTaps="handled"
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.floatBar}
+          >
+            {inside}
+          </ScrollView>
+        </SpotScroll>
       )}
     </View>
   );
@@ -301,6 +326,9 @@ const styles = StyleSheet.create({
   },
   dockBody: { gap: 10 },
   dockSections: { gap: 12 },
+  dockHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  // 줄의 높이는 글자가 정한다
+  dockSeat: { marginVertical: -8, marginRight: 2 },
   dockCount: { paddingHorizontal: 2, color: colors.textSub, fontSize: 13, fontWeight: "700" },
   section: { gap: 6 },
   half: { flex: 1 },

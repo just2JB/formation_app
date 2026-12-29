@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
+import { useState, type ComponentRef, type Ref } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors, radius } from "@/lib/theme";
 import { cleanBpm } from "@/model/formationModel";
@@ -8,6 +8,8 @@ import { TapTempo } from "./TapTempo";
 import type { TempoEditor } from "./useTempoEditor";
 
 type Props = {
+  /** BPM 줄 */
+  rowRef?: Ref<ComponentRef<typeof View>>;
   tempo: TempoEditor;
   /** 분석할 음원이 있다 */
   canAnalyze: boolean;
@@ -22,7 +24,7 @@ type Props = {
 };
 
 /** 구간 제목 · BPM · 자동 / 수동으로 찾기 */
-export function TempoControls({ tempo, canAnalyze, sec, count, bpm, onPick, playing, onToggle }: Props) {
+export function TempoControls({ rowRef, tempo, canAnalyze, sec, count, bpm, onPick, playing, onToggle }: Props) {
   const { actions, analyzing, message } = tempo;
   const [tapping, setTapping] = useState(false);
 
@@ -67,7 +69,7 @@ export function TempoControls({ tempo, canAnalyze, sec, count, bpm, onPick, play
         ) : null}
       </View>
 
-      <View style={styles.row}>
+      <View ref={rowRef} collapsable={false} style={styles.row}>
         <View style={styles.bpmBox}>
           <TextInput
             style={styles.bpmInput}

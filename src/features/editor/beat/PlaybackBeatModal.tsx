@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { HelperWindow } from "@/features/helper/HelperWindow";
+import { useSpot } from "@/features/helper/spots";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { landSheetSize, useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
@@ -87,18 +88,10 @@ export function PlaybackBeatModal({ editor, initialTab, onClose }: Props) {
                   <Text style={styles.title} accessibilityRole="header">
                     {t("박자 카운트")}
                   </Text>
-                  <PillSwitch label={beat.enabled ? t("켜짐") : t("꺼짐")} value={beat.enabled} tone={colors.ok} onChange={beat.setEnabled} />
+                  <BeatSwitch on={beat.enabled} onChange={beat.setEnabled} />
                   <HeadButton icon="close" label={t("닫기")} onPress={onClose} />
                 </View>
-                <SheetTabs
-                  inset={16}
-                  value={tab}
-                  onChange={setTab}
-                  tabs={[
-                    { key: "sync", label: t("박 맞추기"), meta: bpmNow },
-                    { key: "display", label: t("표시 · 소리") },
-                  ]}
-                />
+                <BeatTabs value={tab} onChange={setTab} bpmNow={bpmNow} on={beat.enabled} />
               </>
             ) : null}
             {/* key: 화면이 바뀌면 맨 위부터 */}
@@ -127,6 +120,31 @@ export function PlaybackBeatModal({ editor, initialTab, onClose }: Props) {
         </View>
       </HelperWindow>
     </Modal>
+  );
+}
+
+/** 젤리가 가리키려면 이 창 안에서 그려져야 한다 */
+function BeatSwitch({ on, onChange }: { on: boolean; onChange: (next: boolean) => void }) {
+  const spotRef = useSpot("beat-on");
+  return (
+    <View ref={spotRef} collapsable={false}>
+      <PillSwitch label={on ? t("켜짐") : t("꺼짐")} value={on} tone={colors.ok} onChange={onChange} />
+    </View>
+  );
+}
+
+function BeatTabs({ value, onChange, bpmNow, on }: { value: BeatTab; onChange: (next: BeatTab) => void; bpmNow: number | null; on: boolean }) {
+  const soundRef = useSpot(on ? "beat-sound" : null);
+  return (
+    <SheetTabs
+      inset={16}
+      value={value}
+      onChange={onChange}
+      tabs={[
+        { key: "sync", label: t("박 맞추기"), meta: bpmNow },
+        { key: "display", label: t("표시 · 소리"), ref: soundRef },
+      ]}
+    />
   );
 }
 

@@ -64,9 +64,10 @@ type ButtonProps = {
   disabled?: boolean;
 };
 
-export function HeaderIcon({ icon, label, onPress, disabled = false, size = 20 }: ButtonProps & { size?: number }) {
+export function HeaderIcon({ icon, label, onPress, disabled = false, size = 20, ref }: ButtonProps & { size?: number; ref?: Ref<ComponentRef<typeof View>> }) {
   return (
     <Jelly
+      ref={ref}
       feel="icon"
       style={styles.icon}
       onPress={onPress}

@@ -3,6 +3,7 @@ import { Paths } from "expo-file-system";
 import { useCallback, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Jelly } from "@/components/Jelly";
+import { useSpot } from "@/features/helper/spots";
 import { cloudAudioBytes, emptyCloudAudio } from "@/lib/cloud/cloudAudio";
 import { tell } from "@/lib/dialogs";
 import { localAudioBytes } from "@/lib/storage/localAudio";
@@ -34,6 +35,7 @@ const readUse = (): Use => ({
 /** 앱이 기기에 둔 파일의 크기 */
 export function StorageGroup() {
   const [use, setUse] = useState<Use | null>(null);
+  const spotRef = useSpot("storage");
   const read = useCallback(() => setUse(readUse()), []);
   useFocusEffect(
     useCallback(() => {
@@ -52,7 +54,7 @@ export function StorageGroup() {
   };
   const total = use ? use.audio + use.video + use.player + use.cloud : 0;
   return (
-    <SettingsGroup title={t("저장 공간")} aside={use ? t("남은 공간 {size}", { size: formatBytes(use.free) }) : undefined}>
+    <SettingsGroup ref={spotRef} title={t("저장 공간")} aside={use ? t("남은 공간 {size}", { size: formatBytes(use.free) }) : undefined}>
       <View style={styles.barBox}>
         <View style={styles.bar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {use && total > 0
