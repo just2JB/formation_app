@@ -3,6 +3,7 @@ import { memo } from "react";
 import { StyleSheet, Text, View, type GestureResponderEvent, type ViewProps } from "react-native";
 import { CardTitle } from "@/components/CardTitle";
 import { Jelly } from "@/components/Jelly";
+import { useSpot } from "@/features/helper/spots";
 import type { PlayerItem } from "@/lib/storage/playerShelf";
 import { colors, radius } from "@/lib/theme";
 import { timeAgo } from "@/lib/timeAgo";
@@ -13,6 +14,8 @@ import { MEDIA_ASPECT, MediaArt } from "./MediaArt";
 
 type Props = {
   item: PlayerItem;
+  /** 목록의 첫 파일 */
+  first: boolean;
   /** 카드 폭 */
   width: number;
   /** 여러 개를 고르는 중이면 골랐는지 (고르는 중이 아니면 null) */
@@ -28,16 +31,18 @@ type Props = {
 };
 
 /** 목록의 영상 · 음원 하나: 장면이나 파형, 길이, 두고 간 자리. 다른 카드가 바뀌어도 다시 그리지 않는다 */
-export const MediaCard = memo(function MediaCard({ item, width, picked, held, onOpen, onHold, onMenu, onPick, onLayout }: Props) {
+export const MediaCard = memo(function MediaCard({ item, first, width, picked, held, onOpen, onHold, onMenu, onPick, onLayout }: Props) {
   const { name, durationMs, video } = item;
   const height = width / MEDIA_ASPECT;
   const at = durationMs > 0 ? resumeAt(item) / durationMs : 0;
   const picking = picked != null;
+  const spotRef = useSpot(first && !picking ? "player-item" : null);
   const press = () => (picking ? onPick(item) : onOpen(item));
   const hold = picking ? undefined : (e: GestureResponderEvent) => onHold(item, e.nativeEvent.pageX, e.nativeEvent.pageY);
   return (
     <View style={[{ width }, held && styles.held]} onLayout={onLayout}>
       <Jelly
+        ref={spotRef}
         feel="card"
         onPress={press}
         onLongPress={hold}

@@ -52,6 +52,7 @@ export function StageSettings({ stage, flipped, onToggleFlipped, onResize, onSta
   const reach = (w: number) => Math.max(0, Math.ceil(width - w) / 2);
   const offsetMax = thrust ? reach(thrust.width) : 0;
   const offset = clamp(draft ?? thrust?.offset ?? 0, -offsetMax, offsetMax);
+  const deleteRef = useSpot("stage-delete");
   const n = Math.abs(offset);
   const toEnd = n === offsetMax;
   const toLeft = toEnd ? t("왼쪽 끝") : t("왼쪽 {n}칸", { n });
@@ -95,6 +96,7 @@ export function StageSettings({ stage, flipped, onToggleFlipped, onResize, onSta
       </Card>
 
       <Card
+        spot="stage-around"
         title={t("무대 아래 공간")}
         right={
           front + back + left + right > 0 ? (
@@ -120,6 +122,7 @@ export function StageSettings({ stage, flipped, onToggleFlipped, onResize, onSta
       </Card>
 
       <Card
+        spot="stage-front"
         title={t("돌출 무대")}
         right={
           <PillSwitch
@@ -187,6 +190,7 @@ export function StageSettings({ stage, flipped, onToggleFlipped, onResize, onSta
       </Card>
 
       <Card
+        spot="stage-audience"
         title={t("관객 방향")}
         right={
           <View style={styles.facing}>
@@ -200,7 +204,7 @@ export function StageSettings({ stage, flipped, onToggleFlipped, onResize, onSta
         }
       />
 
-      <Pressable style={styles.remove} onPress={onDelete} accessibilityRole="button">
+      <Pressable ref={deleteRef} style={styles.remove} onPress={onDelete} accessibilityRole="button">
         <Ionicons name="trash-outline" size={15} color={colors.danger} />
         <Text style={styles.removeText}>{t("이 대형 전체 삭제")}</Text>
       </Pressable>

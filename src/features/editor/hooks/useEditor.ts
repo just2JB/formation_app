@@ -12,6 +12,7 @@ import { usePlayback } from "../playback/usePlayback";
 import { usePlaybackSettings } from "../playback/usePlaybackSettings";
 import { useTransport } from "../playback/useTransport";
 import type { EditorMode, OpenedDoc } from "../types";
+import { hasPath } from "../stage/stageLayout";
 import { useEditorShortcuts, type ShortcutContext } from "../ui/pointerInput";
 import { useStageVideo } from "../video/useStageVideo";
 import { useDancerEdits } from "./useDancerEdits";
@@ -156,13 +157,23 @@ export function useEditor({ id, initialMode, opened, onLost }: EditorProps) {
     view.flatten();
     marks.start();
   });
+  const unpick = useEvent(() => selection.clear());
   /** 젤리가 안내할 버튼이 보이게 */
   const calm = useEvent(() => {
     play.pause();
     marks.stop();
     view.flatten();
+    unpick();
+    if (now.moving) now.select(now.index);
   });
-  useEffect(() => noteEditor({ canEdit, calm }), [canEdit, calm]);
+  /** 휠 동선을 보여 주는 버튼: 다음 대형으로 가는 길, 없으면 이전 대형에서 온 길 */
+  const { index, formation } = now;
+  const [came, goes] = [doc.formations[index - 1], doc.formations[index + 1]];
+  const bends = useMemo(
+    () => (hasPath(formation.positions, goes?.positions) ? "next" : hasPath(came?.positions, formation.positions) ? "ghost" : null),
+    [came, formation, goes],
+  );
+  useEffect(() => noteEditor({ canEdit, view3d: view.view3d, bends, calm, unpick }), [canEdit, view.view3d, bends, calm, unpick]);
   // 다른 앱에서 파일을 열면 편집기 위로 플레이어가 올라온다
   useCovered(() => {
     play.pause();
@@ -258,6 +269,7 @@ export function useEditor({ id, initialMode, opened, onLost }: EditorProps) {
     stageVideo,
     media,
     now,
+    bends,
     view,
     snap,
     toggleSnap,

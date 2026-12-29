@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSpot } from "@/features/helper/spots";
 import { colors } from "@/lib/theme";
 
 type BarTitleProps = {
@@ -15,9 +16,10 @@ type BarTitleProps = {
 
 /** 위 막대의 대형 제목. 여는 동안과 편집하는 동안 같은 자리에 있다 */
 export function BarTitle({ title, maxWidth = 360, onPress, onTouch, children }: BarTitleProps) {
+  const spotRef = useSpot(onPress ? "title" : null);
   return (
     <View style={[styles.wrap, { maxWidth }]} onStartShouldSetResponderCapture={onTouch}>
-      <Pressable onPress={onPress} disabled={!onPress} style={styles.name}>
+      <Pressable ref={spotRef} onPress={onPress} disabled={!onPress} style={styles.name}>
         <Text style={styles.title} numberOfLines={1}>
           {title}
         </Text>

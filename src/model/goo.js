@@ -6,10 +6,10 @@
  * 고리의 점은 고리 가운데가 (0, 0) 이다. 가운데는 뷰를 옮겨서 맞춘다: 그림 칸이 화면만큼 커지지 않는다.
  *
  * @typedef {{ x: number, y: number, w: number, h: number, r: number }} GooBox 감쌀 테두리: 가운데 · 크기 · 모서리
- * @typedef {{ no: number, job: number, wave: number, kind: "wrap" | "out" | "hide", box: GooBox, at: number, pull: number, still: boolean }} GooOrder
+ * @typedef {{ no: number, job: number, wave: number, kind: "wrap" | "out" | "hide", box: GooBox, at: number, still: boolean }} GooOrder
  *   no: 몇 번째 알림 · job: 몇 번째 할 일 · wave: 물결친 횟수. 한 프레임에 여러 번 알려도 앞의 것을 잃지 않게 따로 센다
- *   at: 눈이 있는 혹의 자리 (둘레의 0~1) · pull: 끌라고 늘어나는 길이 · still: 동작 줄이기
- * @typedef {{ no: number, job: number, wave: number, on: boolean, out: boolean, live: boolean, p: number[], v: number[], to: number[], wrap: number, met: boolean, amp: number, age: number, pull: number }} GooState
+ *   at: 눈이 있는 혹의 자리 (둘레의 0~1) · still: 동작 줄이기
+ * @typedef {{ no: number, job: number, wave: number, on: boolean, out: boolean, live: boolean, p: number[], v: number[], to: number[], wrap: number, met: boolean, amp: number, age: number }} GooState
  * @typedef {"smooth" | "wave" | "echo" | "tape" | "stitch" | "bulbs"} GooLook 테두리의 모습
  *   p · v · to: 아래 순서대로 자리 · 빠르기 · 갈 곳 · wrap: 둘레를 감싼 정도 · met: 양 끝이 만났는지 · amp: 물결
  */
@@ -35,9 +35,6 @@ const BUMP_START = 30;
 /** 양쪽으로 흘러 다 감싸기까지 (초) */
 const WRAP_S = 0.5;
 const OUT_S = 0.2;
-/** 끌라고 늘어나는 때 (ms) */
-const PULLS = [500, 1250, 2300];
-const PULL_MS = 330;
 const BLINK_AT = 1500;
 const BLINK_MS = 120;
 const FRAME_MAX_MS = 34;
@@ -57,7 +54,6 @@ export const GOO_START = {
   met: false,
   amp: 0,
   age: 0,
-  pull: 0,
 };
 
 /** 둥근 사각형의 둘레 @param {number} w @param {number} h @param {number} r */
@@ -134,7 +130,7 @@ export function rimAt({ w, h, r }, side, fx) {
 /** @param {GooState} s @param {GooOrder} order @returns {GooState} */
 function obey(s, order) {
   "worklet";
-  const { no, job, wave, kind, box, at, pull, still } = order;
+  const { no, job, wave, kind, box, at, still } = order;
   const told = { no, job, wave };
   if (kind === "hide" || (kind === "out" && (still || !s.on))) return { ...GOO_START, ...told };
   if (kind === "out") {
@@ -147,7 +143,7 @@ function obey(s, order) {
   const near = fresh || still ? at : at + Math.round(s.p[AT] - at);
   const to = [box.x, box.y, box.w, box.h, box.r, near, GOO_BUMP, 0];
   const none = [0, 0, 0, 0, 0, 0, 0, 0];
-  const base = { ...told, on: true, out: false, to, age: 0, pull: still ? 0 : pull };
+  const base = { ...told, on: true, out: false, to, age: 0 };
   if (still) return { ...base, live: false, p: to, v: none, wrap: 1, met: true, amp: 0 };
   if (fresh) {
     const p = to.slice();
@@ -185,11 +181,6 @@ export function gooStep(state, order, frameMs) {
   let { wrap, met, amp } = s;
   let live = age < BLINK_AT + BLINK_MS + 40;
 
-  let stretch = 0;
-  if (s.pull > 0) {
-    for (const from of PULLS) if (age > from && age < from + PULL_MS) stretch = s.pull;
-    if (age < PULLS[PULLS.length - 1] + PULL_MS + 40) live = true;
-  }
   if (!s.out) {
     if (wrap < 1) wrap = Math.min(1, wrap + dt / WRAP_S);
     else if (!met) {
@@ -199,7 +190,7 @@ export function gooStep(state, order, frameMs) {
     }
   }
   for (let i = 0; i < p.length; i += 1) {
-    const goal = s.to[i] + (i === BUMP ? stretch : 0);
+    const goal = s.to[i];
     for (let n = 0; n < 3; n += 1) {
       v[i] += (((goal - p[i]) * STIFF[i] - v[i] * DAMP[i]) * dt) / 3;
       p[i] += (v[i] * dt) / 3;

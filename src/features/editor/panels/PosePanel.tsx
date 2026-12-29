@@ -1,6 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { showClip } from "@/features/helper/helper";
+import { useSpot } from "@/features/helper/spots";
 import { colors } from "@/lib/theme";
 import { LEVELS } from "@/model/formationModel";
 import { t, type Words } from "@/model/i18n";
@@ -22,8 +24,9 @@ type Props = {
  * 방향은 무대 위 원을 돌려서 정한다.
  */
 export const PosePanel = memo(function PosePanel({ title, level, onLevel, onClose, docked = false }: Props) {
+  const spotRef = useSpot("pose3d");
   const body = (
-    <View style={[styles.box, docked && styles.boxDocked]} accessibilityLabel={t("3D 설정")}>
+    <View ref={spotRef} collapsable={false} style={[styles.box, docked && styles.boxDocked]} accessibilityLabel={t("3D 설정")}>
       <View style={styles.head}>
         <Text style={styles.title} numberOfLines={1}>
           {title}
@@ -48,7 +51,12 @@ export const PosePanel = memo(function PosePanel({ title, level, onLevel, onClos
           );
         })}
       </View>
-      <Text style={styles.hint}>{t("돌려서 방향 바꾸기")}</Text>
+      <View style={styles.foot}>
+        <Text style={styles.hint}>{t("돌려서 방향 바꾸기")}</Text>
+        <Pressable style={styles.clip} onPress={() => showClip("pose")} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("사용법 영상")}>
+          <Ionicons name="play-circle-outline" size={18} color={colors.textSub} />
+        </Pressable>
+      </View>
     </View>
   );
   return docked ? <View style={styles.dockWrap}>{body}</View> : body;
@@ -98,6 +106,8 @@ const styles = StyleSheet.create({
   levelOn: { borderColor: colors.text, backgroundColor: colors.text },
   levelText: { fontSize: 12, color: colors.textMuted },
   levelTextOn: { color: colors.bg, fontWeight: "700" },
+  foot: { flexDirection: "row", alignItems: "center", gap: 4 },
+  clip: { width: 24, height: 20, alignItems: "center", justifyContent: "center" },
   // .fm3dPose__hint
   hint: { margin: 0, fontSize: 12, color: colors.textMuted },
 });

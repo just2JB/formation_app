@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useSpot } from "@/features/helper/spots";
 import { useTicker } from "@/lib/hooks/useTicker";
 import { colors } from "@/lib/theme";
 import { gridSectionAt } from "@/model/formationModel";
@@ -37,11 +38,14 @@ export function BeatPanel({ editor, onLock }: Props) {
   const { bpm: secBpm, offsetMs } = sec > 0 ? tempoChanges[sec - 1] : { bpm, offsetMs: beatOffsetMs };
 
   const { playing } = play;
+  // 꺼져 있으면 아직 누를 수 없다
+  const tempoRef = useSpot(editor.beat.enabled ? "beat-tempo" : null);
   const onToggle = playing ? play.pause : listen;
 
   return (
     <View style={styles.group}>
       <TempoControls
+        rowRef={tempoRef}
         tempo={tempo}
         canAnalyze={audio.uri != null}
         sec={sec}

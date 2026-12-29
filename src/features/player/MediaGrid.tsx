@@ -99,6 +99,7 @@ export function MediaGrid({ folders, items, inFolder, picked, onOpenFolder, onFo
           ) : (
             <MediaCard
               item={cell.item}
+              first={index === folders.length}
               width={card}
               picked={picked && picked.includes(cell.item.id)}
               held={drag.held?.id === cell.item.id}

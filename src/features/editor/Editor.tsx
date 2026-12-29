@@ -2,6 +2,7 @@ import { useMemo, useRef, type ComponentRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { TrackDecoder } from "@/components/TrackDecoder";
 import { PracticeBar } from "@/features/helper/PracticeBar";
+import { useAutoClips } from "@/features/helper/useAutoClips";
 import { usePractice } from "@/features/helper/usePractice";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
@@ -33,6 +34,9 @@ import { DismissZone } from "./ui/DismissZone";
 export function Editor(props: EditorProps) {
   const editor = useEditor(props);
   const practice = usePractice(editor, props.id);
+  /** 연습하는 동안 도우미는 안내 줄에 앉아 있다 */
+  const seat = !practice;
+  useAutoClips(editor.editMode && !editor.play.playing, editor.view, editor.bends);
   const { screen, sideways, canEdit, mode, editMode, edits, play, transport, settings, beat, audio, media } = editor;
   const { now, view, selection, moves, pose, formations, marks, windows, show } = editor;
   const { wide, landscape, tall, full } = screen;
@@ -57,7 +61,7 @@ export function Editor(props: EditorProps) {
   const bar = useMemo(
     () => (
       <SelectionBar
-        {...(docks ? { header: posePanel, strip: landscape } : { floating: true, lift: full ? FOCUS_LIFT : undefined })}
+        {...(docks ? { header: posePanel, strip: landscape, seat } : { floating: true, lift: full ? FOCUS_LIFT : undefined })}
         doc={shown}
         index={now.editIndex}
         ids={selection.ids}
@@ -72,7 +76,7 @@ export function Editor(props: EditorProps) {
         onTemplate={show.arrange}
       />
     ),
-    [docks, posePanel, landscape, full, shown, now.editIndex, selection.ids, moves, now.animateNext, edits.commit, show],
+    [docks, posePanel, landscape, seat, full, shown, now.editIndex, selection.ids, moves, now.animateNext, edits.commit, show],
   );
 
   /* ───────── 화면 조각: 폰 세로 · 폰 가로 · PC/패드가 같은 조각을 다르게 쌓는다 ───────── */
@@ -133,7 +137,7 @@ export function Editor(props: EditorProps) {
       loopOn={play.loop.on}
       canBeatCount={canBeatCount}
       playing={play.playing}
-      seat={!practice}
+      seat={seat}
       onDancers={show.dancers}
       onStage={show.stage}
       onVideo={media.pressVideo}
@@ -279,7 +283,7 @@ export function Editor(props: EditorProps) {
           mode={mode}
           canEdit={canEdit}
           playing={play.playing}
-          seat={!practice}
+          seat={seat}
           save={editor.save.notice}
           canUndo={edits.canUndo}
           canRedo={edits.canRedo}

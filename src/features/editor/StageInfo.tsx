@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSpot } from "@/features/helper/spots";
 import { colors, radius } from "@/lib/theme";
 import { t } from "@/model/i18n";
 import { MovingTag } from "./timeline/MovingTag";
@@ -21,9 +22,11 @@ type NameProps = {
 
 /** 무대 왼쪽 아래: 지금 대형의 번호와 이름. 이동 중에도 도착할 대형 이름을 바로 보여 준다 */
 export const NowName = memo(function NowName({ index, count, label, moving, memo: note, onRename }: NameProps) {
+  const nameRef = useSpot(onRename ? "formation-name" : null);
   return (
     <View style={styles.nameBar} pointerEvents="box-none">
       <Pressable
+        ref={nameRef}
         style={({ pressed }) => [styles.name, pressed && styles.pressed]}
         disabled={!onRename}
         onPress={onRename}

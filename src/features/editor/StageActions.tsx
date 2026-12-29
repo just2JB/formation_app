@@ -103,10 +103,11 @@ export const StageActions = memo(function StageActions(p: Props) {
 function PhoneZoom({ screen, flat }: { screen: EditorScreenShape; flat: boolean }) {
   const { stageView, enterFull } = screen;
   const fullRef = useSpot("full");
+  const zoomRef = useSpot("zoom");
   return (
     <View style={styles.zoom}>
       {flat ? (
-        <>
+        <View ref={zoomRef} collapsable={false} style={styles.steps}>
           <Pressable
             style={styles.zoomBtn}
             onPress={() => stageView.zoomBy(1 / STAGE_ZOOM_STEP)}
@@ -126,7 +127,7 @@ function PhoneZoom({ screen, flat }: { screen: EditorScreenShape; flat: boolean 
           >
             <Text style={styles.zoomSign}>+</Text>
           </Pressable>
-        </>
+        </View>
       ) : null}
       <Pressable ref={fullRef} style={styles.zoomBtn} onPress={enterFull} accessibilityRole="button" accessibilityLabel={t("무대 전체 보기")}>
         <Ionicons name="scan-outline" size={14} color={colors.text} />
@@ -150,6 +151,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
     height: 28,
   },
+  steps: { flexDirection: "row", alignItems: "center" },
   zoomBtn: { width: 26, height: 26, alignItems: "center", justifyContent: "center" },
   zoomSign: { color: colors.text, fontSize: 15, fontWeight: "600" },
   zoomValue: { color: colors.textSub, fontSize: 11, fontVariant: ["tabular-nums"], minWidth: 36, textAlign: "center" },

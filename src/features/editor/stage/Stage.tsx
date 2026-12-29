@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Platform, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import Svg, { Circle, G, Polygon, Rect } from "react-native-svg";
 import { useBoxSize } from "@/lib/hooks/useBoxSize";
@@ -6,6 +6,8 @@ import { colors } from "@/lib/theme";
 import { DANCER_RADIUS, stageShape } from "@/model/formationModel";
 import type { StageFrames } from "@/model/stageFrames";
 import type { Curves, Dancer, Point, Positions, StageSpec, XY } from "@/model/types";
+import { BendSpot } from "./BendSpot";
+import { CoachLayer } from "./CoachLayer";
 import { DancerLayer } from "./DancerLayer";
 import { FacingRingView } from "./FacingRingView";
 import { PAD, makeCoordMap } from "./geometry";
@@ -40,6 +42,8 @@ type Props = StageHandlers & {
   /** 연습실 거울 모드 (좌우 반전, 저장 좌표는 그대로) */
   mirrored?: boolean;
   editable: boolean;
+  /** 사람을 고를 수 있다 (도우미가 안내할 때) */
+  pickable?: boolean;
   /** 다중 선택 모드: 누를 때마다 더하기/빼기, 영역 고르기도 더하기 */
   multiSelectMode?: boolean;
   /** 마킹 · 사물 편집 모드 */
@@ -75,6 +79,7 @@ export const Stage = memo(function Stage({
   flipped = false,
   mirrored = false,
   editable,
+  pickable = false,
   multiSelectMode = false,
   markMode = false,
   selectedMarkId = null,
@@ -183,6 +188,11 @@ export const Stage = memo(function Stage({
         })()
       : null;
 
+  /** 저장 좌표를 무대 칸의 px 로 */
+  const toPx = useCallback(
+    (p: XY) => ({ x: offX + (fx(p.x) + PAD - vbX0) * scale, y: offY + (fy(p.y) + PAD - vbY0) * scale }),
+    [fx, fy, offX, offY, scale, vbX0, vbY0],
+  );
   const place = `translate(${offX} ${offY}) scale(${scale}) translate(${PAD - vbX0} ${PAD - vbY0})`;
   const sheet = { width: size.w, height: size.h, place };
 
@@ -249,6 +259,7 @@ export const Stage = memo(function Stage({
                 flipX={flipX}
                 flipped={flipped}
                 markMode={markMode}
+                pickable={pickable}
                 baseScale={baseScale}
                 zoom={viewState.zoom}
                 offX={offX}
@@ -258,6 +269,34 @@ export const Stage = memo(function Stage({
                 width={size.w}
                 height={size.h}
               />
+
+              {pickable ? (
+                <CoachLayer
+                  stage={stage}
+                  dancers={dancers}
+                  frames={frames}
+                  gripped={armedAt != null || marquee != null}
+                  toPx={toPx}
+                  unit={scale}
+                  width={size.w}
+                  height={size.h}
+                />
+              ) : null}
+
+              {editable && (ghost || nextGhost) ? (
+                <BendSpot
+                  frames={frames}
+                  ghost={ghost}
+                  curves={curves}
+                  nextGhost={nextGhost}
+                  nextFrom={nextFrom}
+                  nextCurves={nextCurves}
+                  toPx={toPx}
+                  unit={scale}
+                  width={size.w}
+                  height={size.h}
+                />
+              ) : null}
 
               {ring && facingRing ? (
                 <Sheet {...sheet}>

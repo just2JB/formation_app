@@ -128,6 +128,7 @@ export function DeviceHome({ tab, onTab }: HomeTabs) {
       ) : list || failed ? (
         <ChoreoList
           sections={[{ key: "device", items, empty: "" }]}
+          menuSpot="doc-more"
           notice={failed ? <ListNotice text={t("목록을 불러오지 못했어요.")} button={t("다시 시도")} onPress={load} /> : null}
           onOpen={openCard}
           onMenu={openMenu}

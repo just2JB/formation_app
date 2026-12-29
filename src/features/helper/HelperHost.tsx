@@ -5,6 +5,7 @@ import { useEvent } from "@/lib/hooks/useEvent";
 import { useLang } from "@/lib/i18n";
 import type { Place } from "@/model/helperTopics";
 import { AskPanel } from "./AskPanel";
+import { ClipCard } from "./ClipCard";
 import { setPlace, setScreen, useHelper } from "./helper";
 import { HelperLayer } from "./HelperLayer";
 import { ROOT } from "./spots";
@@ -18,6 +19,7 @@ export function HelperHost() {
   const pathname = usePathname();
   const { width, height } = useWindowDimensions();
   const asking = useHelper((now) => now.asking);
+  const clip = useHelper((now) => now.clip);
   const go = useEvent((to: Place) => router.dismissTo(ROUTES[to]));
   useEffect(() => setPlace(pathname, go), [pathname, go]);
   useEffect(() => setScreen(width, height), [width, height]);
@@ -25,6 +27,7 @@ export function HelperHost() {
     <>
       {asking ? <AskPanel /> : null}
       <HelperLayer id={ROOT} />
+      {clip ? <ClipCard {...clip} /> : null}
     </>
   );
 }

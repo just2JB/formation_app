@@ -47,7 +47,7 @@ export function ViewTiles({ view }: { view: ViewOptions }) {
   return (
     <>
       <PlayerTile icon="swap-vertical-outline" label={t("관객 방향")} value={flipped ? t("위") : t("아래")} on={flipped} onPress={toggle.flipped} />
-      <PlayerTile icon="swap-horizontal-outline" label={t("좌우 반전")} value={onOff(mirrored)} on={mirrored} onPress={toggle.mirrored} />
+      <PlayerTile spot="mirror" icon="swap-horizontal-outline" label={t("좌우 반전")} value={onOff(mirrored)} on={mirrored} onPress={toggle.mirrored} />
       <PlayerTile spot="view3d" icon="cube-outline" label={t("3D 보기")} value={onOff(view3d)} on={view3d} onPress={toggle.view3d} />
       <PlayerTile spot="ghost" icon="layers-outline" label={t("이전 대형#보기")} value={onOff(ghost)} on={ghost} onPress={toggle.ghost} />
       <PlayerTile spot="next" icon="arrow-forward-circle-outline" label={t("다음 대형#보기")} value={onOff(next)} on={next} onPress={toggle.next} />

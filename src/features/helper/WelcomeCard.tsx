@@ -33,7 +33,7 @@ export function WelcomeCard({ busy, onStart, onSkip }: { busy: boolean; onStart:
             {t("{app} 연습", { app: APP_NAME })}
           </Text>
           <Text style={styles.sub} numberOfLines={2}>
-            {t("옮기기 · 대형 추가 · 재생")}
+            {t("옮기기 · 인원 추가 · 여러 명 고르기 · 재생")}
           </Text>
         </View>
         <Jelly feel="chip" style={styles.button} onPress={skip} disabled={busy} accessibilityRole="button">

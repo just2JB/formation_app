@@ -1,7 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps, ComponentRef, Ref } from "react";
 import { Pressable, StyleSheet, Text, type View } from "react-native";
+import { useSpot } from "@/features/helper/spots";
 import { colors, radius } from "@/lib/theme";
+import type { SpotName } from "@/model/helperTopics";
 
 /**
  * 고른 사람 막대의 네 모양.
@@ -10,6 +12,8 @@ import { colors, radius } from "@/lib/theme";
 export type BarVariant = "dock" | "strip" | "float" | "mini";
 
 export type BarAction = {
+  /** 젤리가 가리킬 때의 이름 */
+  spot?: SpotName;
   icon: ComponentProps<typeof Ionicons>["name"];
   label: string;
   on?: boolean;
@@ -18,6 +22,7 @@ export type BarAction = {
 };
 
 type Props = BarAction & {
+  /** 주면 spot 은 등록하지 않는다 */
   ref?: Ref<ComponentRef<typeof View>>;
   variant: BarVariant;
   /** mini 에서 칸을 나눠 채우지 않고 정한 너비로 (px) */
@@ -26,11 +31,12 @@ type Props = BarAction & {
 
 const ICON = { dock: 20, strip: 16, float: 18, mini: 17 };
 
-export function BarButton({ ref, variant, icon, label, on = false, disabled = false, onPress, fixedW }: Props) {
+export function BarButton({ ref, spot, variant, icon, label, on = false, disabled = false, onPress, fixedW }: Props) {
+  const spotRef = useSpot(ref ? null : (spot ?? null));
   const box = [styles[variant], variant === "mini" && (fixedW ? { width: fixedW } : styles.grow)];
   return (
     <Pressable
-      ref={ref}
+      ref={ref ?? spotRef}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"

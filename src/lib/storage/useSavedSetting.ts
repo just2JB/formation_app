@@ -45,6 +45,8 @@ export const SETTINGS = {
   helperColor: { key: "yeogi.local.helperColor.v1", fallback: 0, clean: oneOf([0, 1, 2, 3, 4, 5, 6]) },
   helperFigure: { key: "yeogi.local.helperFigure.v1", fallback: 0, clean: oneOf([0, 1, 2, 3, 4, 5, 6]) },
   helperRing: { key: "yeogi.local.helperRing.v1", fallback: 0, clean: oneOf([0, 1, 2, 3, 4, 5, 6]) },
+  /** 본 사용법 영상 (features/helper/ClipCard.tsx clipBit 를 더한 값) */
+  helperClips: { key: "yeogi.local.helperClips.v1", fallback: 0, clean: (n) => (Number.isInteger(n) && n >= 0 && n < 256 ? n : null) },
   helperMet: { key: "yeogi.local.helperMet.v1", fallback: 0, clean: oneOf([0, 1]) },
 } satisfies Record<string, Setting>;
 

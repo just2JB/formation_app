@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo, useRef, useState, type ComponentRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSpot } from "@/features/helper/spots";
 import { colors, radius } from "@/lib/theme";
 import { formatRate } from "@/model/formationModel";
 import { t } from "@/model/i18n";
@@ -118,6 +119,7 @@ export const VolumeButton = memo(function VolumeButton({
   iconSize: number;
 }) {
   const [anchorRef, open] = useAnchor((anchor) => onOpen("volume", anchor));
+  const spotRef = useSpot("volume");
   /** 음소거를 풀 때 돌아갈 크기 */
   const [heard, setHeard] = useState(volume || 1);
   if (volume > 0 && volume !== heard) setHeard(volume);
@@ -131,20 +133,22 @@ export const VolumeButton = memo(function VolumeButton({
     } else tappedAt.current = now;
   };
   return (
-    <Pressable
-      ref={anchorRef}
-      style={[styles.volume, { width: size, height: size }]}
-      onPress={press}
-      accessibilityRole="button"
-      accessibilityLabel={t("볼륨 {n}", { n: Math.round(volume * 100) })}
-      accessibilityHint={t("두 번 누르면 음소거")}
-    >
-      <Ionicons
-        name={volume <= 0 ? "volume-mute-outline" : volume < 0.5 ? "volume-low-outline" : "volume-high-outline"}
-        size={iconSize}
-        color={colors.text}
-      />
-    </Pressable>
+    <View ref={spotRef} collapsable={false}>
+      <Pressable
+        ref={anchorRef}
+        style={[styles.volume, { width: size, height: size }]}
+        onPress={press}
+        accessibilityRole="button"
+        accessibilityLabel={t("볼륨 {n}", { n: Math.round(volume * 100) })}
+        accessibilityHint={t("두 번 누르면 음소거")}
+      >
+        <Ionicons
+          name={volume <= 0 ? "volume-mute-outline" : volume < 0.5 ? "volume-low-outline" : "volume-high-outline"}
+          size={iconSize}
+          color={colors.text}
+        />
+      </Pressable>
+    </View>
   );
 });
 

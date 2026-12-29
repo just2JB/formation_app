@@ -46,15 +46,16 @@ export function AddFormationModal({
     : { opacity: 0 };
   const options: {
     key: string;
+    spot?: "copy" | "preset";
     icon: keyof typeof Ionicons.glyphMap;
     label: string;
     sub: string;
     onPress: () => void;
   }[] = [
-    { key: "current", icon: "copy-outline", label: t("지금 대형 복제"), sub: t("{label} 뒤에", { label: currentLabel }), onPress: onDuplicateCurrent },
+    { key: "current", spot: "copy", icon: "copy-outline", label: t("지금 대형 복제"), sub: t("{label} 뒤에", { label: currentLabel }), onPress: onDuplicateCurrent },
     // 낱말 가운데서 줄이 바뀌지 않게 (웹 word-break: keep-all)
     { key: "last", icon: "duplicate-outline", label: t("마지막 대형\n복제"), sub: t("맨 뒤에"), onPress: onDuplicateLast },
-    { key: "preset", icon: "shapes-outline", label: t("프리셋"), sub: t("모양 골라 보기"), onPress: onPreset },
+    { key: "preset", spot: "preset", icon: "shapes-outline", label: t("프리셋"), sub: t("모양 골라 보기"), onPress: onPreset },
   ];
 
   return (
@@ -70,7 +71,7 @@ export function AddFormationModal({
               {options.map((opt) => (
                 <Option
                   key={opt.key}
-                  spot={opt.key === "current" ? "copy" : null}
+                  spot={opt.spot ?? null}
                   onPress={() => {
                     onClose();
                     opt.onPress();
@@ -91,7 +92,7 @@ export function AddFormationModal({
   );
 }
 
-function Option({ spot, onPress, children }: { spot: "copy" | null; onPress: () => void; children: ReactNode }) {
+function Option({ spot, onPress, children }: { spot: "copy" | "preset" | null; onPress: () => void; children: ReactNode }) {
   const spotRef = useSpot(spot);
   return (
     <Pressable

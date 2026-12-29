@@ -42,6 +42,7 @@ export const EditorBar = memo(function EditorBar(p: Props) {
   const { wide, tall, width, full } = screen;
   const editMode = mode === "edit";
   const editRef = useSpot("to-edit");
+  const playRef = useSpot("to-play");
   const locked = p.playing || !editMode;
   const undoRef = useSpot(locked ? null : "undo");
   const shareRef = useSpot("share");
@@ -57,7 +58,7 @@ export const EditorBar = memo(function EditorBar(p: Props) {
     <ModeSwitch mode={mode} onChange={p.onMode} compact={width < 390} />
   ) : editMode ? (
     <>
-      <TextButton icon="play-circle-outline" text={t("재생")} onPress={() => p.onMode("play")} />
+      <TextButton ref={playRef} icon="play-circle-outline" text={t("재생")} onPress={() => p.onMode("play")} />
       {wide ? (
         <View style={styles.status}>
           <Text style={[styles.statusText, save.stuck && { color: colors.danger }]}>{save.label}</Text>

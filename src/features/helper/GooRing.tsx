@@ -28,7 +28,7 @@ import type { HelperFigure } from "./look";
 const Shape = Animated.createAnimatedComponent(Path);
 
 /** 감쌀 테두리와 눈이 있는 혹의 자리 */
-export type RingTarget = { box: GooBox; side: "top" | "bottom"; fx: number; pull: number };
+export type RingTarget = { box: GooBox; side: "top" | "bottom"; fx: number };
 
 type Props = {
   color: string;
@@ -41,7 +41,7 @@ type Props = {
 };
 
 const NONE: GooBox = { x: 0, y: 0, w: 0, h: 0, r: 0 };
-const IDLE: GooOrder = { no: 0, job: 0, wave: 0, kind: "hide", box: NONE, at: 0, pull: 0, still: false };
+const IDLE: GooOrder = { no: 0, job: 0, wave: 0, kind: "hide", box: NONE, at: 0, still: false };
 
 /** 덧그리는 선의 굵기 · 색 (없으면 젤리 색) · 짙기 */
 export const TRIM: Partial<Record<GooLook, { width: number; color?: string; opacity?: number }>> = {
@@ -106,9 +106,9 @@ export function GooRing({ color, figure, look, target, ripples }: Props) {
       if (lastRef.current.kind === "wrap") work({ kind: "out" });
       return;
     }
-    const { side, fx, pull } = target;
+    const { side, fx } = target;
     const box = boxFor(target.box, look);
-    work({ kind: "wrap", box, at: rimAt(box, side, fx), pull });
+    work({ kind: "wrap", box, at: rimAt(box, side, fx) });
   }, [target, look, work]);
   const seenRef = useRef(ripples);
   useEffect(() => {

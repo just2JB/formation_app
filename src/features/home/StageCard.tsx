@@ -15,6 +15,8 @@ type Props<T extends ChoreoSummary> = {
   item: T;
   /** 목록의 맨 앞 */
   first: boolean;
+  /** 젤리가 메뉴 버튼을 가리킬 때의 이름 */
+  menuSpot: "doc-more" | "cloud-more";
   tag: CardTag | null;
   /** 넓은 카드에는 고친 때도 적는다 */
   roomy: boolean;
@@ -23,10 +25,11 @@ type Props<T extends ChoreoSummary> = {
   onTouch?: (item: T) => void;
 };
 
-function Card<T extends ChoreoSummary>({ item, first, tag, roomy, onOpen, onMenu, onTouch }: Props<T>) {
+function Card<T extends ChoreoSummary>({ item, first, menuSpot, tag, roomy, onOpen, onMenu, onTouch }: Props<T>) {
   const facts = [t("{n}명", { n: item.dancerCount }), t("대형 {n}#수", { n: item.formationCount }), roomy && item.updatedAt ? timeAgo(item.updatedAt) : ""];
   const meta = tag?.strong ? [t(tag.text)] : facts.filter(Boolean);
   const spotRef = useSpot(first ? "doc" : null);
+  const menuRef = useSpot(first ? menuSpot : null);
   const length = item.durationMs;
   const touch = onTouch && (() => onTouch(item));
   const edit = () => onOpen(item, "edit");
@@ -46,7 +49,7 @@ function Card<T extends ChoreoSummary>({ item, first, tag, roomy, onOpen, onMenu
           <StagePreview preview={item.preview} />
         </View>
       </Jelly>
-      <CardTitle title={item.title} tag={tag} onPress={edit} onLongPress={hold} onMenu={(x, y) => onMenu(item, x, y)} />
+      <CardTitle title={item.title} tag={tag} onPress={edit} onLongPress={hold} onMenu={(x, y) => onMenu(item, x, y)} menuRef={menuRef} />
       <View style={styles.metaRow}>
         <Jelly
           feel="chip"

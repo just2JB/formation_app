@@ -18,6 +18,7 @@ import {
 } from "@/model/formationModel";
 import { t } from "@/model/i18n";
 import type { ChoreoDoc } from "@/model/types";
+import { useHelper } from "@/features/helper/helper";
 import { EditorSheet } from "./EditorSheet";
 import type { EditorState } from "./hooks/useEditor";
 import type { SaveNotice } from "./hooks/useSave";
@@ -228,7 +229,7 @@ type DocPromptProps = {
 };
 
 /** 글자를 적는 창의 제목 · 처음 글자 · 최대 길이 */
-function promptOf(prompt: Prompt, doc: ChoreoDoc) {
+function promptOf(prompt: Prompt, doc: ChoreoDoc, practicing: boolean) {
   switch (prompt.kind) {
     case "title":
       return { title: t("대형 이름#문서"), initial: doc.title, maxLength: TITLE_MAX };
@@ -239,11 +240,13 @@ function promptOf(prompt: Prompt, doc: ChoreoDoc) {
     case "hold":
       return { title: t("이 대형 길이 (초)"), initial: String((doc.formations[prompt.index]?.holdMs ?? 0) / 1000), maxLength: 6 };
     case "addDancer":
-      return { title: t("인원 추가 (쉼표로 여러 명)"), initial: "", maxLength: 400 };
+      // 연습에서는 확인만 눌러도 넘어가게 이름을 채워 둔다
+      return { title: t("인원 추가 (쉼표로 여러 명)"), initial: practicing ? t("인원 {n}#이름", { n: doc.dancers.length + 1 }) : "", maxLength: 400 };
   }
 }
 
 function DocPrompt({ prompt, doc, onTitle, onName, onHold, onAddDancers, onClose }: DocPromptProps) {
+  const practicing = useHelper((now) => now.practice != null);
   const submit = (value: string) => {
     onClose();
     const text = value.trim();
@@ -265,7 +268,7 @@ function DocPrompt({ prompt, doc, onTitle, onName, onHold, onAddDancers, onClose
   };
   return (
     <TextPrompt
-      {...promptOf(prompt, doc)}
+      {...promptOf(prompt, doc, practicing)}
       keyboardType={prompt.kind === "hold" ? "decimal-pad" : "default"}
       onCancel={onClose}
       onSubmit={submit}

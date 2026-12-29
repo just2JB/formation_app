@@ -3,6 +3,7 @@ import { Animated, PixelRatio, Platform, StyleSheet, Text, View } from "react-na
 import { addSpot, measureNode, ROOT, type Rect } from "@/features/helper/spots";
 import { colors } from "@/lib/theme";
 import { DANCER_RADIUS } from "@/model/formationModel";
+import { PEOPLE_SPOTS } from "@/model/helperTopics";
 import type { StageFrames } from "@/model/stageFrames";
 import type { Dancer, XY } from "@/model/types";
 import { numberInk, viewDirOf } from "./geometry";
@@ -67,6 +68,8 @@ type Props = {
   flipX: boolean;
   flipped: boolean;
   markMode: boolean;
+  /** 눌러서 고를 수 있다 */
+  pickable: boolean;
   /** 확대하지 않았을 때 1m 의 화면 px */
   baseScale: number;
   zoom: number;
@@ -89,6 +92,7 @@ export const DancerLayer = memo(function DancerLayer({
   flipX,
   flipped,
   markMode,
+  pickable,
   baseScale,
   zoom,
   offX,
@@ -116,8 +120,9 @@ export const DancerLayer = memo(function DancerLayer({
   const layerRef = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     const r = (DANCER_RADIUS + 0.01) * baseScale * zoom;
-    const spotted = (["dancer-0", "dancer-3"] as const).map((name, i) => {
-      const dancer = dancers[i === 0 ? 0 : 3];
+    const spotted = (["dancer-0", "dancer-on"] as const).map((name, i) => {
+      // 두 번째는 고른 사람 가운데 한 명
+      const dancer = i === 0 ? dancers[0] : dancers.find(({ id }) => selected.has(id));
       if (!dancer) return () => {};
       return addSpot(name, {
         layer: ROOT,
@@ -130,7 +135,32 @@ export const DancerLayer = memo(function DancerLayer({
       });
     });
     return () => spotted.forEach((leave) => leave());
-  }, [baseScale, dancers, movers, zoom]);
+  }, [baseScale, dancers, movers, selected, zoom]);
+  // 사람을 골라야 나오는 버튼을 알려 줄 때: 무대에 보이는 사람들을 한꺼번에 감싼다
+  useEffect(() => {
+    if (!pickable || dancers.length === 0) return undefined;
+    const r = (DANCER_RADIUS + 0.12) * baseScale * zoom;
+    const inStage = (tell: (stage: Rect | null, at: Rect | null) => void) =>
+      measureNode(layerRef.current, (rect) => tell(rect && { x: rect.x - offX, y: rect.y - offY, w: width, h: height }, rect));
+    const entry = {
+      layer: ROOT,
+      deck: "down" as const,
+      room: (tell: (rect: Rect | null) => void) => inStage(tell),
+      measure: (tell: (rect: Rect | null) => void) =>
+        inStage((stage, rect) => {
+          if (!stage || !rect) return tell(null);
+          const spots = dancers.map(({ id }) => movers.of(id).at);
+          const x0 = Math.max(stage.x, rect.x + Math.min(...spots.map(({ x }) => x)) * zoom - r);
+          const x1 = Math.min(stage.x + stage.w, rect.x + Math.max(...spots.map(({ x }) => x)) * zoom + r);
+          const y0 = Math.max(stage.y, rect.y + Math.min(...spots.map(({ y }) => y)) * zoom - r);
+          const y1 = Math.min(stage.y + stage.h, rect.y + Math.max(...spots.map(({ y }) => y)) * zoom + r);
+          // 확대해서 아무도 보이지 않으면 무대를 가리킨다
+          tell(x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : stage);
+        }),
+    };
+    const leaves = PEOPLE_SPOTS.map((name) => addSpot(name, entry));
+    return () => leaves.forEach((leave) => leave());
+  }, [baseScale, dancers, height, movers, offX, offY, pickable, width, zoom]);
 
   const [drawnZoom, setDrawnZoom] = useState(zoom);
   useEffect(() => {

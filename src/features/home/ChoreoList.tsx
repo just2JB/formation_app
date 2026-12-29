@@ -28,6 +28,8 @@ export type ChoreoSection<T extends ChoreoSummary> = {
 
 type Props<T extends ChoreoSummary> = {
   sections: ChoreoSection<T>[];
+  /** 젤리가 맨 앞 카드의 메뉴를 가리킬 때의 이름 */
+  menuSpot: "doc-more" | "cloud-more";
   /** 목록 위에 끼울 알림 */
   notice?: ReactElement | null;
   /** 당겨서 새로 받기 (기기 목록은 늘 최신이라 없다) */
@@ -49,6 +51,7 @@ const ROOMY = 210;
 /** 대형 카드 목록. 기기 · 클라우드가 같이 쓴다 (웹 PersonalFormations.jsx) */
 export function ChoreoList<T extends ChoreoSummary>({
   sections,
+  menuSpot,
   notice,
   refreshing = false,
   onRefresh,
@@ -121,7 +124,7 @@ export function ChoreoList<T extends ChoreoSummary>({
           renderItem={({ item: row }) => (
             <View style={styles.row}>
               {row.map((item) => (
-                <StageCard key={item._id} first={item._id === firstId} item={item} tag={tag?.(item) ?? null} roomy={card >= ROOMY} onOpen={onOpen} onMenu={onMenu} onTouch={onTouch} />
+                <StageCard key={item._id} first={item._id === firstId} menuSpot={menuSpot} item={item} tag={tag?.(item) ?? null} roomy={card >= ROOMY} onOpen={onOpen} onMenu={onMenu} onTouch={onTouch} />
               ))}
               {/* 마지막 줄이 덜 차도 카드 폭이 같게 */}
               {Array.from({ length: cols - row.length }, (_, i) => (

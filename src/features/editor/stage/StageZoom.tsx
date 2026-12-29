@@ -22,10 +22,11 @@ type Props = {
 /** 무대 오른쪽 아래: 확대 · 축소와 전체 보기. 숫자를 누르면 처음 화면으로 (웹 .fmZoom) */
 export const StageZoom = memo(function StageZoom({ view, flat = true, full = false, lift = 6, onFull }: Props) {
   const fullRef = useSpot("full");
+  const zoomRef = useSpot("zoom");
   return (
     <View style={[styles.zoom, { bottom: lift }]}>
       {flat ? (
-        <>
+        <View ref={zoomRef} collapsable={false} style={styles.steps}>
           <Pressable style={styles.button} onPress={() => view.zoomBy(1 / STAGE_ZOOM_STEP)} accessibilityRole="button" accessibilityLabel={t("축소")}>
             <Ionicons name="remove" size={16} color={colors.text} />
           </Pressable>
@@ -35,7 +36,7 @@ export const StageZoom = memo(function StageZoom({ view, flat = true, full = fal
           <Pressable style={styles.button} onPress={() => view.zoomBy(STAGE_ZOOM_STEP)} accessibilityRole="button" accessibilityLabel={t("확대")}>
             <Ionicons name="add" size={16} color={colors.text} />
           </Pressable>
-        </>
+        </View>
       ) : null}
       <Pressable
         ref={fullRef}
@@ -62,6 +63,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.surface2,
   },
+  steps: { flexDirection: "row", alignItems: "center" },
   button: { width: 30, height: 30, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   buttonOn: { backgroundColor: colors.text },
   valueBox: { height: 30, justifyContent: "center", borderRadius: radius.pill },

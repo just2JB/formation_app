@@ -1,6 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Animated, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Animated, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type PressableProps } from "react-native";
+import { SpotScroll } from "@/features/helper/HelperWindow";
+import { useSpot } from "@/features/helper/spots";
 import { useAppear } from "@/lib/hooks/useAppear";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
@@ -42,6 +44,7 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
   const bars = useBarInsets();
   const boxRef = useRef<ComponentRef<typeof View>>(null);
   const layerRef = useRef<ComponentRef<typeof View>>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   // 부모 칸(헤더 아래)의 자리. 재기 전엔 그리지 않는다.
   // 창 크기 · measureInWindow 로 계산하지 않는다: 안드로이드에선 시스템 막대를 뺀 값이라 누른 자리(pageY)와 어긋난다
   const [root, setRoot] = useState({ top: 0, w: 0, h: 0 });
@@ -132,7 +135,8 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
         accessibilityViewIsModal
         accessibilityLabel={count === 1 ? t("{name} 옵션", { name: dancers[0].name }) : t("{n}명 옵션", { n: count })}
       >
-        <ScrollView bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <SpotScroll scroll={scrollRef}>
+        <ScrollView ref={scrollRef} bounces={false} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Text style={styles.title}>{count === 1 ? t("이름") : t("이름 ({n}명)", { n: count })}</Text>
           <View style={styles.names}>
             {dancers.map((dancer) => (
@@ -147,7 +151,7 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
           <ColorSwatches value={sharedColor} onPick={onColor} style={styles.swatches} />
 
           {onPose3d ? (
-            <Pressable
+            <PoseItem
               style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
               onPress={() => {
                 flushNames();
@@ -157,7 +161,7 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
             >
               <Ionicons name="cube-outline" size={16} color={colors.text} />
               <Text style={styles.itemText}>{t("3D 설정 (방향 · 높이)")}</Text>
-            </Pressable>
+            </PoseItem>
           ) : null}
           <Pressable
             style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
@@ -171,10 +175,17 @@ export function DancerMenu({ dancers, x, y, onClose, onColor, onRename, onRemove
             <Text style={[styles.itemText, { color: colors.danger }]}>{t("인원에서 빼기")}</Text>
           </Pressable>
         </ScrollView>
+        </SpotScroll>
       </Animated.View>
       ) : null}
     </View>
   );
+}
+
+/** 젤리가 가리키는 항목: 메뉴의 스크롤 안에서 등록한다 */
+function PoseItem(props: PressableProps) {
+  const spotRef = useSpot("pose3d");
+  return <Pressable ref={spotRef} {...props} />;
 }
 
 const styles = StyleSheet.create({

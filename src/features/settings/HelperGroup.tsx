@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { PillSwitch } from "@/features/editor/ui/OptionSheet";
+import { showClip } from "@/features/helper/helper";
 import { JellyBody } from "@/features/helper/JellyBody";
 import { HELPER_COLORS, HELPER_FIGURES, HELPER_RINGS, useHelperLook } from "@/features/helper/look";
 import { RingSample } from "@/features/helper/RingSample";
@@ -10,6 +11,7 @@ import type { RunJob } from "@/lib/hooks/useJob";
 import { useSquish } from "@/lib/hooks/useSquish";
 import { SETTINGS, useSavedFlag } from "@/lib/storage/useSavedSetting";
 import { colors } from "@/lib/theme";
+import { CLIP_IDS } from "@/model/helperClips";
 import { t } from "@/model/i18n";
 import { SettingsGroup, SettingsRow } from "./SettingsGroup";
 
@@ -19,6 +21,7 @@ export function HelperGroup({ busy, run }: { busy: boolean; run: RunJob }) {
   const start = useStartPractice(run);
   const jellyRef = useSpot("jelly");
   const practiceRef = useSpot("practice");
+  const clipsRef = useSpot("clips");
   return (
     <SettingsGroup title={t("도움말")}>
       <View ref={jellyRef} collapsable={false}>
@@ -29,6 +32,9 @@ export function HelperGroup({ busy, run }: { busy: boolean; run: RunJob }) {
       </View>
       <View ref={practiceRef} collapsable={false}>
         <SettingsRow label={t("사용법 연습")} to="screen" disabled={busy} onPress={start} />
+      </View>
+      <View ref={clipsRef} collapsable={false}>
+        <SettingsRow label={t("사용법 영상")} to="screen" onPress={() => showClip(CLIP_IDS[0], true)} />
       </View>
     </SettingsGroup>
   );
