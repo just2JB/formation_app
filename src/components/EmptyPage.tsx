@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode, Ref } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { usePageLayout } from "@/lib/hooks/usePageLayout";
 import { colors, radius } from "@/lib/theme";
@@ -12,6 +12,8 @@ type Props = {
   /** 첫째가 가장 자주 하는 일 */
   actions: Action[];
   busy: boolean;
+  /** 첫째 버튼 */
+  mainRef?: Ref<ComponentRef<typeof View>>;
 };
 
 const PAD = 24;
@@ -20,7 +22,7 @@ const ART_MAX = 320;
 const SIDE_MAX = 280;
 
 /** 아직 아무것도 없는 탭의 첫 화면: 그림, 제목, 버튼 */
-export function EmptyPage({ title, art, actions, busy }: Props) {
+export function EmptyPage({ title, art, actions, busy, mainRef }: Props) {
   const { width, height, insets } = usePageLayout();
   /** 폰 가로: 버튼이 화면 밖으로 밀리지 않게 그림 옆에 */
   const low = height <= 500;
@@ -43,6 +45,7 @@ export function EmptyPage({ title, art, actions, busy }: Props) {
         {actions.map(({ text, onPress }, i) => (
           <Jelly
             key={text}
+            ref={i === 0 ? mainRef : undefined}
             feel="wide"
             style={[styles.button, i === 0 && styles.primary]}
             onPress={onPress}

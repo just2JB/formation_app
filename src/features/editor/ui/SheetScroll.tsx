@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ComponentRef, type ReactNode } from "react";
 import { ScrollView, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
+import { SpotScroll } from "@/features/helper/HelperWindow";
 
 type Props = {
   /** 키보드가 가리는 높이 (닫혀 있으면 0) */
@@ -40,11 +41,13 @@ export function SheetScroll({ keyboard, scrollEnabled, fill = false, style, chil
 
   return (
     <View ref={viewRef} collapsable={false} style={fill ? styles.fill : styles.view}>
-      <ScrollView ref={scrollRef} style={styles.scroll} scrollEnabled={scrollEnabled} keyboardShouldPersistTaps="handled">
-        <View ref={bodyRef} collapsable={false} style={style}>
-          {children}
-        </View>
-      </ScrollView>
+      <SpotScroll scroll={scrollRef}>
+        <ScrollView ref={scrollRef} style={styles.scroll} scrollEnabled={scrollEnabled} keyboardShouldPersistTaps="handled">
+          <View ref={bodyRef} collapsable={false} style={style}>
+            {children}
+          </View>
+        </ScrollView>
+      </SpotScroll>
     </View>
   );
 }

@@ -18,7 +18,7 @@ type Props = {
 export function AudioCard({ name, media, onVideoSound }: Props) {
   const { audioBusy: busy, failed } = media;
   return (
-    <OptionCard title={t("음원")} line>
+    <OptionCard title={t("음원")} line spot="load-audio">
       {busy ? (
         <Text style={styles.note}>{t("영상에서 음원 떼는 중")}</Text>
       ) : name ? (

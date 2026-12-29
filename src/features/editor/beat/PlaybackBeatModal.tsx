@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { HelperWindow } from "@/features/helper/HelperWindow";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { landSheetSize, useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets, useKeyboardInset } from "@/lib/hooks/useKeyboardInset";
@@ -65,64 +66,66 @@ export function PlaybackBeatModal({ editor, initialTab, onClose }: Props) {
       onRequestClose={canGoBack ? goBack : onClose}
       {...MODAL_PROPS}
     >
-      <View style={wide ? [styles.popBackdrop, { paddingBottom: popBottom }] : styles.sheetBackdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("닫기")} />
-        <View
-          style={[
-            wide
-              ? [styles.popPanel, { maxHeight: Math.min(640, height - 150) }]
-              : [styles.sheetPanel, land && landSheetSize(width, height)],
-            { paddingBottom: covered },
-          ]}
-          accessibilityViewIsModal
-          accessibilityLabel={inBeat ? t("박자 카운트") : t("재생 설정")}
-        >
-          {!wide && !land ? <View style={styles.handle} /> : null}
-          {inBeat ? (
-            <>
-              <View style={[styles.head, canGoBack && styles.headBack]}>
-                {canGoBack ? <HeadButton icon="chevron-back" label={t("재생 설정으로")} onPress={goBack} /> : null}
-                <Text style={styles.title} accessibilityRole="header">
-                  {t("박자 카운트")}
-                </Text>
-                <PillSwitch label={beat.enabled ? t("켜짐") : t("꺼짐")} value={beat.enabled} tone={colors.ok} onChange={beat.setEnabled} />
-                <HeadButton icon="close" label={t("닫기")} onPress={onClose} />
-              </View>
-              <SheetTabs
-                inset={16}
-                value={tab}
-                onChange={setTab}
-                tabs={[
-                  { key: "sync", label: t("박 맞추기"), meta: bpmNow },
-                  { key: "display", label: t("표시 · 소리") },
-                ]}
-              />
-            </>
-          ) : null}
-          {/* key: 화면이 바뀌면 맨 위부터 */}
-          <SheetScroll key={inBeat ? tab : view} keyboard={keyboard} scrollEnabled={!scrollLocked}>
-            {!inBeat ? (
-              <View style={wide ? styles.cardsPop : styles.cards}>
-                <PlaybackCards editor={editor} onOpenBeat={() => setView("beat")} />
-              </View>
-            ) : (
-              /* 웹 .fmBeatModal__body--off: 꺼져 있으면 흐리게 · 누를 수 없게 */
-              <View
-                style={[styles.beat, tab === "display" && { minHeight: syncH }, !beat.enabled && styles.beatOff]}
-                onLayout={tab === "sync" ? (e) => setSyncH(e.nativeEvent.layout.height) : undefined}
-              >
-                {tab === "display" ? (
-                  <BeatDisplayPanel beat={beat} />
-                ) : canEdit ? (
-                  <BeatPanel editor={editor} onLock={setScrollLocked} />
-                ) : (
-                  <Text style={styles.readonly}>{tempoText(doc)}</Text>
-                )}
-              </View>
-            )}
-          </SheetScroll>
+      <HelperWindow>
+        <View style={wide ? [styles.popBackdrop, { paddingBottom: popBottom }] : styles.sheetBackdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("닫기")} />
+          <View
+            style={[
+              wide
+                ? [styles.popPanel, { maxHeight: Math.min(640, height - 150) }]
+                : [styles.sheetPanel, land && landSheetSize(width, height)],
+              { paddingBottom: covered },
+            ]}
+            accessibilityViewIsModal
+            accessibilityLabel={inBeat ? t("박자 카운트") : t("재생 설정")}
+          >
+            {!wide && !land ? <View style={styles.handle} /> : null}
+            {inBeat ? (
+              <>
+                <View style={[styles.head, canGoBack && styles.headBack]}>
+                  {canGoBack ? <HeadButton icon="chevron-back" label={t("재생 설정으로")} onPress={goBack} /> : null}
+                  <Text style={styles.title} accessibilityRole="header">
+                    {t("박자 카운트")}
+                  </Text>
+                  <PillSwitch label={beat.enabled ? t("켜짐") : t("꺼짐")} value={beat.enabled} tone={colors.ok} onChange={beat.setEnabled} />
+                  <HeadButton icon="close" label={t("닫기")} onPress={onClose} />
+                </View>
+                <SheetTabs
+                  inset={16}
+                  value={tab}
+                  onChange={setTab}
+                  tabs={[
+                    { key: "sync", label: t("박 맞추기"), meta: bpmNow },
+                    { key: "display", label: t("표시 · 소리") },
+                  ]}
+                />
+              </>
+            ) : null}
+            {/* key: 화면이 바뀌면 맨 위부터 */}
+            <SheetScroll key={inBeat ? tab : view} keyboard={keyboard} scrollEnabled={!scrollLocked}>
+              {!inBeat ? (
+                <View style={wide ? styles.cardsPop : styles.cards}>
+                  <PlaybackCards editor={editor} onOpenBeat={() => setView("beat")} />
+                </View>
+              ) : (
+                /* 웹 .fmBeatModal__body--off: 꺼져 있으면 흐리게 · 누를 수 없게 */
+                <View
+                  style={[styles.beat, tab === "display" && { minHeight: syncH }, !beat.enabled && styles.beatOff]}
+                  onLayout={tab === "sync" ? (e) => setSyncH(e.nativeEvent.layout.height) : undefined}
+                >
+                  {tab === "display" ? (
+                    <BeatDisplayPanel beat={beat} />
+                  ) : canEdit ? (
+                    <BeatPanel editor={editor} onLock={setScrollLocked} />
+                  ) : (
+                    <Text style={styles.readonly}>{tempoText(doc)}</Text>
+                  )}
+                </View>
+              )}
+            </SheetScroll>
+          </View>
         </View>
-      </View>
+      </HelperWindow>
     </Modal>
   );
 }

@@ -1,5 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { EmptyPage } from "@/components/EmptyPage";
+import { useSpot } from "@/features/helper/spots";
 import type { MediaSource } from "@/lib/media/pickMedia";
 import { colors, radius } from "@/lib/theme";
 import { t } from "@/model/i18n";
@@ -17,13 +18,15 @@ const actions = (onPick: Props["onPick"]) => [
 
 /** 아직 넣은 파일이 없는 플레이어 */
 export function EmptyPlayer({ busy, onPick }: Props) {
-  return <EmptyPage title={t("아직 넣은 파일이 없어요")} busy={busy} actions={actions(onPick)} art={(width) => <LoopArt width={width} />} />;
+  const addRef = useSpot("player-add");
+  return <EmptyPage mainRef={addRef} title={t("아직 넣은 파일이 없어요")} busy={busy} actions={actions(onPick)} art={(width) => <LoopArt width={width} />} />;
 }
 
 /** 아직 넣은 파일이 없는 폴더 */
 export function EmptyFolder({ busy, onPick }: Props) {
+  const addRef = useSpot("player-add");
   return (
-    <EmptyPage title={t("비어 있는 폴더예요")} busy={busy} actions={actions(onPick)} art={(width) => <FolderArt items={[]} width={Math.min(200, width)} />} />
+    <EmptyPage mainRef={addRef} title={t("비어 있는 폴더예요")} busy={busy} actions={actions(onPick)} art={(width) => <FolderArt items={[]} width={Math.min(200, width)} />} />
   );
 }
 

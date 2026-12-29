@@ -1,5 +1,6 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Animated, PixelRatio, Platform, StyleSheet, Text, View } from "react-native";
+import { addSpot, measureNode, ROOT, type Rect } from "@/features/helper/spots";
 import { colors } from "@/lib/theme";
 import { DANCER_RADIUS } from "@/model/formationModel";
 import type { StageFrames } from "@/model/stageFrames";
@@ -111,6 +112,26 @@ export const DancerLayer = memo(function DancerLayer({
     return frames.subscribe(movers.place);
   }, [frames, movers, toPx]);
 
+  // 연습에서 젤리가 끌 사람을 감싼다: 점은 네이티브가 옮겨서 잴 수 없으므로 자리를 계산해 준다
+  const layerRef = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    const r = (DANCER_RADIUS + 0.01) * baseScale * zoom;
+    const spotted = (["dancer-0", "dancer-3"] as const).map((name, i) => {
+      const dancer = dancers[i === 0 ? 0 : 3];
+      if (!dancer) return () => {};
+      return addSpot(name, {
+        layer: ROOT,
+        deck: "down",
+        measure: (tell) =>
+          measureNode(layerRef.current, (rect: Rect | null) => {
+            const { at } = movers.of(dancer.id);
+            tell(rect && { x: rect.x + at.x * zoom - r, y: rect.y + at.y * zoom - r, w: r * 2, h: r * 2 });
+          }),
+      });
+    });
+    return () => spotted.forEach((leave) => leave());
+  }, [baseScale, dancers, movers, zoom]);
+
   const [drawnZoom, setDrawnZoom] = useState(zoom);
   useEffect(() => {
     if (zoom === drawnZoom) return undefined;
@@ -120,6 +141,8 @@ export const DancerLayer = memo(function DancerLayer({
 
   return (
     <View
+      ref={layerRef}
+      collapsable={false}
       style={[
         StyleSheet.absoluteFill,
         {

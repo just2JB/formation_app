@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { TeamMember } from "@/api/choreography";
+import { useSpot } from "@/features/helper/spots";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { colors, radius } from "@/lib/theme";
 import { MAX_DANCERS } from "@/model/formationModel";
@@ -42,6 +43,8 @@ export function DancerPanel({
   onSetCenter,
 }: Props) {
   const { dancers, formations } = doc;
+  const addRef = useSpot("add-dancer");
+  const rowRef = useSpot("dancer-row");
   const [query, setQuery] = useState("");
   const [coloringId, setColoringId] = useState<string | null>(null);
 
@@ -111,23 +114,25 @@ export function DancerPanel({
 
       <View style={styles.list}>
         {shown.map(({ dancer, number }) => (
-          <DancerRow
-            key={dancer.id}
-            dancer={dancer}
-            number={number}
-            selected={selected.has(dancer.id)}
-            coloring={coloringId === dancer.id}
-            onSelect={select}
-            onColoring={toggleColoring}
-            onColor={color}
-            onRename={rename}
-            onRemove={remove}
-          />
+          <View key={dancer.id} ref={number === 1 ? rowRef : undefined} collapsable={false}>
+            <DancerRow
+              dancer={dancer}
+              number={number}
+              selected={selected.has(dancer.id)}
+              coloring={coloringId === dancer.id}
+              onSelect={select}
+              onColoring={toggleColoring}
+              onColor={color}
+              onRename={rename}
+              onRemove={remove}
+            />
+          </View>
         ))}
       </View>
 
       {members.length > 0 ? <TeamMemberPicker members={members} query={query} room={room} onAdd={onAddMembers} /> : null}
       <Pressable
+        ref={addRef}
         style={({ pressed }) => [styles.add, pressed && styles.addPressed, full && styles.off]}
         disabled={full}
         onPress={onAddDancer}

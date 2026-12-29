@@ -1,6 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
+import { HelperSeat } from "@/features/helper/HelperSeat";
+import { useSpot } from "@/features/helper/spots";
 import { colors, radius } from "@/lib/theme";
 import { shownCountIn } from "@/model/countIn";
 import { t } from "@/model/i18n";
@@ -23,6 +25,10 @@ type Props = {
   loopOn: boolean;
   /** 박자로 셀 수 있다 */
   canBeatCount: boolean;
+  /** 재생하는 동안 젤리는 엎드린다 */
+  playing: boolean;
+  /** 폰 세로에서 젤리가 앉는 자리 (연습하는 동안은 안내 줄에 있다) */
+  seat: boolean;
   onDancers: () => void;
   onStage: () => void;
   onVideo: (e: GestureResponderEvent) => void;
@@ -34,12 +40,18 @@ type Props = {
 export const StageActions = memo(function StageActions(p: Props) {
   const { screen, editMode, memo: note, video, settings } = p;
   const { wide, landscape } = screen;
-  const dancers = <ActionPill icon="people-outline" label={t("인원 {n}", { n: p.dancerCount })} onPress={p.onDancers} />;
-  const stage = <ActionPill icon="resize-outline" label={t("무대 설정")} onPress={p.onStage} />;
+  const peopleRef = useSpot("people");
+  const stageRef = useSpot("stage");
+  const memoRef = useSpot("memo");
+  const videoRef = useSpot("video");
+  const seat = p.seat ? <HelperSeat spot="seat-editor" asleep={p.playing} style={styles.seat} /> : null;
+  const dancers = <ActionPill ref={peopleRef} icon="people-outline" label={t("인원 {n}", { n: p.dancerCount })} onPress={p.onDancers} />;
+  const stage = <ActionPill ref={stageRef} icon="resize-outline" label={t("무대 설정")} onPress={p.onStage} />;
   const media = (
     <>
-      {note ? <ActionPill icon="chatbubble-outline" label={t("메모")} dot={note.filled} onPress={note.onOpen} /> : null}
+      {note ? <ActionPill ref={memoRef} icon="chatbubble-outline" label={t("메모")} dot={note.filled} onPress={note.onOpen} /> : null}
       <ActionPill
+        ref={videoRef}
         icon="videocam-outline"
         label={video.busy ? t("영상 넣는 중…") : t("영상")}
         on={video.shown}
@@ -73,12 +85,14 @@ export const StageActions = memo(function StageActions(p: Props) {
         <View style={styles.row}>
           {dancers}
           {stage}
+          {seat}
         </View>
       ) : (
         <View style={styles.row}>
           <RateQuickButton pill rate={settings.rate} onOpen={p.onQuick} />
           <LoopQuickButton pill on={p.loopOn} onOpen={p.onQuick} />
           <CountInButton pill text={count.text} on={count.on} onOpen={p.onOpenCount} />
+          {seat}
         </View>
       )}
     </View>
@@ -88,6 +102,7 @@ export const StageActions = memo(function StageActions(p: Props) {
 /** 폰의 확대 · 축소와 전체 보기. flat 이 아니면(3D) 두 손가락으로 확대하므로 전체 보기만 */
 function PhoneZoom({ screen, flat }: { screen: EditorScreenShape; flat: boolean }) {
   const { stageView, enterFull } = screen;
+  const fullRef = useSpot("full");
   return (
     <View style={styles.zoom}>
       {flat ? (
@@ -113,7 +128,7 @@ function PhoneZoom({ screen, flat }: { screen: EditorScreenShape; flat: boolean 
           </Pressable>
         </>
       ) : null}
-      <Pressable style={styles.zoomBtn} onPress={enterFull} accessibilityRole="button" accessibilityLabel={t("무대 전체 보기")}>
+      <Pressable ref={fullRef} style={styles.zoomBtn} onPress={enterFull} accessibilityRole="button" accessibilityLabel={t("무대 전체 보기")}>
         <Ionicons name="scan-outline" size={14} color={colors.text} />
       </Pressable>
     </View>
@@ -124,6 +139,8 @@ const styles = StyleSheet.create({
   deck: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 6, gap: 6, backgroundColor: colors.bg },
   deckLand: { paddingTop: 4, paddingBottom: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
+  // 알약들과 줄의 높이가 같다
+  seat: { marginLeft: "auto" },
   zoom: {
     marginLeft: "auto",
     flexDirection: "row",

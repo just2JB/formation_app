@@ -1,12 +1,16 @@
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { useMemo, type ReactNode } from "react";
 import { Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useSpot } from "@/features/helper/spots";
 import { useGum } from "@/lib/hooks/useGum";
 import { BAR_H, RAIL_W, useRail } from "@/lib/hooks/usePageLayout";
 import { useSquish } from "@/lib/hooks/useSquish";
 import { colors } from "@/lib/theme";
+import type { SpotName } from "@/model/helperTopics";
 import { Gum } from "./Gum";
 
+/** 젤리가 가리킬 때의 이름 */
+const TAB_SPOTS: Record<string, SpotName> = { index: "tab-home", player: "tab-player", settings: "tab-settings" };
 /** 고른 탭의 그림 뒤에 놓는 표시. squeeze: 옮겨 가서 멈출 때 찌그러지는 길이 */
 const PILL = { width: 56, height: 32 };
 const LYING = { length: PILL.width, thick: PILL.height, corner: 16, squeeze: 15 };
@@ -61,6 +65,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
         return (
           <Tab
             key={route.key}
+            spot={TAB_SPOTS[route.name]}
             label={options.title ?? route.name}
             focused={focused}
             size={cell}
@@ -81,6 +86,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
 }
 
 type TabProps = {
+  spot: SpotName;
   label: string;
   focused: boolean;
   icon: ReactNode;
@@ -90,10 +96,12 @@ type TabProps = {
   onPress: () => void;
 };
 
-function Tab({ label, focused, icon, rail, size, onPress }: TabProps) {
+function Tab({ spot, label, focused, icon, rail, size, onPress }: TabProps) {
   const { style, press, release } = useSquish("tab");
+  const spotRef = useSpot(spot);
   return (
     <Pressable
+      ref={spotRef}
       style={[styles.tab, rail ? { height: size } : { width: size }]}
       onPressIn={press}
       onPressOut={release}

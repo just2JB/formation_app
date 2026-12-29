@@ -5,6 +5,7 @@ import type { Account } from "@/api/client";
 import { ProviderTile, providerName } from "@/features/auth/ProviderButton";
 import { useAccountActions } from "@/features/auth/useAccountActions";
 import { useProviders } from "@/features/auth/useProviders";
+import { useSpot } from "@/features/helper/spots";
 import { useAuth } from "@/lib/account/AuthContext";
 import type { RunJob } from "@/lib/hooks/useJob";
 import { t } from "@/model/i18n";
@@ -18,6 +19,7 @@ export function LoginsGroup({ user, busy, run }: { user: Account; busy: boolean;
   const { connectLogin, disconnectLogin } = useAccountActions(user, run);
   const offered = useProviders();
   const mine = user.providers;
+  const loginsRef = useSpot("logins");
 
   useFocusEffect(
     useCallback(() => {
@@ -27,7 +29,7 @@ export function LoginsGroup({ user, busy, run }: { user: Account; busy: boolean;
   );
 
   return (
-    <SettingsGroup title={t("로그인 방법")}>
+    <SettingsGroup ref={loginsRef} title={t("로그인 방법")}>
       {ORDER.filter((provider) => offered.includes(provider) || mine.includes(provider)).map((provider) => {
         const row = { label: providerName(provider), lead: <ProviderTile provider={provider} />, disabled: busy };
         if (!mine.includes(provider)) {

@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSpot } from "@/features/helper/spots";
 import type { BeatDisplay } from "@/lib/storage/useSavedSetting";
 import { colors } from "@/lib/theme";
 import { t } from "@/model/i18n";
@@ -22,6 +23,7 @@ type Props = {
 
 /** 웹 BeatDock.jsx: 무대 오른쪽 위 박자 카운트 버튼 + 켜져 있으면 지금 카운트. 박이 바뀔 때만 다시 그린다 */
 export const BeatDock = memo(function BeatDock({ eight, beat, display, enabled, bpm, marked, onOpen }: Props) {
+  const spotRef = useSpot("beat");
   return (
     <View style={styles.dock} pointerEvents="box-none">
       {beat != null && display !== "off" ? (
@@ -41,6 +43,7 @@ export const BeatDock = memo(function BeatDock({ eight, beat, display, enabled, 
         </View>
       ) : null}
       <Pressable
+        ref={spotRef}
         style={[styles.btn, enabled && styles.btnOn]}
         onPress={onOpen}
         hitSlop={6}

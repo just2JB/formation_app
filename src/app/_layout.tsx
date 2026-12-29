@@ -2,9 +2,11 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { Dimensions, Platform, useWindowDimensions } from "react-native";
+import { Dimensions, Platform, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DialogHost } from "@/components/DialogHost";
+import { HelperHost } from "@/features/helper/HelperHost";
+import { watchTouch } from "@/features/helper/HelperWindow";
 import { AuthProvider } from "@/lib/account/AuthContext";
 import { booting, isBooted } from "@/lib/boot";
 import { APP_NAME } from "@/lib/brand";
@@ -48,29 +50,33 @@ export default function RootLayout() {
     <SafeAreaProvider style={{ backgroundColor: colors.bg }}>
       {/* 안드로이드 폰 가로에선 상태 막대가 제목 줄을 덮어서 아이폰처럼 감춘다 */}
       <StatusBar style="light" hidden={phoneLandscape} />
-      <AuthProvider>
-        {/* 말을 바꾸면 화면을 모두 새로 그린다 (열려 있던 화면은 그대로 열려 있다) */}
-        <Stack
-          key={lang}
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.bg },
-            headerShadowVisible: false,
-            headerTintColor: colors.text,
-            headerTitleStyle: { fontWeight: "700" },
-            contentStyle: { backgroundColor: colors.bg },
-          }}
-        >
-          <Stack.Screen name="(tabs)" options={{ title: APP_NAME, headerShown: false }} />
-          {/* 옆으로 밀려 들어오면 여는 동안 움직이는 점들과 겹쳐 어지럽다 */}
-          <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: t("목록"), animation: "fade", animationDuration: 200 }} />
-          <Stack.Screen name="play/[id]" options={{ headerShown: false }} />
-          <Stack.Screen name="open" options={{ headerShown: false, animation: "fade" }} />
-          <Stack.Screen name="trash" options={{ title: t("휴지통"), headerBackTitle: t("목록") }} />
-          <Stack.Screen name="login" options={{ title: t("로그인"), headerBackTitle: t("뒤로") }} />
-          <Stack.Screen name="licenses" options={{ title: t("오픈소스 라이선스"), headerBackTitle: t("설정") }} />
-          <Stack.Screen name="auth" options={{ headerShown: false }} />
-        </Stack>
-      </AuthProvider>
+      {/* 젤리가 안내하는 버튼을 눌렀는지 엿듣는다 */}
+      <View style={{ flex: 1 }} onStartShouldSetResponderCapture={watchTouch}>
+        <AuthProvider>
+          {/* 말을 바꾸면 화면을 모두 새로 그린다 (열려 있던 화면은 그대로 열려 있다) */}
+          <Stack
+            key={lang}
+            screenOptions={{
+              headerStyle: { backgroundColor: colors.bg },
+              headerShadowVisible: false,
+              headerTintColor: colors.text,
+              headerTitleStyle: { fontWeight: "700" },
+              contentStyle: { backgroundColor: colors.bg },
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ title: APP_NAME, headerShown: false }} />
+            {/* 옆으로 밀려 들어오면 여는 동안 움직이는 점들과 겹쳐 어지럽다 */}
+            <Stack.Screen name="choreo/[id]" options={{ title: "", headerBackTitle: t("목록"), animation: "fade", animationDuration: 200 }} />
+            <Stack.Screen name="play/[id]" options={{ headerShown: false }} />
+            <Stack.Screen name="open" options={{ headerShown: false, animation: "fade" }} />
+            <Stack.Screen name="trash" options={{ title: t("휴지통"), headerBackTitle: t("목록") }} />
+            <Stack.Screen name="login" options={{ title: t("로그인"), headerBackTitle: t("뒤로") }} />
+            <Stack.Screen name="licenses" options={{ title: t("오픈소스 라이선스"), headerBackTitle: t("설정") }} />
+            <Stack.Screen name="auth" options={{ headerShown: false }} />
+          </Stack>
+        </AuthProvider>
+        <HelperHost />
+      </View>
       <DialogHost />
     </SafeAreaProvider>
   );

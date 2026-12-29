@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode, Ref } from "react";
 import { ActivityIndicator, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { usePageLayout } from "@/lib/hooks/usePageLayout";
 import { colors, PAGE, radius } from "@/lib/theme";
@@ -82,9 +82,10 @@ export function HeaderIcon({ icon, label, onPress, disabled = false, size = 20 }
 }
 
 /** 이 화면에서 가장 자주 하는 일 */
-export function HeaderButton({ icon, label, text, onPress, busy = false }: ButtonProps & { text: string; busy?: boolean }) {
+export function HeaderButton({ icon, label, text, onPress, busy = false, ref }: ButtonProps & { text: string; busy?: boolean; ref?: Ref<ComponentRef<typeof View>> }) {
   return (
     <Jelly
+      ref={ref}
       feel="chip"
       style={styles.button}
       onPress={onPress}

@@ -1,6 +1,7 @@
 import { memo, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Polygon, Rect } from "react-native-svg";
+import { useSpot } from "@/features/helper/spots";
 import { usePan } from "@/lib/hooks/usePan";
 import { colors, radius } from "@/lib/theme";
 import { MIN_HOLD_MS, formationLabel, formationShort, formatTime, type stageFloor } from "@/model/formationModel";
@@ -130,8 +131,10 @@ export const TimelineCard = memo(function TimelineCard({
   onLift,
 }: Props) {
   const label = formationLabel(formation, index);
+  const spotRef = useSpot(active && liftable ? "card" : null);
   return (
     <Pressable
+      ref={spotRef}
       onPress={() => onSelect(index)}
       onLongPress={() => liftable && onLift(index)}
       delayLongPress={LONG_PRESS_MS}

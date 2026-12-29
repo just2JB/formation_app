@@ -3,6 +3,7 @@ import { memo } from "react";
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { CardTitle, type CardTag } from "@/components/CardTitle";
 import { Jelly } from "@/components/Jelly";
+import { useSpot } from "@/features/helper/spots";
 import { colors, radius } from "@/lib/theme";
 import { timeAgo } from "@/lib/timeAgo";
 import type { ChoreoSummary } from "@/model/choreoShelf";
@@ -12,6 +13,8 @@ import { PREVIEW_ASPECT, StagePreview } from "./StagePreview";
 
 type Props<T extends ChoreoSummary> = {
   item: T;
+  /** 목록의 맨 앞 */
+  first: boolean;
   tag: CardTag | null;
   /** 넓은 카드에는 고친 때도 적는다 */
   roomy: boolean;
@@ -20,9 +23,10 @@ type Props<T extends ChoreoSummary> = {
   onTouch?: (item: T) => void;
 };
 
-function Card<T extends ChoreoSummary>({ item, tag, roomy, onOpen, onMenu, onTouch }: Props<T>) {
+function Card<T extends ChoreoSummary>({ item, first, tag, roomy, onOpen, onMenu, onTouch }: Props<T>) {
   const facts = [t("{n}명", { n: item.dancerCount }), t("대형 {n}#수", { n: item.formationCount }), roomy && item.updatedAt ? timeAgo(item.updatedAt) : ""];
   const meta = tag?.strong ? [t(tag.text)] : facts.filter(Boolean);
+  const spotRef = useSpot(first ? "doc" : null);
   const length = item.durationMs;
   const touch = onTouch && (() => onTouch(item));
   const edit = () => onOpen(item, "edit");
@@ -30,6 +34,7 @@ function Card<T extends ChoreoSummary>({ item, tag, roomy, onOpen, onMenu, onTou
   return (
     <View style={styles.card}>
       <Jelly
+        ref={spotRef}
         feel="card"
         onPressIn={touch}
         onPress={edit}

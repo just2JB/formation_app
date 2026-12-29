@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { noteEditor, useHelper } from "@/features/helper/helper";
 import { useCovered } from "@/lib/hooks/useCovered";
 import { useEvent } from "@/lib/hooks/useEvent";
 import { useLatest } from "@/lib/hooks/useLatest";
@@ -136,7 +137,8 @@ export function useEditor({ id, initialMode, opened, onLost }: EditorProps) {
     clicksOnly: beat.clicksOnly,
     askSource: (x, y) => open("videoSource", { x, y }),
   });
-  const land = useLandscape({ on: sideways, makeRoom: sideways && media.syncing });
+  const deck = useHelper((helper) => helper.deck);
+  const land = useLandscape({ on: sideways, makeRoom: sideways && (media.syncing || deck === "down"), open: deck === "up" });
 
   const switchMode = useEvent((next: EditorMode) => {
     // 모드마다 무대 크기가 다른 배치에선 화면을 처음으로. 폰 세로는 무대가 같은 자리라 보던 화면 그대로
@@ -154,6 +156,13 @@ export function useEditor({ id, initialMode, opened, onLost }: EditorProps) {
     view.flatten();
     marks.start();
   });
+  /** 젤리가 안내할 버튼이 보이게 */
+  const calm = useEvent(() => {
+    play.pause();
+    marks.stop();
+    view.flatten();
+  });
+  useEffect(() => noteEditor({ canEdit, calm }), [canEdit, calm]);
   // 다른 앱에서 파일을 열면 편집기 위로 플레이어가 올라온다
   useCovered(() => {
     play.pause();

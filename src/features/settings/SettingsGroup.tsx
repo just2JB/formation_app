@@ -1,10 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Children, type ReactNode } from "react";
+import { Children, type ComponentRef, type ReactNode, type Ref } from "react";
 import { Animated, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { useSquish } from "@/lib/hooks/useSquish";
 import { colors, radius } from "@/lib/theme";
 
 type GroupProps = {
+  ref?: Ref<ComponentRef<typeof View>>;
   title?: string;
   /** 제목 줄 오른쪽 끝의 작은 글 */
   aside?: string;
@@ -14,9 +15,9 @@ type GroupProps = {
 };
 
 /** 설정 한 묶음: 제목과, 줄마다 가는 선으로 나눈 상자 */
-export function SettingsGroup({ title, aside, note, children }: GroupProps) {
+export function SettingsGroup({ ref, title, aside, note, children }: GroupProps) {
   return (
-    <View style={styles.group}>
+    <View ref={ref} collapsable={ref ? false : undefined} style={styles.group}>
       {title ? (
         <View style={styles.head}>
           <Text style={styles.title} accessibilityRole="header">

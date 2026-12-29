@@ -1,7 +1,9 @@
 import { useRouter } from "expo-router";
+import { useCallback, type ComponentRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { Account } from "@/api/client";
 import { useAccountActions } from "@/features/auth/useAccountActions";
+import { useSpot } from "@/features/helper/spots";
 import { useAuth } from "@/lib/account/AuthContext";
 import type { RunJob } from "@/lib/hooks/useJob";
 import { colors } from "@/lib/theme";
@@ -11,12 +13,25 @@ import { LoginsGroup } from "./LoginsGroup";
 import { SettingsGroup, SettingsRow } from "./SettingsGroup";
 
 export function AccountGroup({ busy, run }: { busy: boolean; run: RunJob }) {
-  const router = useRouter();
   const { user, ready } = useAuth();
   if (!ready) return null;
-  if (user) return <SignedIn user={user} busy={busy} run={run} />;
+  return user ? <SignedIn user={user} busy={busy} run={run} /> : <SignedOut />;
+}
+
+function SignedOut() {
+  const router = useRouter();
+  const accountRef = useSpot("account");
+  // 로그인 방법을 물어도 로그인부터 해야 한다
+  const loginsRef = useSpot("logins");
+  const groupRef = useCallback(
+    (node: ComponentRef<typeof View> | null) => {
+      accountRef(node);
+      loginsRef(node);
+    },
+    [accountRef, loginsRef],
+  );
   return (
-    <SettingsGroup>
+    <SettingsGroup ref={groupRef}>
       <SettingsRow
         label={t("로그인")}
         sub={t("기기와 웹에서 이어서 편집")}
@@ -30,9 +45,10 @@ export function AccountGroup({ busy, run }: { busy: boolean; run: RunJob }) {
 
 function SignedIn({ user, busy, run }: { user: Account; busy: boolean; run: RunJob }) {
   const { unlinkClub, signOut, removeAccount } = useAccountActions(user, run);
+  const accountRef = useSpot("account");
   return (
     <>
-      <SettingsGroup title={t("계정")}>
+      <SettingsGroup ref={accountRef} title={t("계정")}>
         <SettingsRow label={user.name} sub={user.email ?? undefined} lead={<AccountDot user={user} />} />
         {user.linked ? (
           <SettingsRow label={t("동아리 계정 연동 풀기")} value={user.linked.name} disabled={busy} onPress={unlinkClub} />

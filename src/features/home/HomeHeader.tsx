@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { Gum } from "@/components/Gum";
+import { HelperSeat } from "@/features/helper/HelperSeat";
 import { headerTitle, PageHeader } from "@/components/PageHeader";
+import { useSpot } from "@/features/helper/spots";
 import { useGum } from "@/lib/hooks/useGum";
 import { useSquish } from "@/lib/hooks/useSquish";
 import { colors } from "@/lib/theme";
@@ -27,12 +29,13 @@ function noteWidth(i: number, width: number) {
   return last.widths;
 }
 
-type Props = HomeTabs & { doing?: string | null; children?: ReactNode };
+type Props = HomeTabs & { doing?: string | null; /** 젤리가 앉는 자리 */ seat?: boolean; children?: ReactNode };
 
 /** 대형 탭의 맨 위 줄: 기기 · 클라우드를 제목처럼 크게 두고, 오른쪽에 할 일 */
-export function HomeHeader({ tab, onTab, doing, children }: Props) {
+export function HomeHeader({ tab, onTab, doing, seat = true, children }: Props) {
   return (
     <PageHeader doing={doing} title={<Titles tab={tab} onTab={onTab} />}>
+      {seat ? <HelperSeat spot="seat-home" style={styles.seat} /> : null}
       {children}
     </PageHeader>
   );
@@ -49,7 +52,7 @@ function Titles({ tab, onTab }: HomeTabs) {
   return (
     <View style={styles.tabs} accessibilityRole="tablist">
       {TABS.map(({ key, label }, i) => (
-        <Title key={key} label={t(label)} on={i === index} fresh={from !== index} onPress={() => onTab(key)} onWidth={(width) => setWidths(noteWidth(i, width))} />
+        <Title key={key} spot={key === "device" ? "tab-device" : null} label={t(label)} on={i === index} fresh={from !== index} onPress={() => onTab(key)} onWidth={(width) => setWidths(noteWidth(i, width))} />
       ))}
       {widths.every(Boolean) ? <Dot widths={widths} index={index} from={from} /> : null}
     </View>
@@ -57,6 +60,7 @@ function Titles({ tab, onTab }: HomeTabs) {
 }
 
 type TitleProps = {
+  spot: "tab-device" | null;
   label: string;
   on: boolean;
   /** 방금 탭을 바꿔서 새로 그려진 것인지 */
@@ -65,13 +69,15 @@ type TitleProps = {
   onWidth: (width: number) => void;
 };
 
-function Title({ label, on, fresh, onPress, onWidth }: TitleProps) {
+function Title({ spot, label, on, fresh, onPress, onWidth }: TitleProps) {
   const { style, press, release, bounce } = useSquish("chip");
+  const spotRef = useSpot(spot);
   useEffect(() => {
     if (on && fresh) bounce();
   }, [on, fresh, bounce]);
   return (
     <Pressable
+      ref={spotRef}
       onLayout={(e) => onWidth(e.nativeEvent.layout.width)}
       onPressIn={press}
       onPressOut={release}
@@ -105,6 +111,7 @@ function Dot({ widths, index, from }: { widths: number[]; index: number; from: n
 }
 
 const styles = StyleSheet.create({
+  seat: { marginHorizontal: 6 },
   tabs: { flexDirection: "row", alignItems: "center", gap: GAP },
   off: { color: colors.textMuted },
   dot: { position: "absolute", left: 0, top: "100%", marginTop: 2 },

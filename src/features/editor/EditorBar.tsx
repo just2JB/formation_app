@@ -1,7 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Stack } from "expo-router";
-import { memo } from "react";
+import { memo, type ComponentRef, type Ref } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { HelperSeat } from "@/features/helper/HelperSeat";
+import { useSpot } from "@/features/helper/spots";
 import { colors, radius } from "@/lib/theme";
 import { t } from "@/model/i18n";
 import { BarTitle } from "./EditorHeader";
@@ -16,6 +18,8 @@ type Props = {
   mode: EditorMode;
   canEdit: boolean;
   playing: boolean;
+  /** 젤리가 앉는 자리. 폰 세로는 무대 아래 줄에 있다 */
+  seat: boolean;
   save: SaveNotice;
   canUndo: boolean;
   canRedo: boolean;
@@ -37,6 +41,11 @@ export const EditorBar = memo(function EditorBar(p: Props) {
   const { screen, mode, canEdit, save } = p;
   const { wide, tall, width, full } = screen;
   const editMode = mode === "edit";
+  const editRef = useSpot("to-edit");
+  const locked = p.playing || !editMode;
+  const undoRef = useSpot(locked ? null : "undo");
+  const shareRef = useSpot("share");
+  const backupRef = useSpot("backup");
   const letThrough = () => {
     p.onDismiss();
     return false;
@@ -61,20 +70,22 @@ export const EditorBar = memo(function EditorBar(p: Props) {
   );
 
   const share = (
-    <Pressable onPress={p.onExport} hitSlop={6} style={styles.icon} accessibilityRole="button" accessibilityLabel={t("내보내기")}>
+    <Pressable ref={shareRef} onPress={p.onExport} hitSlop={6} style={styles.icon} accessibilityRole="button" accessibilityLabel={t("내보내기")}>
       <Ionicons name="share-outline" size={19} color={colors.text} />
     </Pressable>
   );
-  const locked = p.playing || !editMode;
+  const seat = p.seat && !tall ? <HelperSeat spot="seat-editor" asleep={p.playing} style={styles.seat} /> : null;
   // 폰 세로는 재생 모드에서도 같은 버튼을 같은 자리에 (되돌리기는 흐리게)
   const right = full ? null : canEdit && (editMode || tall) ? (
     <View style={styles.right} onStartShouldSetResponderCapture={letThrough}>
+      {seat}
       <View style={styles.group}>
-        <StepButton icon="arrow-undo" label={t("되돌리기")} off={!p.canUndo || locked} onPress={p.onUndo} />
+        <StepButton ref={undoRef} icon="arrow-undo" label={t("되돌리기")} off={!p.canUndo || locked} onPress={p.onUndo} />
         <StepButton icon="arrow-redo" label={t("다시 하기")} off={!p.canRedo || locked} onPress={p.onRedo} />
       </View>
       {share}
       <Pressable
+        ref={backupRef}
         onPress={p.onBackups}
         hitSlop={6}
         style={styles.icon}
@@ -87,7 +98,8 @@ export const EditorBar = memo(function EditorBar(p: Props) {
     </View>
   ) : !editMode ? (
     <View style={styles.right}>
-      {canEdit ? <TextButton icon="create-outline" text={t("편집")} onPress={() => p.onMode("edit")} /> : null}
+      {seat}
+      {canEdit ? <TextButton ref={editRef} icon="create-outline" text={t("편집")} onPress={() => p.onMode("edit")} /> : null}
       {share}
     </View>
   ) : null;
@@ -124,18 +136,19 @@ function Badge({ icon, size, text }: { icon: IconName; size: number; text: strin
   );
 }
 
-function TextButton({ icon, text, onPress }: { icon?: IconName; text: string; onPress: () => void }) {
+function TextButton({ ref, icon, text, onPress }: { ref?: Ref<ComponentRef<typeof View>>; icon?: IconName; text: string; onPress: () => void }) {
   return (
-    <Pressable style={styles.button} onPress={onPress}>
+    <Pressable ref={ref} style={styles.button} onPress={onPress}>
       {icon ? <Ionicons name={icon} size={14} color={colors.text} /> : null}
       <Text style={styles.buttonText}>{text}</Text>
     </Pressable>
   );
 }
 
-function StepButton({ icon, label, off, onPress }: { icon: IconName; label: string; off: boolean; onPress: () => void }) {
+function StepButton({ ref, icon, label, off, onPress }: { ref?: Ref<ComponentRef<typeof View>>; icon: IconName; label: string; off: boolean; onPress: () => void }) {
   return (
     <Pressable
+      ref={ref}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -178,6 +191,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.text,
   },
   badgeText: { color: colors.bg, fontSize: 11, fontWeight: "700" },
+  seat: { marginRight: 6 },
   right: { flexDirection: "row", alignItems: "center", gap: 4 },
   group: {
     flexDirection: "row",

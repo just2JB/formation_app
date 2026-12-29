@@ -1,10 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
+import { useSpot } from "@/features/helper/spots";
 import { colors } from "@/lib/theme";
+import type { SpotName } from "@/model/helperTopics";
 import { t } from "@/model/i18n";
 import type { ViewOptions } from "../hooks/useViewOptions";
 
 type Props = {
+  /** 젤리가 가리킬 때의 이름 */
+  spot?: SpotName;
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   /** 지금 값 (켜짐 · BPM 등) */
@@ -16,9 +20,10 @@ type Props = {
 };
 
 /** 재생 모드의 설정 타일 */
-export function PlayerTile({ icon, label, value, on, open, onPress }: Props) {
+export function PlayerTile({ spot, icon, label, value, on, open, onPress }: Props) {
+  const spotRef = useSpot(spot ?? null);
   return (
-    <Pressable onPress={onPress} style={styles.tile} aria-expanded={open}>
+    <Pressable ref={spotRef} onPress={onPress} style={styles.tile} aria-expanded={open}>
       <View style={[styles.icon, on && styles.iconOn, open && styles.iconOpen]}>
         <Ionicons name={icon} size={16} color={on ? colors.bg : colors.text} />
       </View>
@@ -43,9 +48,9 @@ export function ViewTiles({ view }: { view: ViewOptions }) {
     <>
       <PlayerTile icon="swap-vertical-outline" label={t("관객 방향")} value={flipped ? t("위") : t("아래")} on={flipped} onPress={toggle.flipped} />
       <PlayerTile icon="swap-horizontal-outline" label={t("좌우 반전")} value={onOff(mirrored)} on={mirrored} onPress={toggle.mirrored} />
-      <PlayerTile icon="cube-outline" label={t("3D 보기")} value={onOff(view3d)} on={view3d} onPress={toggle.view3d} />
-      <PlayerTile icon="layers-outline" label={t("이전 대형#보기")} value={onOff(ghost)} on={ghost} onPress={toggle.ghost} />
-      <PlayerTile icon="arrow-forward-circle-outline" label={t("다음 대형#보기")} value={onOff(next)} on={next} onPress={toggle.next} />
+      <PlayerTile spot="view3d" icon="cube-outline" label={t("3D 보기")} value={onOff(view3d)} on={view3d} onPress={toggle.view3d} />
+      <PlayerTile spot="ghost" icon="layers-outline" label={t("이전 대형#보기")} value={onOff(ghost)} on={ghost} onPress={toggle.ghost} />
+      <PlayerTile spot="next" icon="arrow-forward-circle-outline" label={t("다음 대형#보기")} value={onOff(next)} on={next} onPress={toggle.next} />
     </>
   );
 }

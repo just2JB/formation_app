@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSpot } from "@/features/helper/spots";
 import { colors, radius } from "@/lib/theme";
 import { k, t, type Words } from "@/model/i18n";
 import type { EditorMode } from "./types";
@@ -19,6 +20,7 @@ type Props = {
 
 /** 폰 세로 위 막대: 편집 | 재생. 두 모드에서 같은 자리에 있어 같은 곳을 눌러 오간다 */
 export const ModeSwitch = memo(function ModeSwitch({ mode, onChange, compact = false }: Props) {
+  const editRef = useSpot(mode === "edit" ? null : "to-edit");
   return (
     <View style={styles.track} accessibilityRole="tablist">
       {MODES.map(({ key, label, icon }) => {
@@ -26,6 +28,7 @@ export const ModeSwitch = memo(function ModeSwitch({ mode, onChange, compact = f
         return (
           <Pressable
             key={key}
+            ref={key === "edit" ? editRef : undefined}
             style={[styles.seg, compact && styles.segCompact, on && styles.segOn]}
             hitSlop={{ top: 8, bottom: 8 }}
             onPress={() => {

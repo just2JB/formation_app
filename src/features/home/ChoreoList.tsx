@@ -1,8 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ReactElement } from "react";
+import { useMemo, useRef, type ComponentRef, type ReactElement } from "react";
 import { RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import type { CardTag } from "@/components/CardTitle";
 import { Jelly } from "@/components/Jelly";
+import { measureNode, ScrollContext, type Scroller } from "@/features/helper/spots";
 import { CARD_GAP, useCardGrid } from "@/lib/hooks/useCardGrid";
 import { colors, PAGE, radius } from "@/lib/theme";
 import type { ChoreoSummary } from "@/model/choreoShelf";
@@ -58,63 +59,79 @@ export function ChoreoList<T extends ChoreoSummary>({
   busy = false,
 }: Props<T>) {
   const { cols, card, pad, bottom } = useCardGrid();
+  const firstId = sections.find((section) => section.items.length > 0)?.items[0]._id;
+  const boxRef = useRef<ComponentRef<typeof View>>(null);
+  const listRef = useRef<SectionList<T[], ChoreoSection<T> & { data: T[][] }>>(null);
+  /** 젤리가 맨 앞 대형을 가리킬 때: 내려 보고 있었으면 맨 위로 */
+  const scroller = useMemo<Scroller>(
+    () => ({
+      frame: (tell) => measureNode(boxRef.current, tell),
+      show: () => listRef.current?.getScrollResponder()?.scrollTo({ y: 0, animated: true }),
+    }),
+    [],
+  );
 
   return (
-    <SectionList
-      sections={sections.map((section) => ({ ...section, data: inRows(section.items, cols) }))}
-      keyExtractor={(row) => row[0]._id}
-      stickySectionHeadersEnabled={false}
-      contentContainerStyle={[styles.list, pad, { paddingBottom: bottom }]}
-      refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.text} /> : undefined}
-      // 카드마다 무대 그림이 있어 무겁다: 보이는 화면과 그 위아래만 그려 둔다
-      initialNumToRender={5}
-      maxToRenderPerBatch={4}
-      windowSize={7}
-      ListHeaderComponent={notice ?? undefined}
-      renderSectionHeader={({ section }) =>
-        section.title ? (
-          <View style={styles.sectionHead}>
-            {section.color ? <View style={[styles.dot, { backgroundColor: section.color }]} /> : null}
-            <Text style={styles.sectionTitle} numberOfLines={1} accessibilityRole="header">
-              {section.title}
-            </Text>
-            {section.note ? <Text style={styles.sectionNote}>{section.note}</Text> : null}
-            {section.onAdd ? (
-              <Jelly
-                feel="icon"
-                style={styles.add}
-                onPress={section.onAdd}
-                disabled={busy}
-                dim={busy}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={t("{title} 새 대형", { title: section.title })}
-              >
-                <Ionicons name="add" size={20} color={colors.text} />
-              </Jelly>
-            ) : null}
-          </View>
-        ) : null
-      }
-      renderSectionFooter={({ section }) =>
-        section.data.length === 0 && section.empty ? (
-          <View style={styles.emptyBox}>
-            <Text style={styles.empty}>{section.empty}</Text>
-          </View>
-        ) : null
-      }
-      renderItem={({ item: row }) => (
-        <View style={styles.row}>
-          {row.map((item) => (
-            <StageCard key={item._id} item={item} tag={tag?.(item) ?? null} roomy={card >= ROOMY} onOpen={onOpen} onMenu={onMenu} onTouch={onTouch} />
-          ))}
-          {/* 마지막 줄이 덜 차도 카드 폭이 같게 */}
-          {Array.from({ length: cols - row.length }, (_, i) => (
-            <View key={`blank${i}`} style={styles.blank} />
-          ))}
-        </View>
-      )}
-    />
+    <ScrollContext value={scroller}>
+      <View ref={boxRef} collapsable={false} style={styles.box}>
+        <SectionList
+          ref={listRef}
+          sections={sections.map((section) => ({ ...section, data: inRows(section.items, cols) }))}
+          keyExtractor={(row) => row[0]._id}
+          stickySectionHeadersEnabled={false}
+          contentContainerStyle={[styles.list, pad, { paddingBottom: bottom }]}
+          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.text} /> : undefined}
+          // 카드마다 무대 그림이 있어 무겁다: 보이는 화면과 그 위아래만 그려 둔다
+          initialNumToRender={5}
+          maxToRenderPerBatch={4}
+          windowSize={7}
+          ListHeaderComponent={notice ?? undefined}
+          renderSectionHeader={({ section }) =>
+            section.title ? (
+              <View style={styles.sectionHead}>
+                {section.color ? <View style={[styles.dot, { backgroundColor: section.color }]} /> : null}
+                <Text style={styles.sectionTitle} numberOfLines={1} accessibilityRole="header">
+                  {section.title}
+                </Text>
+                {section.note ? <Text style={styles.sectionNote}>{section.note}</Text> : null}
+                {section.onAdd ? (
+                  <Jelly
+                    feel="icon"
+                    style={styles.add}
+                    onPress={section.onAdd}
+                    disabled={busy}
+                    dim={busy}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("{title} 새 대형", { title: section.title })}
+                  >
+                    <Ionicons name="add" size={20} color={colors.text} />
+                  </Jelly>
+                ) : null}
+              </View>
+            ) : null
+          }
+          renderSectionFooter={({ section }) =>
+            section.data.length === 0 && section.empty ? (
+              <View style={styles.emptyBox}>
+                <Text style={styles.empty}>{section.empty}</Text>
+              </View>
+            ) : null
+          }
+          renderItem={({ item: row }) => (
+            <View style={styles.row}>
+              {row.map((item) => (
+                <StageCard key={item._id} first={item._id === firstId} item={item} tag={tag?.(item) ?? null} roomy={card >= ROOMY} onOpen={onOpen} onMenu={onMenu} onTouch={onTouch} />
+              ))}
+              {/* 마지막 줄이 덜 차도 카드 폭이 같게 */}
+              {Array.from({ length: cols - row.length }, (_, i) => (
+                <View key={`blank${i}`} style={styles.blank} />
+              ))}
+            </View>
+          )}
+        />
+      </View>
+    </ScrollContext>
   );
 }
 
@@ -150,6 +167,7 @@ function inRows<T>(items: T[], cols: number): T[][] {
 }
 
 const styles = StyleSheet.create({
+  box: { flex: 1 },
   list: { width: "100%", maxWidth: PAGE.max, alignSelf: "center", paddingTop: 4 },
   sectionHead: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32, marginTop: 12, marginBottom: 8 },
   dot: { width: 8, height: 8, borderRadius: 4 },

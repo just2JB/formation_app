@@ -1,5 +1,7 @@
+import { useCallback, type ComponentRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { EmptyPage } from "@/components/EmptyPage";
+import { useSpot } from "@/features/helper/spots";
 import { radius } from "@/lib/theme";
 import type { Preview } from "@/model/choreoShelf";
 import { DANCER_COLORS } from "@/model/formationModel";
@@ -23,8 +25,19 @@ type Props = { busy: boolean; onCreate: () => void; onImport: () => void };
 
 /** 아직 만든 대형이 없는 첫 화면 */
 export function EmptyHome({ busy, onCreate, onImport }: Props) {
+  // 아직 연 대형이 없으면 이것이 대형을 여는 길이기도 하다
+  const docRef = useSpot("doc");
+  const newRef = useSpot("new-doc");
+  const mainRef = useCallback(
+    (node: ComponentRef<typeof View> | null) => {
+      docRef(node);
+      newRef(node);
+    },
+    [docRef, newRef],
+  );
   return (
     <EmptyPage
+      mainRef={mainRef}
       title={t("아직 만든 대형이 없어요")}
       busy={busy}
       actions={[

@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
 import { Animated, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { HelperWindow } from "@/features/helper/HelperWindow";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { useAppear } from "@/lib/hooks/useAppear";
 import { landSheetSize, useEditorLayout } from "@/lib/hooks/useEditorLayout";
@@ -53,30 +54,32 @@ export function EditorSheet({ title, count, side = "left", tall = false, onClose
 
   return (
     <Modal visible transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose} {...MODAL_PROPS}>
-      <View style={[styles.backdrop, wide ? (right ? styles.toRight : styles.toLeft) : styles.toBottom]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("닫기")} />
-        <Animated.View style={[panelStyle, { paddingBottom: bottom }]} accessibilityViewIsModal>
-          {wide ? null : <View style={styles.handle} />}
-          <View style={styles.head}>
-            <Text style={styles.title} accessibilityRole="header">
-              {title}
-              {count == null ? null : <Text style={styles.count}> {count}</Text>}
-            </Text>
-            <Pressable
-              onPress={onClose}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={t("닫기")}
-              style={({ pressed }) => [styles.close, pressed && styles.closePressed]}
-            >
-              <Ionicons name="close" size={20} color={colors.text} />
-            </Pressable>
-          </View>
-          <SheetScroll keyboard={keyboard} fill={wide || tall} style={styles.body}>
-            {children}
-          </SheetScroll>
-        </Animated.View>
-      </View>
+      <HelperWindow>
+        <View style={[styles.backdrop, wide ? (right ? styles.toRight : styles.toLeft) : styles.toBottom]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("닫기")} />
+          <Animated.View style={[panelStyle, { paddingBottom: bottom }]} accessibilityViewIsModal>
+            {wide ? null : <View style={styles.handle} />}
+            <View style={styles.head}>
+              <Text style={styles.title} accessibilityRole="header">
+                {title}
+                {count == null ? null : <Text style={styles.count}> {count}</Text>}
+              </Text>
+              <Pressable
+                onPress={onClose}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={t("닫기")}
+                style={({ pressed }) => [styles.close, pressed && styles.closePressed]}
+              >
+                <Ionicons name="close" size={20} color={colors.text} />
+              </Pressable>
+            </View>
+            <SheetScroll keyboard={keyboard} fill={wide || tall} style={styles.body}>
+              {children}
+            </SheetScroll>
+          </Animated.View>
+        </View>
+      </HelperWindow>
     </Modal>
   );
 }

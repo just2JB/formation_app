@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from "react";
 import { Animated, Platform, StyleSheet, Text } from "react-native";
+import { coverEditor } from "@/features/helper/helper";
 import { useEditorLayout } from "@/lib/hooks/useEditorLayout";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
 import { useReducedMotion } from "@/lib/hooks/useReducedMotion";
@@ -48,6 +49,7 @@ export const OpeningCover = memo(function OpeningCover({ waiting, shown, drawn }
   }, [shown, still]);
 
   const leaving = drawn && posed;
+  useEffect(() => (leaving ? undefined : coverEditor()), [leaving]);
   useEffect(() => {
     if (!leaving) return undefined;
     const fade = Animated.timing(seen, FADE);

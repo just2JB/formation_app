@@ -1,6 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { HelperWindow } from "@/features/helper/HelperWindow";
+import { useSpot } from "@/features/helper/spots";
 import { MODAL_PROPS } from "@/lib/dialogs";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
 import { colors } from "@/lib/theme";
@@ -57,34 +59,49 @@ export function AddFormationModal({
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} {...MODAL_PROPS}>
-      <View
-        style={StyleSheet.absoluteFill}
-        onLayout={(e) => setHost({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-      >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("닫기")} />
-        <View style={[styles.box, place]} role="menu" accessibilityLabel={t("대형 추가")}>
-          <View style={styles.row}>
-            {options.map((opt) => (
-              <Pressable
-                key={opt.key}
-                role="menuitem"
-                style={({ pressed }) => [styles.option, pressed && { backgroundColor: "rgba(236,236,238,0.08)" }]}
-                onPress={() => {
-                  onClose();
-                  opt.onPress();
-                }}
-              >
-                <View style={styles.iconCircle}>
-                  <Ionicons name={opt.icon} size={20} color={colors.text} />
-                </View>
-                <Text style={styles.optTitle}>{opt.label}</Text>
-                <Text style={styles.optSub}>{opt.sub}</Text>
-              </Pressable>
-            ))}
+      <HelperWindow>
+        <View
+          style={StyleSheet.absoluteFill}
+          onLayout={(e) => setHost({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t("닫기")} />
+          <View style={[styles.box, place]} role="menu" accessibilityLabel={t("대형 추가")}>
+            <View style={styles.row}>
+              {options.map((opt) => (
+                <Option
+                  key={opt.key}
+                  spot={opt.key === "current" ? "copy" : null}
+                  onPress={() => {
+                    onClose();
+                    opt.onPress();
+                  }}
+                >
+                  <View style={styles.iconCircle}>
+                    <Ionicons name={opt.icon} size={20} color={colors.text} />
+                  </View>
+                  <Text style={styles.optTitle}>{opt.label}</Text>
+                  <Text style={styles.optSub}>{opt.sub}</Text>
+                </Option>
+              ))}
+            </View>
           </View>
         </View>
-      </View>
+      </HelperWindow>
     </Modal>
+  );
+}
+
+function Option({ spot, onPress, children }: { spot: "copy" | null; onPress: () => void; children: ReactNode }) {
+  const spotRef = useSpot(spot);
+  return (
+    <Pressable
+      ref={spotRef}
+      role="menuitem"
+      style={({ pressed }) => [styles.option, pressed && { backgroundColor: "rgba(236,236,238,0.08)" }]}
+      onPress={onPress}
+    >
+      {children}
+    </Pressable>
   );
 }
 
