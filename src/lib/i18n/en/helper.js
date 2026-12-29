@@ -202,6 +202,8 @@ export const helper = {
   "점선 자리에서 손 떼기": "Let go on the dashed circle",
   "인원 누르기": "Tap Dancers",
   "댄서 추가 누르기": "Tap Add dancer",
+  "편집 누르기": "Tap Edit",
+  "인원을 더 추가해야 쓸 수 있는 기능": "Needs more people",
   "이름 적고 확인 누르기": "Type a name and tap OK",
   "타임라인의 + 누르기": "Tap + on the timeline",
   "지금 대형 복제 누르기": "Tap Duplicate current",

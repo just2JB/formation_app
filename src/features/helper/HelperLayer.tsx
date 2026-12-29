@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Reveal } from "@/components/Reveal";
 import { useBarInsets } from "@/lib/hooks/useKeyboardInset";
@@ -76,6 +76,7 @@ function Figure({ root, aim, out, ripples }: FigureProps) {
   const target = useMemo(() => (aim ? ringOf(aim, { w: width, h: height }) : null), [aim, width, height]);
   const from = useHelper((now) => (root ? now.from : null));
   const cheer = useHelper((now) => now.cheer);
+  const asking = useHelper((now) => now.asking);
   /** 요소까지 날아와서 녹았는지. 떠나온 자리가 없으면 바로 녹는다 */
   const [landed, setLanded] = useState(false);
   if (landed !== (target != null && (landed || !from))) setLanded(!landed);
@@ -121,14 +122,21 @@ function Figure({ root, aim, out, ripples }: FigureProps) {
     if (target) {
       const to = bumpOf(target);
       if (!before && from) fly(middle(from), to, false, () => setLanded(true));
-      else {
+      else if (!before) {
+        // 자리로 돌아가던 길이면 그만두고 여기서 바로 감싼다
+        cancelAnimation(go);
+        cancelAnimation(hop);
+        doneRef.current = () => {};
+        setFlying(false);
+      } else {
         // 날아가는 사이에 요소가 움직였으면 (키보드가 올라오면) 그쪽으로 튼다
         bx.set(withTiming(to.x, { duration: 160 }));
         by.set(withTiming(to.y, { duration: 160 }));
       }
       return undefined;
     }
-    if (!out) return undefined;
+    // 물어보는 창이 놓이는 동안에는 돌아가지 않는다
+    if (!out || asking) return undefined;
     const start = before ? bumpOf(before) : from && middle(from);
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -144,7 +152,7 @@ function Figure({ root, aim, out, ripples }: FigureProps) {
       live = false;
       clearTimeout(timer);
     };
-  }, [target, out, from, cheer, ax, ay, bx, by, go, hop]);
+  }, [target, out, asking, from, cheer, ax, ay, bx, by, go, hop]);
 
   const body = useAnimatedStyle(() => {
     const p = go.get();

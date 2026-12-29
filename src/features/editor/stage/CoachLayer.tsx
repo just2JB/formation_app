@@ -45,7 +45,7 @@ export const CoachLayer = memo(function CoachLayer({ stage, dancers, frames, gri
   if (!coach) return null;
   return (
     <View style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
-      {coach.kind === "move" ? <Move {...place} coach={coach} dancers={dancers} frames={frames} /> : <Frame {...place} stage={stage} frames={frames} gripped={gripped} />}
+      {coach.kind === "move" ? <Move {...place} coach={coach} dancers={dancers} frames={frames} /> : <Frame {...place} coach={coach} stage={stage} frames={frames} gripped={gripped} />}
     </View>
   );
 });
@@ -152,8 +152,9 @@ function between(a: XY, b: XY, near: number, far: number) {
 /** 누를 자리를 감싸는 크기 */
 const CORNER = 13;
 
-function Frame({ stage, frames, gripped, toPx, width, height }: Place & { stage: StageSpec; frames: StageFrames; gripped: boolean }) {
-  const box = useMemo(() => planFrame(frames.get().positions, stage), [frames, stage]);
+/** coach: 다시 가리킬 때마다 새것이라, 그때의 자리로 다시 잰다 */
+function Frame({ coach, stage, frames, gripped, toPx, width, height }: Place & { coach: Coach; stage: StageSpec; frames: StageFrames; gripped: boolean }) {
+  const box = useMemo(() => coach && planFrame(frames.get().positions, stage), [coach, frames, stage]);
   const a = useMemo(() => (box ? toPx(box.a) : { x: 0, y: 0 }), [box, toPx]);
   const b = useMemo(() => (box ? toPx(box.b) : { x: 0, y: 0 }), [box, toPx]);
   const start = useCoachSpot("coach-from", a, CORNER);

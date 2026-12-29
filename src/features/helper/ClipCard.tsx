@@ -11,7 +11,7 @@ import { CLIP_H, CLIP_IDS, CLIP_W, CLIPS, type ClipId } from "@/model/helperClip
 import { TOPICS } from "@/model/helperTopics";
 import { t } from "@/model/i18n";
 import { ClipView } from "./ClipView";
-import { closeClip, lead, showClip, whyNot } from "./helper";
+import { closeClip, lead, showClip, useHelper, whyNot } from "./helper";
 import { JellyBody } from "./JellyBody";
 import { useHelperLook } from "./look";
 
@@ -21,6 +21,9 @@ const TRY: Record<ClipId, string> = { select: "area", pose: "pose", curve: "curv
 export const clipBit = (id: ClipId) => 2 ** CLIP_IDS.indexOf(id);
 
 const PAD = 14;
+/** 폰 가로: 그림 옆 글의 폭 · 그 사이 */
+const SIDE_W = 270;
+const GAP = 14;
 
 /** 사용법 영상을 보이는 창. all: 설정에서 열어 다섯 가지를 넘겨 본다 */
 export function ClipCard({ id, all }: { id: ClipId; all: boolean }) {
@@ -41,7 +44,7 @@ export function ClipCard({ id, all }: { id: ClipId; all: boolean }) {
 
   const across = width - insets.left - insets.right;
   // 폰 가로는 그림 옆에 글을 둔다
-  const art = land ? Math.min(across * 0.5, ((height - insets.top - insets.bottom - 20 - PAD * 2) * CLIP_W) / CLIP_H) : Math.min(wide ? 420 : 400, across - 20) - PAD * 2;
+  const art = land ? Math.min(across * 0.5, across - 20 - PAD * 2 - GAP - SIDE_W, ((height - insets.top - insets.bottom - 20 - PAD * 2) * CLIP_W) / CLIP_H) : Math.min(wide ? 420 : 400, across - 20) - PAD * 2;
   const place = land ? { alignSelf: "center" as const, top: insets.top + 10 } : wide ? styles.middle : { alignSelf: "center" as const, bottom: insets.bottom + 10 };
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -58,6 +61,7 @@ export function ClipCard({ id, all }: { id: ClipId; all: boolean }) {
 function Body({ id, all, art, land }: { id: ClipId; all: boolean; art: number; land: boolean }) {
   const clip = CLIPS[id];
   const { ink, figure } = useHelperLook();
+  const practicing = useHelper((state) => state.practice != null);
   const [jump, setJump] = useState({ step: 0, no: 0 });
   const [now, setNow] = useState(0);
   const topic = TOPICS.find((one) => one.id === TRY[id]);
@@ -87,6 +91,7 @@ function Body({ id, all, art, land }: { id: ClipId; all: boolean; art: number; l
                 onPress={() => setJump(({ no }) => ({ step: i, no: no + 1 }))}
                 accessibilityRole="button"
                 aria-current={on ? "step" : undefined}
+                accessibilityState={{ selected: on }}
               >
                 <View style={[styles.no, on && styles.noOn]}>
                   <Text style={[styles.noText, on && styles.noTextOn]} allowFontScaling={false}>
@@ -111,7 +116,7 @@ function Body({ id, all, art, land }: { id: ClipId; all: boolean; art: number; l
             </>
           ) : null}
           {topic && !whyNot(topic) ? (
-            <Jelly feel="chip" style={styles.try} onPress={() => lead(topic)} accessibilityRole="button">
+            <Jelly feel="chip" style={styles.try} onPress={() => (practicing ? closeClip() : lead(topic))} accessibilityRole="button">
               <Text style={styles.tryText}>{t("직접 해 보기")}</Text>
             </Jelly>
           ) : null}
@@ -149,8 +154,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     boxShadow: "0px 18px 40px -14px rgba(0,0,0,0.6)",
   },
-  cardLand: { flexDirection: "row", gap: 14 },
-  side: { width: 270, justifyContent: "center" },
+  cardLand: { flexDirection: "row", gap: GAP },
+  side: { width: SIDE_W, justifyContent: "center" },
   head: { flexDirection: "row", alignItems: "center", gap: 8, height: 32, marginBottom: 10 },
   title: { flex: 1, minWidth: 0, color: colors.text, fontSize: 16, fontWeight: "700" },
   icon: { width: 32, height: 32, marginRight: -4, borderRadius: 16, alignItems: "center", justifyContent: "center" },

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { AccessibilityInfo, Platform } from "react-native";
 import { SETTINGS, savedSetting } from "@/lib/storage/useSavedSetting";
 import type { ClipId } from "@/model/helperClips";
-import { HOW, PEOPLE_SPOTS, SPOTS, type Place, type SpotName, type Topic } from "@/model/helperTopics";
+import { HOW, PEOPLE, SPOTS, type Place, type SpotName, type Topic } from "@/model/helperTopics";
 import { k, t, type Words } from "@/model/i18n";
 import type { Positions, XY } from "@/model/types";
 import { ROOT, spotOf, subscribeSpots, type Deck, type Rect, type Spot } from "./spots";
@@ -125,8 +125,8 @@ function hideUnder() {
 /** 탭의 화면은 다른 화면 뒤에도 남아 있어서, 지금 화면의 것인지도 본다 */
 const isHere = (name: Spot) => spotOf(name) != null && !isCovered() && (PLACES[name] ?? ["editor"]).includes(where);
 
-/** 지금 열린 편집기. view3d: 3D 로 보고 있다 · bends: 휠 동선을 보여 주는 버튼 · calm: 재생 · 마킹을 멈추고 평면으로 되돌린다 · unpick: 고른 사람을 푼다 */
-type OpenEditor = { canEdit: boolean; view3d: boolean; bends: "next" | "ghost" | null; calm: () => void; unpick: () => void };
+/** 지금 열린 편집기. people: 모두 몇 명인지 · view3d: 3D 로 보고 있다 · bends: 휠 동선을 보여 주는 버튼 · calm: 재생 · 마킹을 멈추고 평면으로 되돌린다 · unpick: 고른 사람을 푼다 */
+type OpenEditor = { canEdit: boolean; people: number; view3d: boolean; bends: "next" | "ghost" | null; calm: () => void; unpick: () => void };
 let editor: OpenEditor | null = null;
 export function noteEditor(open: OpenEditor) {
   editor = open;
@@ -135,12 +135,16 @@ export function noteEditor(open: OpenEditor) {
   };
 }
 const inEditor = ({ place }: Topic) => where === "editor" && place === "editor";
+/** 보기 전용에서도 그 칸까지는 열리지만, 고칠 수 있을 때만 쓰는 자리 */
+const EDITS: Spot[] = ["bend", "load-audio", "beat-tempo"];
+const leastOf = (spot: Spot) => PEOPLE[spot as keyof typeof PEOPLE] ?? 0;
 /** 지금 이 대형에서 할 수 없는 까닭. 할 수 있으면 null */
 export function whyNot(topic: Topic): Words | null {
   if (!inEditor(topic) || !editor) return null;
-  const bend = topic.path.includes("bend");
-  if (!editor.canEdit && (bend || !topic.path.some(isHere))) return k("보기 전용 대형에는 없는 버튼");
-  return bend && !editor.bends ? k("앞뒤 대형과 자리가 다른 사람이 있어야 나오는 점") : null;
+  const { path } = topic;
+  if (!editor.canEdit && (path.some((spot) => EDITS.includes(spot)) || !path.some(isHere))) return k("보기 전용 대형에는 없는 버튼");
+  if (editor.people < Math.max(...path.map(leastOf))) return k("인원을 더 추가해야 쓸 수 있는 기능");
+  return path.includes("bend") && !editor.bends ? k("앞뒤 대형과 자리가 다른 사람이 있어야 나오는 점") : null;
 }
 /**
  * 휘는 점은 그 동선을 보여 주는 버튼 다음에 나온다. 휠 동선이 없는 대형에서는 버튼까지만 알려 준다.
@@ -353,7 +357,7 @@ function release(cheer: boolean) {
   clearTimeout(timer);
   const away = state.aim != null && state.aim.layer !== ROOT;
   // 따로 뜬 창에서 끝나면 그 창에서 사라지고, 자리에 바로 앉는다
-  set({ aim: null, cheer, asking: false, hush: false, out: state.out && !away });
+  set({ aim: null, cheer, asking: false, hush: false, ...(away ? { out: false, from: null } : null) });
   // 연습은 끄는 동안에도 내려 둔다. 안내는 누른 것이 다 눌린 뒤에 되돌린다
   if (state.deck && !state.practice) setTimeout(() => !want && set({ deck: null }), DECK_MS * 2);
 }
@@ -402,7 +406,7 @@ export function lead(topic: Topic) {
   // 재생 · 마킹 중이거나, 3D 로 보거나, 사람을 고르고 있으면 없는 버튼도 있다
   if ((none && !far) || (where === "editor" && flat && !isHere(flat))) editor?.calm();
   // 폰에서는 고른 사람 칸이 타임라인과 그 위의 버튼을 덮는다
-  else if (where === "editor" && !topic.path.some((spot) => PEOPLE_SPOTS.includes(spot as SpotName))) editor?.unpick();
+  else if (where === "editor" && !topic.path.some(leastOf)) editor?.unpick();
   begin({ steps: topic.path, side: null, fx: null, tap: false, guide: topic }, far ? SETTLE_MS : 60);
   if (far) navigate(topic.place === "editor" ? "home" : topic.place);
 }
@@ -464,7 +468,8 @@ export function endPractice(from: Rect | null, hint: boolean) {
   want = null;
   clearTimeout(timer);
   const shown = hint && savedSetting(SETTINGS.helper) === 1;
-  set({ practice: null, coach: null, aim: null, cheer: false, hint: shown, out: shown && from != null, from, deck: null });
+  const seat = shown ? from : null;
+  set({ practice: null, coach: null, aim: null, cheer: false, hint: shown, out: seat != null, from: seat, deck: null });
   if (shown) setTimeout(() => set({ hint: false }), HINT_MS);
 }
 const HINT_MS = 3200;

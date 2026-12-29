@@ -134,29 +134,31 @@ function Found({ topic, short, onPress }: { topic: Topic; short: boolean; onPres
   const why = whyNot(topic);
   const { clip } = topic;
   return (
-    <Pressable style={({ pressed }) => [styles.found, pressed && styles.pressed]} disabled={why != null} onPress={onPress} accessibilityRole="button">
-      <View style={styles.what}>
-        <Text style={styles.name} numberOfLines={1}>
-          {t(topic.name)}
-        </Text>
-        <Text style={styles.say} numberOfLines={short ? 1 : 3}>
-          {t(topic.say)}
-        </Text>
-        <Text style={styles.path} numberOfLines={short ? 1 : 2}>
-          {why ? t(why) : steps.join(" › ")}
-        </Text>
-      </View>
+    <View style={styles.found}>
+      <Pressable style={({ pressed }) => [styles.main, pressed && styles.pressed]} disabled={why != null} onPress={onPress} accessibilityRole="button">
+        <View style={styles.what}>
+          <Text style={styles.name} numberOfLines={1}>
+            {t(topic.name)}
+          </Text>
+          <Text style={styles.say} numberOfLines={short ? 1 : 3}>
+            {t(topic.say)}
+          </Text>
+          <Text style={styles.path} numberOfLines={short ? 1 : 2}>
+            {why ? t(why) : steps.join(" › ")}
+          </Text>
+        </View>
+        {why ? null : (
+          <View style={styles.show}>
+            <Text style={styles.showText}>{t("위치 보기")}</Text>
+          </View>
+        )}
+      </Pressable>
       {clip ? (
         <Pressable style={styles.clip} onPress={() => showClip(clip)} hitSlop={6} accessibilityRole="button" accessibilityLabel={t("사용법 영상")}>
           <Ionicons name="play" size={14} color={colors.text} />
         </Pressable>
       ) : null}
-      {why ? null : (
-        <View style={styles.show}>
-          <Text style={styles.showText}>{t("위치 보기")}</Text>
-        </View>
-      )}
-    </Pressable>
+    </View>
   );
 }
 
@@ -177,7 +179,8 @@ const styles = StyleSheet.create({
   tipsLand: { height: 34 },
   tip: { height: 34, maxWidth: "100%", paddingHorizontal: 13, borderRadius: radius.pill, justifyContent: "center", backgroundColor: colors.surface3 },
   tipText: { color: colors.text, fontSize: 13, fontWeight: "600" },
-  found: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 56, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12 },
+  found: { flexDirection: "row", alignItems: "center", gap: 4 },
+  main: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8, minHeight: 56, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12 },
   pressed: { backgroundColor: colors.surface2 },
   what: { flex: 1, minWidth: 0, gap: 2 },
   name: { color: colors.text, fontSize: 15, fontWeight: "700" },

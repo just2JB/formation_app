@@ -46,7 +46,8 @@ describe("옮겨 볼 자리", () => {
     const to = { a: { x: 3, y: 6 } };
     assert.equal(reached({ a: { x: 3, y: 6 - REACH + 0.01 } }, to), true);
     assert.equal(reached({ a: { x: 3, y: 5 } }, to), false);
-    assert.equal(reached({}, to), true, "그 사이 지운 사람은 세지 않는다");
+    assert.equal(reached({}, to), false, "지운 것은 옮긴 것이 아니다");
+    assert.equal(reached({ a: { x: 3, y: 6 } }, { ...to, b: { x: 0, y: 0 } }), true, "남은 사람만 본다");
   });
 });
 

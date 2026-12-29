@@ -173,7 +173,8 @@ export function useEditor({ id, initialMode, opened, onLost }: EditorProps) {
     () => (hasPath(formation.positions, goes?.positions) ? "next" : hasPath(came?.positions, formation.positions) ? "ghost" : null),
     [came, formation, goes],
   );
-  useEffect(() => noteEditor({ canEdit, view3d: view.view3d, bends, calm, unpick }), [canEdit, view.view3d, bends, calm, unpick]);
+  const people = doc.dancers.length;
+  useEffect(() => noteEditor({ canEdit, people, view3d: view.view3d, bends, calm, unpick }), [canEdit, people, view.view3d, bends, calm, unpick]);
   // 다른 앱에서 파일을 열면 편집기 위로 플레이어가 올라온다
   useCovered(() => {
     play.pause();

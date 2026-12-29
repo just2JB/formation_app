@@ -23,28 +23,39 @@ type NameProps = {
 /** 무대 왼쪽 아래: 지금 대형의 번호와 이름. 이동 중에도 도착할 대형 이름을 바로 보여 준다 */
 export const NowName = memo(function NowName({ index, count, label, moving, memo: note, onRename }: NameProps) {
   const nameRef = useSpot(onRename ? "formation-name" : null);
+  const words = `${index + 1} / ${count} ${label}`;
+  const inside = (
+    <>
+      <Text style={styles.number}>
+        {index + 1}
+        <Text style={styles.total}> / {count}</Text>
+      </Text>
+      <Text style={styles.label} numberOfLines={1}>
+        {label}
+      </Text>
+      {onRename ? <Ionicons name="pencil" size={11} color={colors.textSub} /> : null}
+      {moving ? <MovingTag /> : null}
+    </>
+  );
   return (
     <View style={styles.nameBar} pointerEvents="box-none">
-      <Pressable
-        ref={nameRef}
-        style={({ pressed }) => [styles.name, pressed && styles.pressed]}
-        disabled={!onRename}
-        onPress={onRename}
-        hitSlop={8}
-        accessibilityRole={onRename ? "button" : "text"}
-        accessibilityLabel={`${index + 1} / ${count} ${label}`}
-        accessibilityHint={onRename ? t("대형 이름 바꾸기") : undefined}
-      >
-        <Text style={styles.number}>
-          {index + 1}
-          <Text style={styles.total}> / {count}</Text>
-        </Text>
-        <Text style={styles.label} numberOfLines={1}>
-          {label}
-        </Text>
-        {onRename ? <Ionicons name="pencil" size={11} color={colors.textSub} /> : null}
-        {moving ? <MovingTag /> : null}
-      </Pressable>
+      {onRename ? (
+        <Pressable
+          ref={nameRef}
+          style={({ pressed }) => [styles.name, pressed && styles.pressed]}
+          onPress={onRename}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={words}
+          accessibilityHint={t("대형 이름 바꾸기")}
+        >
+          {inside}
+        </Pressable>
+      ) : (
+        <View style={styles.name} pointerEvents="none" accessible accessibilityLabel={words}>
+          {inside}
+        </View>
+      )}
       {note ? (
         <Pressable style={styles.memo} onPress={note.onOpen} accessibilityRole="button" accessibilityLabel={t("메모")}>
           <Ionicons name="chatbubble-outline" size={15} color={colors.text} />

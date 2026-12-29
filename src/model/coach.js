@@ -45,8 +45,11 @@ export function planMove(positions, ids, stage) {
   return Object.fromEntries(moving.map((id) => [id, { x: positions[id].x + dx, y: positions[id].y + dy }]));
 }
 
-/** 모두 제 점선 자리에 왔는지 @param {Places} positions @param {Places} to */
-export const reached = (positions, to) => Object.entries(to).every(([id, spot]) => !positions[id] || far(positions[id], spot) <= REACH);
+/** 모두 제 점선 자리에 왔는지. 그 사이 지워진 사람은 빼고 본다 @param {Places} positions @param {Places} to */
+export function reached(positions, to) {
+  const here = Object.keys(to).filter((id) => positions[id]);
+  return here.length > 0 && here.every((id) => far(positions[id], to[id]) <= REACH);
+}
 
 /** 상자의 꼭짓점과 가장 가까운 사람 사이. 누르는 자리에 사람이 잡히지 않게 */
 const MARGIN = 0.75;

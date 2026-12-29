@@ -13,6 +13,8 @@ import { spotOf } from "./spots";
 /** 한 명 옮기기 → 사람 추가 → 대형 추가 → 여러 명 고르기 → 함께 옮기기 → 재생 → 끝 */
 type Step = "drag" | "people" | "add" | "select" | "group" | "play" | "end";
 const ORDER: Step[] = ["drag", "people", "add", "select", "group", "play"];
+/** 이만큼은 있어야 할 수 있는 단계. 그 사이 사람을 지웠으면 추가부터 다시 한다 */
+const NEEDS: Partial<Record<Step, number>> = { drag: 1, select: 2, group: 2 };
 
 /** 한 단계를 마치고 다음을 가리키기까지 */
 const PRAISE_MS = 900;
@@ -37,18 +39,23 @@ export type Practice = {
   finish: () => void;
 };
 
+/** back: 사람을 추가하고 나서 돌아갈 단계 · short: 덜 했다 */
+type Progress = { step: Step; back: Step | null; praising: boolean; short: boolean };
+const FIRST: Progress = { step: "drag", back: null, praising: false, short: false };
+/** act: "did" 해냈다 · "short" 덜 했다 · "next" 다음으로 · 단계 이름이면 그 단계로 */
+function reduce(now: Progress, act: "did" | "short" | "next" | Step): Progress {
+  if (act === "did") return { ...now, praising: true, short: false };
+  if (act === "short") return now.praising ? now : { ...now, short: true };
+  if (act === "next") return { ...FIRST, step: now.back ?? ORDER[ORDER.indexOf(now.step) + 1] ?? "end" };
+  return { ...FIRST, step: act, back: act === "people" ? now.step : null };
+}
+
 /** 첫 사용 연습. 진짜 편집기에서 직접 해 보면 다음으로 넘어간다. 연습 중이 아니면 null */
 export function usePractice(editor: EditorState, id: string): Practice | null {
   const on = useHelper((now) => now.practice === id);
   const [, setMet] = useSavedFlag(SETTINGS.helperMet);
-  const [{ step, praising, short }, move] = useReducer(
-    (now: { step: Step; praising: boolean; short: boolean }, act: "did" | "short" | "next" | Step) =>
-      act === "did" || act === "short"
-        ? { ...now, praising: act === "did", short: act === "short" }
-        : { step: act === "next" ? (ORDER[ORDER.indexOf(now.step) + 1] ?? "end") : act, praising: false, short: false },
-    { step: "drag", praising: false, short: false },
-  );
-  const { edits, now, play, selection, view, windows } = editor;
+  const [{ step, praising, short }, move] = useReducer(reduce, FIRST);
+  const { edits, now, play, selection, view, windows, editMode, marks } = editor;
   const { stageView } = editor.screen;
   const { doc } = edits;
   const holding = edits.held != null;
@@ -60,6 +67,10 @@ export function usePractice(editor: EditorState, id: string): Practice | null {
   /** 점선 자리로 끄는 단계에서 끌고 있다 · 빈 곳을 꾹 눌러 감싸고 있다 */
   const carrying = holding && (step === "drag" || step === "group");
   const sweeping = useHelper((now) => now.grip) && step === "select";
+  /** 이 단계의 사용법 영상을 보는 중 */
+  const watching = useHelper((now) => now.clip != null);
+  /** 편집 모드에서만 할 수 있는데 재생 모드로 바꿨다 */
+  const strayed = !editMode && step !== "play" && step !== "end";
 
   /** 단계를 시작할 때의 문서 */
   const baseRef = useRef<{ step: Step; doc: ChoreoDoc } | null>(null);
@@ -80,7 +91,10 @@ export function usePractice(editor: EditorState, id: string): Practice | null {
     // 끌다 말고 다시 가리킬 때는 처음 것과 견준다
     if (baseRef.current?.step !== step) baseRef.current = { step, doc };
     view.flatten();
-    if (step === "add") {
+    if (strayed) {
+      showCoach(null);
+      aimAt(["to-edit"], { tap: true });
+    } else if (step === "add") {
       // 대형 추가 버튼이 타임라인 가운데 선 가까이 보이게
       now.scrub(Math.max(0, formationTimes(doc)[last].end - 1800));
       aimAt(["add", "copy"], { tap: true });
@@ -95,7 +109,7 @@ export function usePractice(editor: EditorState, id: string): Practice | null {
     } else if (step !== "end") {
       const from = doc.formations[now.editIndex].positions;
       const ids = step === "drag" ? doc.dancers.slice(0, 1).map(({ id }) => id) : selection.ids;
-      const key = [step, ...ids].join();
+      const key = [step, doc.formations[now.editIndex].id, ...ids].join();
       // 덜 갔으면 같은 자리까지 이어서 끈다
       if (goalRef.current?.key !== key) {
         const to = planMove(from, ids, doc.stage);
@@ -107,13 +121,15 @@ export function usePractice(editor: EditorState, id: string): Practice | null {
       aimAt([step === "drag" ? "dancer-0" : "dancer-on"], { side: up ? "bottom" : "top" });
     }
   });
-  /** 끄는 동안 · 재생하는 동안 · 이름을 적는 동안에는 비켜 있는다 */
-  const busy = holding || running || naming || sweeping;
+  /** 끄는 동안 · 재생하는 동안 · 이름을 적거나 영상을 보거나 마킹을 놓는 동안에는 비켜 있는다 */
+  const busy = holding || running || naming || sweeping || watching || marks.on;
+  // 무대 위의 자리를 보이는 단계에서는 사람 · 대형 · 고른 것이 바뀔 때마다 (되돌리기, 다른 대형) 다시 가리킨다
+  const onStage = step === "drag" || step === "select" || step === "group";
+  const ground = onStage ? doc.formations[now.editIndex] : null;
+  const chosen = step === "group" ? selection.ids : null;
   useEffect(() => {
-    if (!on || praising || busy) return undefined;
-    point();
-    return undefined;
-  }, [on, step, praising, busy, point]);
+    if (on && !praising && !busy) point();
+  }, [on, step, praising, busy, strayed, ground, chosen, point]);
   // 끄는 동안 도우미는 끝낼 자리에 먼저 가 있는다
   const wait = useEvent(() => {
     if (!carrying && !sweeping) {
@@ -132,6 +148,9 @@ export function usePractice(editor: EditorState, id: string): Practice | null {
   useEffect(() => {
     const base = baseRef.current?.doc;
     if (!on || praising || busy || !base) return;
+    if (doc.dancers.length < (NEEDS[step] ?? 0)) return move("people");
+    // 고른 것을 풀었다
+    if (step === "group" && !many) return move("select");
     const goal = goalRef.current;
     const carried = step === "drag" || step === "group";
     const done =
@@ -143,12 +162,12 @@ export function usePractice(editor: EditorState, id: string): Practice | null {
             ? many
             : carried && goal != null && reached(doc.formations[now.editIndex].positions, goal.to);
     if (done) did();
-    // 고른 것을 풀었다
-    else if (step === "group" && !many) move("select");
     else if (carried && doc !== base) move("short");
-  }, [on, praising, busy, step, doc, now.editIndex, many, did]);
+    // 끌다 만 것을 되돌렸다
+    else if (carried && short) move(step);
+  }, [on, praising, busy, step, short, doc, now.editIndex, many, did]);
   // 빈 곳을 바로 끌면 무대가 밀린다: 되돌려 놓고, 고르는 중이면 꾹 누르는 것부터라고 알려 준다
-  const onStage = on && (step === "drag" || step === "select" || step === "group");
+  const steady = on && onStage && !praising && !sweeping;
   const slid = useEvent(() => {
     const { zoom, x, y } = stageView.get();
     if (zoom !== 1 || (!x && !y)) return;
@@ -156,7 +175,7 @@ export function usePractice(editor: EditorState, id: string): Practice | null {
     if (step === "select") move("short");
   });
   useEffect(() => {
-    if (!onStage) return undefined;
+    if (!steady) return undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const leaveView = stageView.subscribe(() => {
       clearTimeout(timer);
@@ -166,7 +185,7 @@ export function usePractice(editor: EditorState, id: string): Practice | null {
       leaveView();
       clearTimeout(timer);
     };
-  }, [onStage, stageView, slid]);
+  }, [steady, stageView, slid]);
 
   useEffect(() => {
     if (!praising) return undefined;
@@ -178,20 +197,19 @@ export function usePractice(editor: EditorState, id: string): Practice | null {
   const { time } = play;
   const arrive = formationTimes(doc)[1]?.arrive ?? 0;
   const pause = useEvent(() => play.pause());
-  const watching = on && step === "play" && play.playing;
+  const moving = on && step === "play" && play.playing;
   useEffect(() => {
-    if (!watching) {
-      if (watchedRef.current) {
-        watchedRef.current = false;
-        did();
-      }
+    if (!moving) {
+      // 재생하다 건너뛰었으면 이미 끝났다
+      if (watchedRef.current && on) did();
+      watchedRef.current = false;
       return undefined;
     }
     watchedRef.current = true;
     return time.subscribe(() => {
       if (time.get() >= arrive + AFTER_MS) pause();
     });
-  }, [watching, time, arrive, pause, did]);
+  }, [moving, on, time, arrive, pause, did]);
 
   const finish = useEvent(() => {
     windows.close("add", "dancers", "prompt");
@@ -210,7 +228,7 @@ export function usePractice(editor: EditorState, id: string): Practice | null {
 
   if (!on) return null;
   const done = step === "end" ? ORDER.length : ORDER.indexOf(step) + (praising ? 1 : 0);
-  const note = praising ? k("잘했어요") : noteOf({ step, short, carrying, sweeping, running, naming, adding: windows.shown.add != null, listing: windows.shown.dancers != null });
+  const note = praising ? k("잘했어요") : noteOf({ step, strayed, short, carrying, sweeping, running, naming, adding: windows.shown.add != null, listing: windows.shown.dancers != null });
   return { text: NAMES[step], note, clip: step === "select" || step === "group" ? "select" : null, done, count: ORDER.length, ended: step === "end", finish };
 }
 
@@ -224,9 +242,10 @@ const NAMES: Record<Step, Words> = {
   end: k("연습 끝"),
 };
 
-type Moment = Record<"short" | "carrying" | "sweeping" | "running" | "naming" | "adding" | "listing", boolean> & { step: Step };
+type Moment = Record<"strayed" | "short" | "carrying" | "sweeping" | "running" | "naming" | "adding" | "listing", boolean> & { step: Step };
 /** 바로 지금 할 일 하나 */
-function noteOf({ step, short, carrying, sweeping, running, naming, adding, listing }: Moment): Words | null {
+function noteOf({ step, strayed, short, carrying, sweeping, running, naming, adding, listing }: Moment): Words | null {
+  if (strayed) return k("편집 누르기");
   if (carrying) return k("점선 자리에서 손 떼기");
   if (step === "drag") return short ? k("점선 자리까지 더 끌기") : k("1번을 누른 채 점선까지 끌기");
   if (step === "people") return naming ? k("이름 적고 확인 누르기") : listing ? k("댄서 추가 누르기") : k("인원 누르기");

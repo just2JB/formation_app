@@ -108,8 +108,9 @@ export const HOW = {
   "beat-on": k("켜야 바꿀 수 있는 설정"),
 };
 
-/** 무대 위의 사람들을 가리키는 자리 @type {SpotName[]} */
-export const PEOPLE_SPOTS = ["someone", "pair", "crowd", "trio"];
+/** 무대 위의 사람들을 가리키는 자리: 몇 명이 있어야 하는지 */
+export const PEOPLE = { someone: 1, pair: 2, crowd: 2, trio: 3 };
+export const PEOPLE_SPOTS = /** @type {SpotName[]} */ (Object.keys(PEOPLE));
 
 /** @type {SpotName[]} */
 const TO_DOC = ["tab-home", "tab-device", "doc"];
