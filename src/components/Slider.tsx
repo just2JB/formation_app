@@ -31,18 +31,23 @@ export function Slider({ value, onChange, onEnd, min = 0, max = 1, step = 0.05, 
     const stepped = min + Math.round((raw - min) / step) * step;
     return Math.round(Math.min(max, Math.max(min, stepped)) * 100) / 100;
   };
+  /** 이번 누름에서 마지막으로 알린 값. value 는 다음 그리기에 바뀌어, 빠르게 되돌아오면 알리지 않고 지나간다 */
+  const sentRef = useRef(value);
   const move = (x: number) => {
     const span = width - THUMB;
     if (span <= 0) return;
     const raw = min + ((x - THUMB / 2) / span) * (max - min);
     const next = center != null && Math.abs(raw - center) < (max - min) * STICKY ? center : snap(raw);
-    if (next !== value) onChange(next);
+    if (next === value && next === sentRef.current) return;
+    sentRef.current = next;
+    onChange(next);
   };
   const end = useEvent(() => onEnd?.());
   const startX = useRef(0);
   const pan = usePan({
     onPanResponderGrant: (e) => {
       startX.current = e.nativeEvent.locationX;
+      sentRef.current = value;
       move(startX.current);
     },
     onPanResponderMove: (_e, g) => move(startX.current + g.dx),

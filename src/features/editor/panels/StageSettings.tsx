@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Polygon, Rect } from "react-native-svg";
 import { Slider } from "@/components/Slider";
@@ -48,6 +48,8 @@ export function StageSettings({ stage, flipped, onToggleFlipped, onResize, onSta
 
   // 돌출 무대 위치: 끄는 동안은 작은 그림만 바꾸고, 놓으면 한 번 반영한다
   const [draft, setDraft] = useState<number | null>(null);
+  // 놓을 때는 ref 를 본다: 상태는 다음 그리기에 바뀌어, 빠르게 떼면 끈 자리를 모르고 지나간다
+  const draftRef = useRef<number | null>(null);
   /** 폭이 w 일 때 가운데에서 옆으로 갈 수 있는 만큼 (반 칸 단위) */
   const reach = (w: number) => Math.max(0, Math.ceil(width - w) / 2);
   const offsetMax = thrust ? reach(thrust.width) : 0;
@@ -58,9 +60,15 @@ export function StageSettings({ stage, flipped, onToggleFlipped, onResize, onSta
   const toLeft = toEnd ? t("왼쪽 끝") : t("왼쪽 {n}칸", { n });
   const toRight = toEnd ? t("오른쪽 끝") : t("오른쪽 {n}칸", { n });
   const place = offset === 0 ? t("가운데") : offset < 0 ? toLeft : toRight;
+  const slideOffset = (at: number) => {
+    draftRef.current = at;
+    setDraft(at);
+  };
   const commitOffset = () => {
-    if (draft == null) return;
-    if (draft !== thrust?.offset) updateThrust({ offset: draft });
+    const at = draftRef.current;
+    draftRef.current = null;
+    if (at == null) return;
+    if (at !== thrust?.offset) updateThrust({ offset: at });
     setDraft(null);
   };
 
@@ -159,7 +167,7 @@ export function StageSettings({ stage, flipped, onToggleFlipped, onResize, onSta
                   step={0.5}
                   center={0}
                   value={offset}
-                  onChange={setDraft}
+                  onChange={slideOffset}
                   onEnd={commitOffset}
                 />
                 <View style={styles.ends}>

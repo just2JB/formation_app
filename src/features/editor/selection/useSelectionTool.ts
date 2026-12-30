@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   alignSelection,
   defaultSpacingAnchor,
@@ -75,11 +75,14 @@ export function useSelectionTool({ doc, index, ids, onSlide, onSlideEnd, onChang
   const count = ids.length;
   const key = `${index}:${ids.join(",")}`;
   const [tool, setTool] = useState<ToolState | null>(null);
+  // 끄는 중의 조절은 ref 에도 둔다: 상태는 다음 그리기에 바뀌어, 빠르게 떼면 뗀 것을 모르고 지나간다
+  const slidRef = useRef<ToolState | null>(null);
   // 끄는 동안 doc 은 끌기 전 문서 그대로다 (타임라인을 다시 그리지 않으려고 편집 화면이 멈춰 둔다)
   const active = tool && tool.key === key && (tool.slidFrom ?? tool.last) === doc && count >= 2 ? tool : null;
   if (tool && !active) setTool(null);
 
   const toggle = (kind: ToolKind) => {
+    slidRef.current = null;
     if (active?.kind === kind) return setTool(null);
     const spacing = kind === "spacing";
     return setTool({
@@ -101,18 +104,21 @@ export function useSelectionTool({ doc, index, ids, onSlide, onSlideEnd, onChang
     if (!active) return;
     const next = applied(active, value);
     onSlide(next);
-    setTool({ ...active, value, last: next, slidFrom: active.slidFrom ?? doc });
+    slidRef.current = { ...active, value, last: next, slidFrom: active.slidFrom ?? doc };
+    setTool(slidRef.current);
   };
   const slideEnd = () => {
-    if (!active?.slidFrom) return;
-    if (active.kind === "rotate") {
+    const slid = slidRef.current;
+    slidRef.current = null;
+    if (!slid) return;
+    if (slid.kind === "rotate") {
       // 놓으면 가장 가까운 칸(사람 자리)에 딱 맞춘다
-      const value = Math.round(active.value);
-      const next = applied(active, value);
+      const value = Math.round(slid.value);
+      const next = applied(slid, value);
       onAnimate();
       onSlide(next);
-      setTool({ ...active, value, last: next, slidFrom: null });
-    } else setTool({ ...active, slidFrom: null });
+      setTool({ ...slid, value, last: next, slidFrom: null });
+    } else setTool({ ...slid, slidFrom: null });
     onSlideEnd();
   };
   // 끄는 동안 끝이 움직이지 않게 끌기 전의 대형으로 정한다
