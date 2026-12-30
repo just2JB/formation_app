@@ -2,8 +2,11 @@ import { AxiosError, create, isAxiosError, type InternalAxiosRequestConfig } fro
 import Constants from "expo-constants";
 import { lang, t } from "@/model/i18n";
 
+/** FormPlay 웹 (formation_web 저장소) */
+const WEB = "https://formplay.page";
+
 /**
- * FormPlay 웹과 같은 서버(Express)를 그대로 쓴다. 클라우드를 쓸 때만 부른다.
+ * FormPlay 웹과 같은 서버(Express)를 그대로 쓴다. 클라우드를 쓸 때만 부른다. 웹의 /api 가 서버로 넘겨 주므로 로그인 창에도 이 주소만 보인다.
  * 로그인은 대형 앱 계정(api/auth.ts)이다. refresh 토큰은 서버가 httpOnly 쿠키로 주고, iOS·안드로이드의 기본 쿠키 저장소가 앱을 껐다 켜도 들고 있다.
  * 액세스 토큰(15분)은 메모리에만 둔다.
  * EXPO_PUBLIC_API_URL: 개발할 때 다른 서버로 바꿔 보기 (.env 또는 명령 앞에)
@@ -11,11 +14,11 @@ import { lang, t } from "@/model/i18n";
 export const serverUrl: string = (
   process.env.EXPO_PUBLIC_API_URL ||
   (Constants.expoConfig?.extra?.apiUrl as string | undefined) ||
-  "https://manchui-backend.onrender.com"
+  WEB
 ).replace(/\/$/, "");
 
 /** 대형 웹의 문서들. 스토어에도 같은 주소를 적는다. 앱과 같은 말로 연다 */
-const doc = (name: string) => `https://www.maaaaaaanchui.com/formation/${name}?lang=${lang()}`;
+const doc = (name: string) => `${WEB}/${name}?lang=${lang()}`;
 export const privacyUrl = () => doc("privacy");
 export const termsUrl = () => doc("terms");
 /** 문의할 곳을 적어 둔 자리 */
