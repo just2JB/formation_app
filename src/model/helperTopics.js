@@ -153,7 +153,7 @@ export const TOPICS = [
   inEditor("move", k("사람 옮기기"), k("끌어서 이동, 여러 명을 골랐으면 함께 이동"), ["someone"], "옮기기 이동 위치바꾸기 댄서위치 댄서위치바꾸기 사람위치 사람위치바꾸기 자리옮기기 댄서옮기기 끌기 드래그 move drag position"),
   inEditor("area", k("여러 명 고르기"), k("빈 곳을 꾹 누른 채 끌어 상자로 감싸기"), ["crowd"], "여러명 여럿 한꺼번에 드래그선택 드래그 꾹눌러 선택 영역 전체선택 같이옮기기 select multiple", "select"),
   inEditor("multi", k("다중 선택"), k("한 명씩 차례로 눌러 더하기"), ["multi"], "다중선택 하나씩선택 따로따로 select multiple", "select"),
-  inEditor("spacing", k("간격 조절"), k("고른 사람들 사이를 넓히거나 좁히기"), ["crowd", "bar-spacing"], "간격 댄서간격 사람간격 거리 벌리기 넓히기 좁히기 모으기 spacing gap distance"),
+  inEditor("spacing", k("간격 조절"), k("고른 사람들 사이를 넓히거나 좁히기"), ["crowd", "bar-spacing"], "간격 댄서간격 사람간격 간격기준 중앙기준 거리 벌리기 넓히기 좁히기 모으기 spacing gap distance"),
   inEditor("swap", k("자리 바꾸기"), k("두 사람의 자리를 서로 교환"), ["pair", "bar-swap"], "자리바꾸기 자리교환 위치바꾸기 댄서위치바꾸기 사람위치바꾸기 맞바꾸기 서로 교환 swap switch"),
   inEditor("rotate", k("모양 회전"), k("고른 사람들을 모양 그대로 돌리기"), ["trio", "bar-rotate"], "회전 돌리기 시계방향 rotate turn"),
   inEditor("align", k("줄 맞추기"), k("가로 · 세로로 나란히, 간격까지 고르게"), ["crowd", "bar-align"], "정렬 줄맞추기 나란히 일렬 한줄로 align line"),
@@ -294,7 +294,7 @@ function score(topic, plain, all, parts, name) {
 }
 
 /**
- * 물은 말에 맞는 기능. sure: 하나로 정해도 되는지 (아니면 "혹시 이거예요?" 라고 묻는다)
+ * 물은 말에 맞는 기능. sure: 하나로 정해도 되는지 (아니면 보여 주고 고르게 한다)
  * @param {string} question @param {(words: Words) => string} [read] 이름을 지금 말로 @returns {{ sure: boolean, topics: Topic[] }}
  */
 export function findTopics(question, read = String) {

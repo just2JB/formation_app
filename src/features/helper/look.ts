@@ -1,5 +1,5 @@
 import { SETTINGS, useSavedSetting } from "@/lib/storage/useSavedSetting";
-import type { GooLook } from "@/model/goo";
+import type { RingLook } from "@/model/ring";
 import { k, type Words } from "@/model/i18n";
 
 export const HELPER_COLORS: [string, Words][] = [
@@ -14,7 +14,7 @@ export const HELPER_COLORS: [string, Words][] = [
 
 export type HelperFigure = "pudding" | "phones" | "bottle" | "shoe" | "speaker" | "tape" | "mirror";
 /** look: 테두리가 "맞춤"일 때 함께 쓰는 테두리 */
-export const HELPER_FIGURES: { key: HelperFigure; name: Words; look: GooLook }[] = [
+export const HELPER_FIGURES: { key: HelperFigure; name: Words; look: RingLook }[] = [
   { key: "pudding", name: k("푸딩"), look: "smooth" },
   { key: "phones", name: k("헤드폰 쓴 푸딩"), look: "smooth" },
   { key: "bottle", name: k("물병"), look: "wave" },
@@ -25,7 +25,7 @@ export const HELPER_FIGURES: { key: HelperFigure; name: Words; look: GooLook }[]
 ];
 
 /** 버튼을 감싸는 테두리. null 은 캐릭터에 맞춘다 */
-export const HELPER_RINGS: { look: GooLook | null; name: Words }[] = [
+export const HELPER_RINGS: { look: RingLook | null; name: Words }[] = [
   { look: null, name: k("캐릭터에 맞춤") },
   { look: "smooth", name: k("매끈하게") },
   { look: "wave", name: k("물결") },

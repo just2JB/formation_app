@@ -7,7 +7,7 @@ import { k, t, type Words } from "@/model/i18n";
 import type { Positions, XY } from "@/model/types";
 import { ROOT, spotOf, subscribeSpots, type Deck, type Rect, type Spot } from "./spots";
 
-/** 감쌀 요소. side · fx: 눈이 있는 혹의 자리 · tap: 손이 눌러 보인다 */
+/** 감쌀 요소. side · fx: 캐릭터가 앉을 자리 · tap: 손이 눌러 보인다 */
 export type Aim = {
   layer: string;
   spot: Spot;
@@ -30,11 +30,13 @@ type State = {
   out: boolean;
   /** 떠나온 자리 */
   from: Rect | null;
+  /** 제자리로 돌아가는 중. 아니면 가리킬 것을 찾는 동안 떠나온 자리에서 기다린다 */
+  back: boolean;
   asking: boolean;
   aim: Aim | null;
   /** 돌아가기 전에 한 번 뛴다 */
   cheer: boolean;
-  /** 물결칠 때마다 는다 */
+  /** 가리키던 것을 누를 때마다 는다: 캐릭터가 출렁인다 */
   ripples: number;
   /** 연습 중인 대형 */
   practice: string | null;
@@ -51,7 +53,7 @@ type State = {
   deck: Deck;
 };
 
-let state: State = { out: false, from: null, asking: false, aim: null, cheer: false, ripples: 0, practice: null, hint: false, clip: null, coach: null, grip: false, hush: false, deck: null };
+let state: State = { out: false, from: null, back: false, asking: false, aim: null, cheer: false, ripples: 0, practice: null, hint: false, clip: null, coach: null, grip: false, hush: false, deck: null };
 const listeners = new Set<() => void>();
 const subscribe = (tell: () => void) => {
   listeners.add(tell);
@@ -104,7 +106,6 @@ const PLACES: Partial<Record<Spot, Where[]>> = {
   "seat-home": ["home"],
   "seat-player": ["player"],
   "seat-settings": ["settings"],
-  ask: ["home", "player", "settings", "editor"],
 };
 let covers = 0;
 /** 대형을 여는 화면이 덮고 있는 동안. 편집기는 그 아래에서 먼저 그려진다 */
@@ -119,7 +120,7 @@ export function coverEditor() {
 const isCovered = () => covers > 0 && where === "editor";
 /** 목록에서 안내하다 대형을 열었다: 목록의 버튼을 감싼 채로 여는 화면 위에 남지 않게 */
 function hideUnder() {
-  if (state.aim && isCovered()) set({ aim: null });
+  if (state.aim && isCovered()) set({ aim: null, back: true });
 }
 
 /** 탭의 화면은 다른 화면 뒤에도 남아 있어서, 지금 화면의 것인지도 본다 */
@@ -170,16 +171,6 @@ export function seatRect(tell: (rect: Rect | null) => void) {
 
 /** 이것 다음에 거칠 것. 대형은 편집 모드로 열려서 편집으로 바꿀 일이 없다 */
 const pathAfter = (path: Spot[], at: number) => path.slice(at + 1).filter((spot) => spot !== "to-edit");
-
-/** 지금 화면에서 이어지는 길. 다른 화면에서 시작하면 그 화면으로 데려간 뒤의 길 */
-export function pathFrom(topic: Topic): Spot[] {
-  const { place } = topic;
-  const path = stepsOf(topic.path);
-  const at = reachedIn(path);
-  if (at >= 0) return [path[at], ...pathAfter(path, at)];
-  const tab = place === "editor" ? "tab-home" : (`tab-${place}` as Spot);
-  return path.filter((spot) => spot !== tab && spot !== "tab-device" && spot !== "to-edit");
-}
 
 /* ───────── 가리키기 ───────── */
 
@@ -232,6 +223,18 @@ if (Platform.OS !== "web") {
   AccessibilityInfo.addEventListener("screenReaderChanged", note);
 }
 
+const near = (a: Rect, b: Rect) => [a.x - b.x, a.y - b.y, a.w - b.w, a.h - b.h].every((off) => Math.abs(off) < 1.5);
+/** 움직이는 것을 가리키면 앉자마자 다시 옮겨 앉게 된다: 이만큼 사이를 두고 두 번 재서 같은 자리일 때까지 기다린다 */
+const STILL_MS = 60;
+const MOVING_MAX_MS = 1200;
+let last: { entry: object; rect: Rect; since: number } | null = null;
+function isStill(entry: object, rect: Rect) {
+  const now = Date.now();
+  const same = last?.entry === entry ? last : null;
+  last = { entry, rect, since: same?.since ?? now };
+  return same != null && (near(same.rect, rect) || now - same.since > MOVING_MAX_MS);
+}
+
 const later = (ms: number, scrolled = false) => {
   clearTimeout(timer);
   timer = setTimeout(() => look(scrolled), ms);
@@ -273,7 +276,7 @@ function look(scrolled: boolean) {
     // 여는 데 걸리는 시간은 세지 않는다
     if (isCovered()) waitedSince = Date.now();
     // 연습에서 감싸고 있던 버튼이 사라졌다 (재생 모드로 바꾸면)
-    if (!asked.guide && state.aim) set({ aim: null });
+    if (!asked.guide && state.aim) set({ aim: null, back: true });
     if (asked.guide && Date.now() - waitedSince > LOST_MS) stopGuide();
     else later(RETRY_MS);
   };
@@ -285,23 +288,17 @@ function look(scrolled: boolean) {
     later(DECK_MS, scrolled);
     return;
   }
+  const isAt = (old: Aim, rect: Rect) => old.spot === spot && old.layer === entry.layer && near(old.rect, rect);
   const point = (rect: Rect) => {
     waitedSince = Date.now();
+    last = null;
     room = null;
     entry.room?.((stage) => {
       if (want === asked) room = stage;
     });
     const { side, fx, tap } = asked;
     const old = state.aim;
-    const near = (a: number, b: number) => Math.abs(a - b) < 1.5;
-    if (
-      old?.spot === spot &&
-      old.layer === entry.layer &&
-      near(old.rect.x, rect.x) &&
-      near(old.rect.y, rect.y) &&
-      near(old.rect.w, rect.w) &&
-      near(old.rect.h, rect.h)
-    ) {
+    if (old && isAt(old, rect)) {
       if (asked.guide && reading) {
         const passed = Date.now() - aimedAt;
         if (passed > (pathAfter(steps, at).length ? READ_LOST_MS : READ_MS)) return stopGuide();
@@ -312,7 +309,7 @@ function look(scrolled: boolean) {
           if (say) setTimeout(() => state.aim?.say === say && AccessibilityInfo.announceForAccessibility(t(say.note)), READ_SAY_MS);
         }
       }
-      if (asked.guide ? reading : spot !== "ask") later(WATCH_MS, true);
+      if (!asked.guide || reading) later(WATCH_MS, true);
       return;
     }
     const fresh = old?.spot !== spot;
@@ -321,7 +318,7 @@ function look(scrolled: boolean) {
     total = Math.max(total, left);
     const label = asked.guide && total > 1 ? `${total - left + 1} / ${total}` : "";
     const say = asked.guide && sayOf(asked.guide, spot, left === 1);
-    set({ out: true, cheer: false, hush: state.hush && !fresh, aim: { layer: entry.layer, spot, rect, side, fx, tap, label, say } });
+    set({ out: true, back: false, cheer: false, hush: state.hush && !fresh, aim: { layer: entry.layer, spot, rect, side, fx, tap, label, say } });
     // 창이 미끄러져 들어오는 중에 쟀으면 고친다
     later(SETTLE_MS + 60, true);
     if (!asked.guide || !reading || !fresh) return;
@@ -331,6 +328,7 @@ function look(scrolled: boolean) {
   entry.measure((rect) => {
     if (want !== asked) return;
     if (!rect) return miss();
+    if (!(state.aim && isAt(state.aim, rect)) && !isStill(entry, rect)) return later(STILL_MS, scrolled);
     const { reveal, frame } = entry;
     if (scrolled || !reveal) return point(rect);
     const check = (box: Rect | null) => {
@@ -346,6 +344,7 @@ function look(scrolled: boolean) {
 
 function begin(next: Want, wait: number) {
   want = next;
+  last = null;
   total = 0;
   waitedSince = Date.now();
   later(wait);
@@ -357,13 +356,13 @@ function release(cheer: boolean) {
   clearTimeout(timer);
   const away = state.aim != null && state.aim.layer !== ROOT;
   // 따로 뜬 창에서 끝나면 그 창에서 사라지고, 자리에 바로 앉는다
-  set({ aim: null, cheer, asking: false, hush: false, ...(away ? { out: false, from: null } : null) });
+  set({ aim: null, cheer, asking: false, hush: false, back: true, ...(away ? { out: false, from: null } : null) });
   // 연습은 끄는 동안에도 내려 둔다. 안내는 누른 것이 다 눌린 뒤에 되돌린다
   if (state.deck && !state.practice) setTimeout(() => !want && set({ deck: null }), DECK_MS * 2);
 }
 
 /** 제자리로 다 돌아왔다 */
-export const settle = () => set({ out: false, from: null, cheer: false });
+export const settle = () => set({ out: false, from: null, back: false, cheer: false });
 
 /** 연습에서: 이것을 감싼다. 여럿이면 화면에 있는 것 가운데 맨 뒤 */
 export const aimAt = (steps: Spot[], look: Partial<Pick<Want, "side" | "fx" | "tap" | "deck">> = {}) =>
@@ -384,21 +383,29 @@ export const setGrip = (grip: boolean) => {
 
 export function ask(from: Rect | null) {
   if (state.out || state.practice) return;
-  set({ asking: true, out: true, from, hint: false });
-  begin({ steps: ["ask"], side: "top", fx: 0.09, tap: false, guide: null }, 30);
+  // 버튼을 기다리던 안내가 남아 있으면 물어보는 중에 끼어든다
+  want = null;
+  room = null;
+  clearTimeout(timer);
+  set({ asking: true, out: true, back: false, aim: null, from, hint: false });
 }
-export const closeAsk = () => release(false);
-/** 입력칸이 움직였다 (키보드 · 결과) */
-export const reaim = () => {
-  if (want) later(30);
-};
-export const ripple = () => set({ ripples: state.ripples + 1 });
+/** 물어보는 창에 앉아 있던 자리에서 떠난다. 창이 닫히기 전에 재 둔다 */
+function leaveAsk(then: () => void) {
+  const box = state.asking ? spotOf("ask") : undefined;
+  if (!box) return then();
+  box.measure((from) => {
+    if (from) set({ from });
+    then();
+  });
+}
+export const closeAsk = () => leaveAsk(() => release(false));
 
 /** 그 기능까지 안내한다 */
-export function lead(topic: Topic) {
+export const lead = (topic: Topic) => leaveAsk(() => startGuide(topic));
+function startGuide(topic: Topic) {
   const none = !topic.path.some(isHere);
   const far = none && !inEditor(topic);
-  set({ asking: false, clip: null });
+  set({ asking: false, back: false, clip: null });
   // 두 번 누른 것의 둘째 누름에 그만두지 않게
   aimedAt = Date.now();
   /** 평면에서만 나오는 것 */
@@ -434,7 +441,7 @@ export function noteTouch(x: number, y: number) {
   else {
     waitedSince = now;
     if (room) hush();
-    else ripple();
+    else set({ ripples: state.ripples + 1 });
   }
 }
 
@@ -469,13 +476,13 @@ export function endPractice(from: Rect | null, hint: boolean) {
   clearTimeout(timer);
   const shown = hint && savedSetting(SETTINGS.helper) === 1;
   const seat = shown ? from : null;
-  set({ practice: null, coach: null, aim: null, cheer: false, hint: shown, out: seat != null, from: seat, deck: null });
+  set({ practice: null, coach: null, aim: null, cheer: false, hint: shown, out: seat != null, from: seat, back: true, deck: null });
   if (shown) setTimeout(() => set({ hint: false }), HINT_MS);
 }
 const HINT_MS = 3200;
 
 /** 젤리가 자리로 옮겨 앉는다 (첫 화면의 카드에서) */
-export const sitFrom = (from: Rect | null) => set({ out: from != null, from });
+export const sitFrom = (from: Rect | null) => set({ out: from != null, from, back: true });
 
 /** 화면이 바뀔 때마다 */
 export function setPlace(pathname: string, go: (to: Place) => void) {

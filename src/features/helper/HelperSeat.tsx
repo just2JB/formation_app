@@ -4,12 +4,13 @@ import { useSquish } from "@/lib/hooks/useSquish";
 import { SETTINGS, useSavedFlag } from "@/lib/storage/useSavedSetting";
 import { colors, radius } from "@/lib/theme";
 import { t } from "@/model/i18n";
+import { RIDER } from "@/model/ring";
 import { ask, useHelper } from "./helper";
 import { JellyBody } from "./JellyBody";
 import { useHelperLook } from "./look";
 import { measureNode, useSpot, type Spot } from "./spots";
 
-export const SEAT = 30;
+const SEAT = RIDER;
 
 type Props = {
   spot: Extract<Spot, `seat-${string}`>;
