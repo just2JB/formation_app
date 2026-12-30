@@ -4,7 +4,7 @@ import { PillSwitch } from "@/features/editor/ui/OptionSheet";
 import { showClip } from "@/features/helper/helper";
 import { JellyBody } from "@/features/helper/JellyBody";
 import { HELPER_COLORS, HELPER_FIGURES, HELPER_RINGS, useHelperLook } from "@/features/helper/look";
-import { RingSample } from "@/features/helper/RingSample";
+import { RingSample } from "@/features/helper/Ring";
 import { useSpot } from "@/features/helper/spots";
 import { useStartPractice } from "@/features/helper/useStartPractice";
 import type { RunJob } from "@/lib/hooks/useJob";

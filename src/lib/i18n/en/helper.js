@@ -35,7 +35,6 @@ export const helper = {
   "무엇을 찾고 있어요?": "What are you looking for?",
   "찾기": "Find",
   "위치 보기": "Show me",
-  "혹시 이거예요?": "Is it one of these?",
   "아직 모르는 말이에요": "I don't know that one yet",
   "보기 전용 대형에는 없는 버튼": "Not available in view-only projects",
   "앞뒤 대형과 자리가 다른 사람이 있어야 나오는 점": "Appears once someone moves between formations",

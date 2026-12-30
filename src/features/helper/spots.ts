@@ -6,7 +6,7 @@ export type Rect = { x: number; y: number; w: number; h: number };
 type Node = ComponentRef<typeof View>;
 type Tell = (rect: Rect | null) => void;
 
-/** 젤리만 쓰는 자리: 앉아 있는 곳 · 물어보는 창의 입력칸 · 무대 위의 사람 · 끌기 시작할 곳과 끝낼 곳 */
+/** 젤리만 쓰는 자리: 앉아 있는 곳 · 물어보는 창에서 앉는 곳 · 무대 위의 사람 · 끌기 시작할 곳과 끝낼 곳 */
 export type Spot = SpotName | "seat-home" | "seat-player" | "seat-settings" | "seat-editor" | "seat-practice" | "ask" | "dancer-0" | "dancer-on" | "coach-from" | "coach-to";
 
 /** 폰 가로에서 떠 있는 타임라인: 내려야 · 올려야 보이는 자리인지 */
