@@ -10,7 +10,11 @@ import {
   clampToStage,
   setPositions,
   resizeStage,
+  STAGE_CENTER,
   scaleSpacing,
+  setSpacing,
+  spacingRange,
+  evenSpacing,
   rotateSelection,
   swapSelection,
   alignSelection,
@@ -182,6 +186,64 @@ describe("선택 변형", () => {
   test("간격: 한 명이면 그대로", () => {
     const doc = makeDoc(square);
     assert.equal(scaleSpacing(doc, 0, ["a"], 2), doc);
+  });
+
+  test("간격: 기준은 제자리, 무대 중앙이 기준이면 중앙선에서 벌어지고 모인다", () => {
+    const line = (from) => makeDoc({ a: { x: from, y: 4 }, b: { x: from + 1, y: 4 }, c: { x: from + 2, y: 4 }, d: { x: from + 3, y: 4 } });
+    const xs = (doc) => ids.map((id) => pos(doc, id).x);
+    assert.deepEqual(xs(setSpacing(line(3.5), 0, ids, 1.5, "b")), [3, 4.5, 6, 7.5]);
+    assert.deepEqual(xs(setSpacing(line(3.5), 0, ids, 1.5, STAGE_CENTER)), [2.75, 4.25, 5.75, 7.25]);
+    // 한쪽에 서 있으면 중앙선 쪽으로 모인다. 앞뒤 위치는 그대로
+    const left = setSpacing(line(1), 0, ids, 0.5, STAGE_CENTER);
+    assert.deepEqual(xs(left), [3, 3.5, 4, 4.5]);
+    assert.equal(pos(left, "a").y, 4);
+  });
+
+  test("간격: 무대 밖으로 나가게 되면 겹치지 않고 다 같이 안으로 옮긴다", () => {
+    const row = (...list) => makeDoc(Object.fromEntries(list.map((x, i) => [ids[i], { x, y: 4 }])));
+    const spaced = (list, value, anchor) => {
+      const doc = setSpacing(row(...list), 0, ids.slice(0, list.length), value, anchor);
+      return list.map((_, i) => Math.round(pos(doc, ids[i]).x * 100) / 100);
+    };
+    assert.deepEqual(spaced([1.7, 2, 2.3, 2.6], 0.7, STAGE_CENTER), [0, 0.7, 1.4, 2.1]);
+    assert.deepEqual(spaced([8.5, 9], 0.7, STAGE_CENTER), [9.3, 10]);
+    assert.deepEqual(spaced([6, 7, 8, 9], 2, STAGE_CENTER), [4, 6, 8, 10]);
+    assert.deepEqual(spaced([0, 0.5, 1, 1.5], 1, "b"), [0, 1, 2, 3]);
+    // 무대보다 넓게는 벌어지지 않는다
+    assert.deepEqual(spaced([1, 3, 5, 7], 9, "a"), [0, 3.33, 6.67, 10]);
+  });
+
+  test("간격 슬라이더의 범위: 무대에 들어가는 만큼까지, 지금 간격은 늘 들어 있다", () => {
+    const range = (...list) => spacingRange(makeDoc(Object.fromEntries(list.map((x, i) => [ids[i], { x, y: 4 }]))), 0, ids.slice(0, list.length));
+    assert.deepEqual(range(4, 5), { min: 0.3, max: 3 });
+    assert.deepEqual(range(3, 7), { min: 0.3, max: 4 });
+    assert.deepEqual(range(1, 2, 7, 9), { min: 0.3, max: 3 });
+    assert.deepEqual(range(4, 4.2), { min: 0.2, max: 3 });
+    assert.deepEqual(spacingRange(makeDoc({ a: { x: 1, y: 1 } }), 0, ["a"]), { min: 0.3, max: 3 });
+    const crowd = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`p${i}`, { x: 2 + i * 0.3, y: 4 }]));
+    assert.deepEqual(spacingRange(makeDoc(crowd), 0, Object.keys(crowd)), { min: 0.3, max: 0.5 });
+  });
+
+  test("간격: 바짝 모은 자리에서 이어서 조절해도 처음 간격으로 돌아온다", () => {
+    const from = [1, 1.2, 1.4, 1.6, 8];
+    const people = from.map((_, i) => `p${i}`);
+    const doc = makeDoc(Object.fromEntries(from.map((x, i) => [people[i], { x, y: 4 }])));
+    const open = 7 / 4;
+    const tight = setSpacing(doc, 0, people, 0.35, "p0");
+    const back = setSpacing(tight, 0, people, open, "p0", 0.35);
+    from.forEach((x, i) => near(pos(back, people[i]).x, x));
+    assert.deepEqual(spacingRange(tight, 0, people, 0.35), { min: 0.3, max: 2.5 });
+  });
+
+  test("간격 고르게: 기준 옆이 무대 밖으로 나가게 되면 다 같이 안으로 옮긴다", () => {
+    const next = evenSpacing(makeDoc({ a: { x: 0, y: 4 }, b: { x: 0.4, y: 4 }, c: { x: 5, y: 4 } }), 0, ["a", "b", "c"], "b");
+    assert.deepEqual(["a", "b", "c"].map((id) => pos(next, id).x), [0, 2.5, 5]);
+  });
+
+  test("간격 고르게: 무대 중앙이 기준이면 중앙선 양쪽이 대칭이 된다", () => {
+    const doc = makeDoc({ a: { x: 1, y: 4 }, b: { x: 1.5, y: 4 }, c: { x: 3, y: 4 } });
+    const next = evenSpacing(doc, 0, ["a", "b", "c"], STAGE_CENTER);
+    assert.deepEqual(["a", "b", "c"].map((id) => pos(next, id).x), [4, 5, 6]);
   });
 
   test("회전 1칸: 모두 옆 사람 자리로, 자리 모양은 그대로", () => {

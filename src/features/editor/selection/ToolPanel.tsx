@@ -5,13 +5,13 @@ import { PopMenu } from "@/components/PopMenu";
 import { Reveal } from "@/components/Reveal";
 import { Slider } from "@/components/Slider";
 import { colors, radius } from "@/lib/theme";
-import { SPACING_PRESETS } from "@/model/formationModel";
+import { SPACING_PRESETS, STAGE_CENTER } from "@/model/formationModel";
 import { k, t, type Words } from "@/model/i18n";
 import type { Dancer } from "@/model/types";
 import type { BarVariant } from "./BarButton";
 import type { SelectionTool } from "./useSelectionTool";
 
-const SPACING = { min: 0.3, max: 3, step: 0.05 };
+const SPACING_STEP = 0.05;
 /** 끄는 동안의 사이 값. 놓으면 가까운 칸으로 간다 */
 const ROTATE_STEP = 0.05;
 
@@ -55,10 +55,12 @@ const StepButton = ({ label, back, narrow, onPress }: { label: string; back?: bo
   </Pressable>
 );
 
-/** 간격을 바꿀 때 제자리에 둘 사람 */
+/** 간격을 바꿀 때 제자리에 둘 것: 무대 중앙이나 고른 사람 하나 */
 function AnchorPicker({ people, value, onPick }: { people: Dancer[]; value: string | null; onPick: (id: string) => void }) {
   const boxRef = useRef<ComponentRef<typeof View>>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const items = [{ id: STAGE_CENTER, name: t("무대 중앙") }, ...people];
+  const chosen = (items.find((one) => one.id === value) ?? people[0])?.name;
   return (
     <View style={styles.anchor}>
       <Text style={styles.anchorLabel}>{t("기준")}</Text>
@@ -67,10 +69,11 @@ function AnchorPicker({ people, value, onPick }: { people: Dancer[]; value: stri
         style={styles.anchorBox}
         onPress={() => boxRef.current?.measure((_x, _y, w, _h, left, top) => setMenu({ x: left + w / 2, y: top }))}
         accessibilityRole="button"
-        accessibilityLabel={t("간격 기준 사람")}
+        accessibilityLabel={t("간격 기준")}
+        aria-valuetext={chosen}
       >
         <Text style={styles.anchorText} numberOfLines={1}>
-          {(people.find((d) => d.id === value) ?? people[0])?.name}
+          {chosen}
         </Text>
         <Ionicons name="chevron-down" size={11} color={colors.textSub} />
       </Pressable>
@@ -78,9 +81,9 @@ function AnchorPicker({ people, value, onPick }: { people: Dancer[]; value: stri
         <PopMenu
           x={menu.x}
           y={menu.y}
-          label={t("간격 기준 사람")}
-          title={t("제자리에 둘 기준 사람")}
-          items={people.map((d) => ({ key: d.id, label: d.name, checked: d.id === value, onPress: () => onPick(d.id) }))}
+          label={t("간격 기준")}
+          title={t("간격 기준")}
+          items={items.map(({ id, name }) => ({ key: id, label: name, checked: id === value, onPress: () => onPick(id) }))}
           onClose={() => setMenu(null)}
         />
       ) : null}
@@ -144,9 +147,9 @@ export function ToolPanel({ tool, people, variant, narrow }: Props) {
           <Slider
             style={styles.range}
             value={active.value}
-            min={Math.min(SPACING.min, active.value)}
-            max={Math.max(SPACING.max, active.value)}
-            step={SPACING.step}
+            min={tool.range?.min}
+            max={tool.range?.max}
+            step={SPACING_STEP}
             onChange={tool.slide}
             onEnd={tool.slideEnd}
             label={t("옆 사람과의 간격")}

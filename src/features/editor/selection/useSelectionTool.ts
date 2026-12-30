@@ -7,6 +7,7 @@ import {
   selectionLineup,
   selectionSpacing,
   setSpacing,
+  spacingRange,
 } from "@/model/formationModel";
 import { t } from "@/model/i18n";
 import type { ChoreoDoc } from "@/model/types";
@@ -25,8 +26,10 @@ type ToolState = {
   slidFrom: ChoreoDoc | null;
   /** 열 때의 대형 · 고른 사람 */
   key: string;
-  /** 간격 기준 사람 (제자리에 둔다) */
+  /** 간격 기준 (제자리에 둔다): 사람 id 또는 무대 중앙 */
   anchor: string | null;
+  /** base 의 간격을 이미 알 때 (기준을 바꾼 뒤). 없으면 잰다 */
+  gap: number | null;
 };
 
 type Options = {
@@ -87,11 +90,12 @@ export function useSelectionTool({ doc, index, ids, onSlide, onSlideEnd, onChang
       slidFrom: null,
       key,
       anchor: spacing ? defaultSpacingAnchor(doc, index, ids) : null,
+      gap: null,
     });
   };
 
   const applied = (t: ToolState, value: number): ChoreoDoc =>
-    t.kind === "spacing" ? setSpacing(t.base, index, ids, value, t.anchor) : rotateSelection(t.base, index, ids, value);
+    t.kind === "spacing" ? setSpacing(t.base, index, ids, value, t.anchor, t.gap) : rotateSelection(t.base, index, ids, value);
 
   const slide = (value: number) => {
     if (!active) return;
@@ -111,9 +115,12 @@ export function useSelectionTool({ doc, index, ids, onSlide, onSlideEnd, onChang
     } else setTool({ ...active, slidFrom: null });
     onSlideEnd();
   };
+  // 끄는 동안 끝이 움직이지 않게 끌기 전의 대형으로 정한다
+  const range = active?.kind === "spacing" ? spacingRange(active.base, index, ids, active.gap) : null;
   /** 단추로 값 바꾸기 */
-  const setValue = (value: number) => {
+  const setValue = (wanted: number) => {
     if (!active) return;
+    const value = range ? Math.min(range.max, wanted) : wanted;
     const next = applied(active, value);
     onChange(next);
     setTool({ ...active, value, last: next });
@@ -125,11 +132,13 @@ export function useSelectionTool({ doc, index, ids, onSlide, onSlideEnd, onChang
     if (!active || next === doc) return;
     onChange(next);
     const value = active.kind === "spacing" ? spacingNow(next, index, ids, active.value) : active.value;
-    setTool({ ...active, value, base: next, last: next });
+    setTool({ ...active, value, base: next, last: next, gap: null });
   };
 
   return {
     active,
+    /** 간격 슬라이더의 끝과 끝 (m) */
+    range,
     label: active ? valueLabel(active) : "",
     /** 가로줄로 섰을 때만: 같은 간격이면 even, 다르면 uneven */
     lineup: active?.kind === "spacing" ? selectionLineup(doc, index, ids) : null,
@@ -138,9 +147,11 @@ export function useSelectionTool({ doc, index, ids, onSlide, onSlideEnd, onChang
     slideEnd,
     setValue,
     turn,
-    /** 간격 고르게 (기준 사람은 제자리) */
+    /** 간격 고르게 (기준은 제자리) */
     evenOut: () => active && rebase(evenSpacing(doc, index, ids, active.anchor)),
     align: (mode: string) => rebase(alignSelection(doc, index, ids, mode)),
-    pickAnchor: (anchor: string) => active && setTool({ ...active, anchor }),
+    /** 지금 자리에서 이어서 조절한다. 열었을 때의 자리로 튀지 않게 */
+    pickAnchor: (anchor: string) =>
+      active && setTool({ ...active, anchor, base: active.last, gap: active.last === active.base ? active.gap : active.value }),
   };
 }

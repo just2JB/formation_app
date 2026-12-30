@@ -162,18 +162,57 @@ export function spaceSpots(spots, target, stage) {
   return spots.map((p) => clampToStage({ x: cx + (p.x - cx) * f, y: p.y }, stage));
 }
 
+/** 간격의 기준을 사람 대신 무대 중앙으로 */
+export const STAGE_CENTER = "stage-center";
+
+/** 간격 슬라이더가 늘 담는 범위 (m). 눈금은 0.05m */
+const SLIDER = { min: 0.3, max: 3 };
+const TICKS = 20;
+
+/** 고른 사람들의 왼쪽 끝 · 오른쪽 끝과, 무대의 왼쪽 끝 · 오른쪽 끝 */
+function edgesOf(doc, points) {
+  const xs = points.map((p) => p.x);
+  const { x0, x1 } = stageShape(doc.stage).bounds;
+  return { left: Math.min(...xs), right: Math.max(...xs), x0, x1 };
+}
+
+/** 무대 밖으로 나간 만큼 다 같이 안으로 옮길 거리. 한 명씩 끝에 붙이면 서로 겹친다 */
+const backInside = (left, right, x0, x1) => Math.max(0, x0 - left) || Math.min(0, x1 - right);
+
 /**
- * 가로 간격을 target(m)으로: 좌우로만 늘이거나 줄인다 (앞뒤 위치 그대로). 기준 사람(없으면 가운데)은 제자리
- * @param {string | null} [anchorId]
+ * 간격 슬라이더의 끝과 끝 (m): 모두 무대 안에 설 수 있는 데까지. 지금 간격은 늘 들어 있다.
+ * @param {number | null} [gap] 지금 간격을 알고 있으면 (setSpacing 참고)
+ * @returns {{ min: number, max: number }}
  */
-export function setSpacing(doc, index, ids, target, anchorId = null) {
-  const now = selectionSpacing(doc, index, ids);
+export function spacingRange(doc, index, ids, gap = null) {
+  const now = gap ?? selectionSpacing(doc, index, ids);
+  const sel = selectionPoints(doc, index, ids);
+  if (!now || !sel) return SLIDER;
+  const { left, right, x0, x1 } = edgesOf(doc, sel.points.map(([, p]) => p));
+  const widest = Math.floor(((now * (x1 - x0)) / (right - left)) * TICKS + 1e-6) / TICKS;
+  const here = Math.round(now * TICKS) / TICKS;
+  const min = Math.min(SLIDER.min, here);
+  return { min, max: Math.max(Math.min(SLIDER.max, widest), here, min + 1 / TICKS) };
+}
+
+/**
+ * 가로 간격을 target(m)으로: 좌우로만 늘이거나 줄인다 (앞뒤 위치 그대로).
+ * 기준 사람(없으면 고른 사람들의 가운데)은 제자리, 무대 중앙이 기준이면 모두 중앙선에서 멀어지거나 가까워진다.
+ * 그대로 두면 무대 밖으로 나가는 사람이 있을 때는 간격을 지키면서 다 같이 안으로 옮긴다
+ * @param {string | null} [anchorId] 사람 id 또는 STAGE_CENTER
+ * @param {number | null} [gap] 지금 간격을 알고 있으면. 바짝 모인 사람들은 한 칸으로 보여서, 줄여 둔 자리에서 다시 재면 다르게 나온다
+ */
+export function setSpacing(doc, index, ids, target, anchorId = null, gap = null) {
+  const now = gap ?? selectionSpacing(doc, index, ids);
   const sel = selectionPoints(doc, index, ids);
   if (!now || !sel) return doc;
-  const f = target / now;
-  const ax = sel.points.find(([id]) => id === anchorId)?.[1].x ?? sel.c.x;
+  const { left, right, x0, x1 } = edgesOf(doc, sel.points.map(([, p]) => p));
+  const f = Math.min(target / now, (x1 - x0) / (right - left));
+  const ax = anchorId === STAGE_CENTER ? doc.stage.width / 2 : (sel.points.find(([id]) => id === anchorId)?.[1].x ?? sel.c.x);
+  const spaced = (x) => ax + (x - ax) * f;
+  const shift = backInside(spaced(left), spaced(right), x0, x1);
   const moves = {};
-  for (const [id, p] of sel.points) moves[id] = { x: ax + (p.x - ax) * f, y: p.y };
+  for (const [id, p] of sel.points) moves[id] = { x: spaced(p.x) + shift, y: p.y };
   return setPositions(doc, index, moves);
 }
 
@@ -191,7 +230,8 @@ export function defaultSpacingAnchor(doc, index, ids) {
 
 /**
  * 간격 고르게 (가로): 관객 쪽에서 본 칸 순서는 그대로, 옆 칸끼리 가로 간격을 모두 같게 (지금 평균 간격).
- * 엇갈린 줄이면 앞 · 뒤 사람이 번갈아 같은 간격. 기준 사람은 제자리(없으면 가운데), 앞뒤 위치는 그대로
+ * 엇갈린 줄이면 앞 · 뒤 사람이 번갈아 같은 간격. 기준 사람은 제자리(없으면 가운데), 앞뒤 위치는 그대로.
+ * 무대 중앙이 기준이면 중앙선 양쪽이 대칭이 된다
  */
 export function evenSpacing(doc, index, ids, anchorId) {
   const list = selectionItems(doc, index, ids);
@@ -200,9 +240,11 @@ export function evenSpacing(doc, index, ids, anchorId) {
   const cols = columnsOf(list);
   const a = cols.findIndex((c) => c.items.some((it) => it.id === anchorId));
   const anchor = a >= 0 ? cols[a].items.find((it) => it.id === anchorId) : null;
-  const start = anchor
-    ? anchor.p.x - a * gap
-    : cols.reduce((sum, c) => sum + c.x, 0) / cols.length - ((cols.length - 1) * gap) / 2;
+  const mid = anchorId === STAGE_CENTER ? doc.stage.width / 2 : cols.reduce((sum, c) => sum + c.x, 0) / cols.length;
+  const wide = (cols.length - 1) * gap;
+  const first = anchor ? anchor.p.x - a * gap : mid - wide / 2;
+  const { x0, x1 } = stageShape(doc.stage).bounds;
+  const start = first + backInside(first, first + wide, x0, x1);
   const moves = {};
   cols.forEach((c, k) => {
     for (const it of c.items) moves[it.id] = { x: start + k * gap, y: it.p.y };
